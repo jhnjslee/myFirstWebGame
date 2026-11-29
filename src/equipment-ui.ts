@@ -1,0 +1,45 @@
+import { equipmentCatalog, equipmentSlots, findEquipment, type Equipment } from './game/equipment';
+import type { Profile } from './game/profile';
+
+function equipmentDetails(gear: Equipment) {
+  return `<span class="equipment-info"><span class="equipment-icon" aria-hidden="true">${gear.slot.glyph}</span>
+    <span><strong>${gear.name}</strong><small><span class="equipment-rank">${gear.rarity.label}</span> · ${gear.slot.label} · ${gear.slot.statLabel} +${gear.amount}</small></span></span>`;
+}
+
+export function equipmentShopMarkup(profile: Profile, slot: string) {
+  return equipmentCatalog.filter((gear) => gear.slot.id === slot).map((gear) => {
+    const owned = profile.ownedEquipment.includes(gear.id);
+    const canBuy = !owned && profile.coins >= gear.rarity.price;
+    const label = owned ? '보유 중' : canBuy ? '구매' : '코인 부족';
+    const price = `${gear.rarity.price}코인`;
+    return `<article class="shop-card equipment-card" data-rarity="${gear.rarity.id}">
+      ${equipmentDetails(gear)}<span class="shop-offer">${owned ? '' : `<span class="shop-cost">${price}</span>`}
+      <button type="button" class="secondary" data-buy-equipment="${gear.id}" aria-label="${gear.name} ${label}${owned ? '' : ` ${price}`}" ${canBuy ? '' : 'disabled'}>${label}</button></span>
+    </article>`;
+  }).join('');
+}
+
+export function equippedSlotsMarkup(profile: Profile) {
+  return equipmentSlots.map((slot) => {
+    const gear = findEquipment(profile.equipped[slot.id]);
+    return `<div class="equipment-slot"${gear ? ` data-rarity="${gear.rarity.id}"` : ''}>
+      <span class="equipment-icon" aria-hidden="true">${slot.glyph}</span><span>${slot.label}</span><strong>${gear?.name ?? '미장착'}</strong>
+    </div>`;
+  }).join('');
+}
+
+export function inventoryMarkup(profile: Profile) {
+  if (profile.ownedEquipment.length === 0) return '<p class="menu-copy">아직 보유한 장비가 없습니다. 상점에서 구입하거나 전투에서 장비 상자를 찾아보세요.</p>';
+  return equipmentCatalog.filter((gear) => profile.ownedEquipment.includes(gear.id)).map((gear) => {
+    const equipped = profile.equipped[gear.slot.id] === gear.id;
+    return `<article class="shop-card equipment-card" data-rarity="${gear.rarity.id}">
+      ${equipmentDetails(gear)}<button type="button" class="secondary" data-equip="${gear.id}" aria-label="${gear.name} ${equipped ? '해제' : '장착'}" aria-pressed="${equipped}">${equipped ? '해제' : '장착'}</button>
+    </article>`;
+  }).join('');
+}
+
+export function equipmentResultMarkup(ids: readonly string[]) {
+  const gear = ids.map(findEquipment).filter((item) => item !== undefined);
+  if (gear.length === 0) return '<p>이번 전투에서 얻은 새 장비가 없습니다.</p>';
+  return `<h3>획득 장비</h3><ul>${gear.map((item) => `<li data-rarity="${item.rarity.id}">${equipmentDetails(item)}</li>`).join('')}</ul>`;
+}

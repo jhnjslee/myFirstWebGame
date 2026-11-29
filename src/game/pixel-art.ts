@@ -1,0 +1,222 @@
+import type { Sailor } from './characters';
+
+type Context = CanvasRenderingContext2D;
+
+function block(ctx: Context, color: string, x: number, y: number, width: number, height: number) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, width, height);
+}
+
+function disk(ctx: Context, color: string, x: number, y: number, radius: number) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function shadow(ctx: Context, x: number, y: number, width: number, height: number) {
+  ctx.fillStyle = '#05070bb0';
+  ctx.beginPath();
+  ctx.ellipse(x, y, width, height, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function sailorSprite(ctx: Context, sailor: Sailor, x: number, y: number, scale: number, facing: number, step: number) {
+  const giant = sailor.id === 'giant';
+  const wide = giant ? 2 : 0;
+  const coat = sailor.color;
+  ctx.save();
+  ctx.translate(Math.round(x), Math.round(y));
+  ctx.scale(scale * facing, scale);
+
+  block(ctx, '#11111e', -6 - wide, -1, 12 + wide * 2, 9);
+  block(ctx, '#1c1526', -5 - wide, 6 - step, 5, 6);
+  block(ctx, '#1c1526', 0 + wide, 6 + step, 5, 6);
+  block(ctx, '#9e826d', -5 - wide, 10 - step, 5, 2);
+  block(ctx, '#9e826d', wide, 10 + step, 5, 2);
+  block(ctx, coat, -7 - wide, -2, 14 + wide * 2, 8);
+  block(ctx, '#342438', -7 - wide, 4, 14 + wide * 2, 3);
+  block(ctx, '#e6be83', -2, 4, 4, 2);
+  block(ctx, '#edb58e', -8 - wide, 2, 3, 3);
+  block(ctx, '#edb58e', 5 + wide, 2, 3, 3);
+  block(ctx, '#362339', -6, -10, 12, 8);
+  block(ctx, '#edb58e', -5, -9, 10, 7);
+  block(ctx, '#ffd1a5', -4, -8, 8, 4);
+  block(ctx, '#221828', -3, -7, 2, 2);
+  block(ctx, '#221828', 2, -7, 2, 2);
+
+  if (sailor.id === 'captain') {
+    block(ctx, '#23182b', -8, -14, 16, 5);
+    block(ctx, '#352540', -5, -17, 10, 6);
+    block(ctx, '#deaa70', -8, -10, 16, 1);
+    block(ctx, '#ed686c', 2, -15, 4, 4);
+    block(ctx, '#fa9390', 3, -14, 2, 2);
+  } else if (sailor.id === 'wanderer') {
+    block(ctx, '#332622', -8, -11, 16, 3);
+    block(ctx, '#604637', -5, -15, 10, 6);
+    block(ctx, coat, -6, -11, 12, 2);
+    block(ctx, '#a0eed3', -7, -16, 3, 4);
+  } else if (sailor.id === 'diva') {
+    block(ctx, '#52304f', -6, -15, 12, 5);
+    block(ctx, '#653956', -8, -13, 3, 12);
+    block(ctx, '#653956', 5, -13, 3, 12);
+    block(ctx, '#dcb173', -5, -12, 10, 2);
+    block(ctx, '#f7d6a0', 3, -16, 2, 4);
+  } else {
+    block(ctx, '#1d294a', -7, -14, 14, 5);
+    block(ctx, '#415581', -6, -16, 12, 4);
+    block(ctx, coat, -7, -11, 14, 2);
+    block(ctx, '#714938', -4, -4, 8, 3);
+  }
+  ctx.restore();
+}
+
+export function drawPortrait(canvas: HTMLCanvasElement, sailor: Sailor) {
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 64, 64);
+  ctx.fillStyle = sailor.color;
+  ctx.globalAlpha = 0.13;
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#f4dca63d';
+  ctx.beginPath();
+  ctx.moveTo(4, 18);
+  ctx.lineTo(4, 5);
+  ctx.lineTo(17, 5);
+  ctx.moveTo(47, 59);
+  ctx.lineTo(59, 59);
+  ctx.lineTo(59, 46);
+  ctx.stroke();
+  shadow(ctx, 32, 55, 19, 4);
+  sailorSprite(ctx, sailor, 32, 33, 1.8, 1, 0);
+}
+
+function textureCanvas(width: number, height: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return { canvas, ctx: canvas.getContext('2d')! };
+}
+
+export const sailorFrame = { width: 32, height: 40 };
+export const enemyFrame = { width: 32, height: 32 };
+
+export function createSailorSheet(sailor: Sailor) {
+  const { width, height } = sailorFrame;
+  const { canvas, ctx } = textureCanvas(width * 3, height);
+  [0, -1, 1].forEach((step, index) => {
+    const x = width * (index + 0.5);
+    shadow(ctx, x, 30, 14, 5);
+    sailorSprite(ctx, sailor, x, 18, 1, 1, step);
+  });
+  return canvas;
+}
+
+export function createEnemySheet() {
+  const { width, height } = enemyFrame;
+  const { canvas, ctx } = textureCanvas(width * 4, height);
+  for (let frame = 0; frame < 4; frame += 1) {
+    drawEnemy(ctx, width * (frame + 0.5), height / 2, frame % 2, frame >= 2);
+  }
+  return canvas;
+}
+
+export function createPickupTexture(kind: 'coin' | 'gem' | 'equipment') {
+  const { canvas, ctx } = textureCanvas(24, 24);
+  if (kind === 'coin') drawCoin(ctx, 12, 12);
+  else if (kind === 'gem') drawGem(ctx, 12, 12);
+  else drawEquipmentChest(ctx);
+  return canvas;
+}
+
+function drawEquipmentChest(ctx: Context) {
+  shadow(ctx, 12, 20, 10, 3);
+  block(ctx, '#251722', 2, 7, 20, 13);
+  block(ctx, '#ad7450', 4, 5, 16, 14);
+  block(ctx, '#e2b171', 4, 6, 16, 2);
+  block(ctx, '#68394a', 5, 9, 14, 8);
+  block(ctx, '#3b2634', 5, 12, 14, 2);
+  block(ctx, '#ebca78', 10, 10, 4, 6);
+  block(ctx, '#fff0aa', 11, 11, 2, 2);
+}
+
+export function createMeadowTile() {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 340;
+  const grass = tile.getContext('2d')!;
+  block(grass, '#344b35', 0, 0, tile.width, tile.height);
+  let seed = 16;
+  const random = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    return seed / 2 ** 32;
+  };
+  for (let i = 0; i < 230; i += 1) {
+    const x = Math.floor(random() * tile.width);
+    const y = Math.floor(random() * tile.height);
+    if (i % 4 === 0) {
+      block(grass, '#3f573980', x, y, 8 + random() * 16, 2);
+      continue;
+    }
+    block(grass, '#263d2b', x, y, 6, 2);
+    block(grass, '#496145', x + 1, y - 4, 2, 4);
+    block(grass, '#607350', x + 4, y - 6, 2, 5);
+    if (i % 11 === 0) block(grass, '#ae9c6e', x + 4, y - 7, 2, 2);
+  }
+  return tile;
+}
+
+export function createMarkerTexture() {
+  const { canvas, ctx } = textureCanvas(46, 50);
+  const x = 22;
+  const y = 36;
+  shadow(ctx, x + 3, y + 5, 17, 5);
+  block(ctx, '#1d2926', x - 2, y - 30, 5, 36);
+  block(ctx, '#bba379', x, y - 29, 2, 34);
+  block(ctx, '#732f3b', x + 2, y - 28, 19, 15);
+  block(ctx, '#b1545a', x + 3, y - 28, 16, 2);
+  block(ctx, '#e69a86', x + 9, y - 24, 4, 5);
+  block(ctx, '#e69a86', x + 7, y - 23, 8, 2);
+  block(ctx, '#7c8063', x - 15, y + 2, 8, 4);
+  return canvas;
+}
+
+function drawEnemy(ctx: Context, x: number, y: number, step: number, hit: boolean) {
+  shadow(ctx, x, y + 9, 13, 5);
+  block(ctx, '#10151f', x - 11, y - 10, 22, 20);
+  block(ctx, '#4e6075', x - 10, y + 1, 20, 7);
+  block(ctx, '#7b654e', x - 7, y + 7 + step, 5, 4);
+  block(ctx, '#7b654e', x + 2, y + 8 - step, 5, 4);
+  block(ctx, hit ? '#fff3dc' : '#9daeb3', x - 8, y - 9, 16, 12);
+  block(ctx, '#5d7186', x - 8, y - 11, 16, 4);
+  block(ctx, '#202632', x - 5, y - 5, 4, 4);
+  block(ctx, '#202632', x + 1, y - 5, 4, 4);
+  block(ctx, '#ef9879', x - 4, y - 5, 2, 2);
+  block(ctx, '#ef9879', x + 2, y - 5, 2, 2);
+  block(ctx, '#343847', x - 2, y, 4, 2);
+}
+
+function drawCoin(ctx: Context, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#3b2634';
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(9, 0);
+  ctx.lineTo(0, 10);
+  ctx.lineTo(-9, 0);
+  ctx.closePath();
+  ctx.fill();
+  disk(ctx, '#b6793e', 0, 0, 6.8);
+  disk(ctx, '#f8cf65', -0.5, -0.75, 5.5);
+  block(ctx, '#ffe5a2', -1, -4, 2, 7);
+  ctx.restore();
+}
+
+function drawGem(ctx: Context, x: number, y: number) {
+  shadow(ctx, x, y + 4, 7, 3);
+  block(ctx, '#183b36', x - 5, y - 4, 10, 9);
+  block(ctx, '#76eac5', x - 2, y - 7, 4, 14);
+  block(ctx, '#3cb9a4', x - 4, y - 3, 8, 6);
+  block(ctx, '#c8ffe0', x - 1, y - 5, 2, 6);
+}
+

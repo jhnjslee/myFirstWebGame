@@ -1,0 +1,300 @@
+import type { Sailor, Stats } from './characters';
+import { rollEquipmentDrop, type EquipmentId } from './equipment';
+import { clamp, viewport, type Point, type Stage } from './stages';
+
+const gemExperience = 5;
+const maxEnemies = 130;
+
+type Enemy = Point & { id: number; health: number; speed: number; radius: number; hitTime: number };
+type Pickup = Point & ({ kind: 'gem' | 'coin' } | { kind: 'equipment'; id: EquipmentId });
+type Shot = Point & { dx: number; dy: number; time: number; damage: number };
+type Effect = Point & { kind: 'slash' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'hit'; radius: number; angle: number; time: number; duration: number };
+type Phase = 'playing' | 'level-up' | 'paused' | 'defeated' | 'survived' | 'retreated';
+
+export interface Upgrade {
+  id: string;
+  glyph: string;
+  name: string;
+  description: string;
+  apply: (run: Run) => void;
+}
+
+const upgradePool: Upgrade[] = [
+  { id: 'damage', glyph: '✷', name: '날 세우기', description: '공격력 +25%', apply: ({ stats }) => { stats.damage *= 1.25; } },
+  { id: 'haste', glyph: 'ϟ', name: '재빠른 손놀림', description: '공격 간격 17% 감소', apply: ({ stats }) => { stats.cooldown *= 0.83; } },
+  { id: 'speed', glyph: '➤', name: '순풍의 걸음', description: '이동 속도 +12%', apply: ({ stats }) => { stats.speed *= 1.12; } },
+  { id: 'range', glyph: '◎', name: '넓어지는 파도', description: '공격 범위 +18%', apply: ({ stats }) => { stats.range *= 1.18; } },
+  { id: 'health', glyph: '+', name: '선원의 응급약', description: '최대 체력 +20 · 체력 20 회복', apply: (run) => { run.stats.maxHealth += 20; run.player.health += 20; } },
+  { id: 'armor', glyph: '◆', name: '두꺼운 코트', description: '방어력 +2', apply: ({ stats }) => { stats.armor += 2; } },
+  { id: 'pickup', glyph: '◈', name: '보물의 나침반', description: '아이템 수집 반경 +30', apply: ({ stats }) => { stats.pickupRadius += 30; } },
+  { id: 'experience', glyph: '✦', name: '항해 일지', description: '경험치 배율 +20%p', apply: ({ stats }) => { stats.experienceMultiplier += 0.2; } },
+];
+
+export interface Run {
+  sailor: Sailor;
+  stage: Stage;
+  stats: Stats;
+  player: Point & { health: number; direction: number; moving: boolean; hurtTime: number };
+  phase: Phase;
+  elapsed: number;
+  attackTimer: number;
+  spawnTimer: number;
+  kills: number;
+  rewardCoins: number;
+  collectedEquipment: EquipmentId[];
+  excludedEquipment: Set<EquipmentId>;
+  xp: number;
+  level: number;
+  choices: Upgrade[];
+  enemies: Enemy[];
+  pickups: Pickup[];
+  shots: Shot[];
+  effects: Effect[];
+  entityId: number;
+  random: () => number;
+}
+
+export function createRun(sailor: Sailor, stage: Stage, stats: Stats, random = Math.random, ownedEquipment: readonly EquipmentId[] = []): Run {
+  const x = stage.width / 2;
+  const y = stage.height / 2;
+  const run: Run = {
+    sailor, stage, stats: { ...stats }, player: { x, y, health: stats.maxHealth, direction: 0, moving: false, hurtTime: 0 },
+    phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, kills: 0, rewardCoins: 0, xp: 0, level: 1,
+    collectedEquipment: [], excludedEquipment: new Set(ownedEquipment),
+    choices: [], enemies: [], pickups: [], shots: [], effects: [], entityId: 0, random,
+  };
+  addEnemy(run, x + 148, y + 25);
+  addEnemy(run, x - 165, y + 83);
+  addEnemy(run, x + 25, y - 183);
+  return run;
+}
+
+export function xpRequired(level: number) {
+  return 15 + (level - 1) * 9;
+}
+
+export function actualDamage(run: Run) {
+  const bonus = run.sailor.id === 'captain' ? Math.min(12, Math.floor(run.kills / 5)) : 0;
+  return Math.round(run.stats.damage + bonus);
+}
+
+function queueLevelUp(run: Run) {
+  const requirement = xpRequired(run.level);
+  if (run.xp < requirement) return;
+  run.xp -= requirement;
+  run.level += 1;
+  run.phase = 'level-up';
+  const available = [...upgradePool];
+  run.choices = Array.from({ length: 3 }, () => {
+    const index = Math.floor(run.random() * available.length);
+    return available.splice(index, 1)[0];
+  });
+}
+
+export function pickUpgrade(run: Run, upgradeId: string) {
+  if (run.phase !== 'level-up') return false;
+  const choice = run.choices.find((upgrade) => upgrade.id === upgradeId);
+  if (!choice) return false;
+
+  choice.apply(run);
+  run.choices = [];
+  run.phase = 'playing';
+  queueLevelUp(run);
+  finishStage(run);
+  return true;
+}
+
+export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point) {
+  if (run.phase !== 'playing') return;
+  const dt = Math.min(seconds, 0.045, run.stage.duration - run.elapsed);
+  run.elapsed += dt;
+  movePlayer(run, dt, input);
+  if (aim && Math.hypot(aim.x - run.player.x, aim.y - run.player.y) > 1) {
+    run.player.direction = Math.atan2(aim.y - run.player.y, aim.x - run.player.x);
+  }
+  spawnEnemy(run, dt);
+
+  for (const effect of run.effects) effect.time += dt;
+  run.effects = run.effects.filter((effect) => effect.time < effect.duration);
+  moveEnemies(run, dt);
+  if (run.player.health <= 0) {
+    run.phase = 'defeated';
+    return;
+  }
+  autoAttack(run, dt);
+  moveShots(run, dt);
+  dropLoot(run);
+  collectLoot(run, dt);
+  finishStage(run);
+}
+
+function finishStage(run: Run) {
+  if (run.phase !== 'playing' || run.elapsed < run.stage.duration) return;
+  run.phase = 'survived';
+  run.rewardCoins += run.stage.clearReward;
+}
+
+function confine(point: Point, stage: Stage, margin: number) {
+  point.x = clamp(point.x, margin, stage.width - margin);
+  point.y = clamp(point.y, margin, stage.height - margin);
+}
+
+function movePlayer(run: Run, dt: number, input: Point) {
+  const { player } = run;
+  const length = Math.hypot(input.x, input.y);
+  player.hurtTime = Math.max(0, player.hurtTime - dt);
+  player.moving = length > 0;
+  if (!player.moving) return;
+
+  player.direction = Math.atan2(input.y, input.x);
+  player.x += (input.x / Math.max(length, 1)) * run.stats.speed * dt;
+  player.y += (input.y / Math.max(length, 1)) * run.stats.speed * dt;
+  confine(player, run.stage, 19);
+}
+
+function addEnemy(run: Run, x: number, y: number) {
+  const health = 19 + Math.floor(run.elapsed / 12) * 5;
+  const speed = 57 + run.random() * 14 + run.elapsed * 0.29;
+  run.enemies.push({ id: run.entityId++, x, y, health, speed, radius: 13, hitTime: 0 });
+}
+
+function spawnEnemy(run: Run, dt: number) {
+  run.spawnTimer -= dt;
+  if (run.spawnTimer > 0 || run.enemies.length >= maxEnemies) return;
+  run.spawnTimer = Math.max(0.26, 1.12 - run.elapsed * 0.0092);
+  const { player, stage } = run;
+  const angle = run.random() * Math.PI * 2;
+  const dx = Math.cos(angle) * (viewport.width / 2 + 95);
+  const dy = Math.sin(angle) * (viewport.height / 2 + 95);
+  const spawn = { x: player.x + dx, y: player.y + dy };
+  confine(spawn, stage, 18);
+  if (Math.hypot(spawn.x - player.x, spawn.y - player.y) < 270) {
+    spawn.x = player.x - dx;
+    spawn.y = player.y - dy;
+    confine(spawn, stage, 18);
+  }
+  addEnemy(run, spawn.x, spawn.y);
+}
+
+function moveEnemies(run: Run, dt: number) {
+  const { player, stats } = run;
+  for (const enemy of run.enemies) {
+    enemy.hitTime = Math.max(0, enemy.hitTime - dt);
+    const dx = player.x - enemy.x;
+    const dy = player.y - enemy.y;
+    const distance = Math.hypot(dx, dy);
+    const border = enemy.radius + 13;
+    if (distance > border) {
+      const step = Math.min(distance - border, enemy.speed * dt);
+      enemy.x += dx / distance * step;
+      enemy.y += dy / distance * step;
+    } else if (player.hurtTime === 0) {
+      player.health = Math.max(0, player.health - Math.max(1, 11 + Math.floor(run.elapsed / 25) * 2 - stats.armor));
+      player.hurtTime = 0.66;
+      enemy.x -= (dx / (distance || 1)) * 20;
+      enemy.y -= (dy / (distance || 1)) * 20;
+      addEffect(run, 'hit', player, 35, 0, 0.32);
+    }
+  }
+}
+
+function addEffect(run: Run, kind: Effect['kind'], point: Point, radius: number, angle: number, duration: number) {
+  run.effects.push({ kind, x: point.x, y: point.y, radius, angle, duration, time: 0 });
+}
+
+function hit(enemy: Enemy, damage: number) {
+  enemy.health -= damage;
+  enemy.hitTime = 0.13;
+}
+
+export const slashHalfAngle = 0.84;
+
+function autoAttack(run: Run, dt: number) {
+  run.attackTimer = Math.max(0, run.attackTimer - dt);
+  if (run.attackTimer > 0) return;
+  const { player, stats } = run;
+  run.attackTimer = stats.cooldown;
+  const angle = player.direction;
+  const damage = actualDamage(run);
+  if (run.sailor.id === 'wanderer') {
+    const speed = 530;
+    run.shots.push({ x: player.x, y: player.y, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, time: (stats.range + 40) / speed, damage });
+    return;
+  }
+
+  const kind = run.sailor.id === 'captain' ? 'slash' : run.sailor.id === 'diva' ? 'wave' : 'anchor';
+  const offset = kind === 'slash' ? 0 : stats.range * .3;
+  const origin = { x: player.x + Math.cos(angle) * offset, y: player.y + Math.sin(angle) * offset };
+  for (const enemy of run.enemies) {
+    const dx = enemy.x - origin.x;
+    const dy = enemy.y - origin.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance > stats.range) continue;
+    if (kind === 'slash' && Math.cos(Math.atan2(dy, dx) - angle) < Math.cos(slashHalfAngle)) continue;
+    hit(enemy, damage);
+    if (kind === 'anchor' && distance > 0) {
+      enemy.x += dx / distance * 37;
+      enemy.y += dy / distance * 37;
+      confine(enemy, run.stage, 18);
+    }
+  }
+  addEffect(run, kind, origin, stats.range, angle, 0.33);
+}
+
+function moveShots(run: Run, dt: number) {
+  for (const shot of run.shots) {
+    const travelTime = Math.min(dt, shot.time);
+    shot.time -= dt;
+    shot.x += shot.dx * travelTime;
+    shot.y += shot.dy * travelTime;
+    const hitEnemy = run.enemies.find((enemy) => enemy.health > 0 && Math.hypot(enemy.x - shot.x, enemy.y - shot.y) <= enemy.radius + 5);
+    if (!hitEnemy) continue;
+    hit(hitEnemy, shot.damage);
+    shot.time = 0;
+  }
+  run.shots = run.shots.filter((shot) => shot.time > 0);
+}
+
+function dropLoot(run: Run) {
+  run.enemies = run.enemies.filter((enemy) => {
+    if (enemy.health > 0) return true;
+    run.kills += 1;
+    run.pickups.push({ x: enemy.x, y: enemy.y, kind: 'gem' });
+    if (run.kills === 1 || run.kills % 3 === 0) {
+      run.pickups.push({ x: enemy.x + 13, y: enemy.y - 8, kind: 'coin' });
+    }
+    const gear = rollEquipmentDrop(run.stage.number, run.excludedEquipment, run.random);
+    if (gear) {
+      run.excludedEquipment.add(gear.id);
+      const chest = { x: enemy.x - 16, y: enemy.y + 10, kind: 'equipment' as const, id: gear.id };
+      confine(chest, run.stage, 16);
+      run.pickups.push(chest);
+    }
+    return false;
+  });
+}
+
+function collectLoot(run: Run, dt: number) {
+  const { player, stats } = run;
+  const earlyGiantBonus = run.sailor.id === 'giant' && run.level < 5 ? 0.4 : 0;
+  const xpPerGem = Math.round(gemExperience * (stats.experienceMultiplier + earlyGiantBonus));
+  run.pickups = run.pickups.filter((pickup) => {
+    const dx = player.x - pickup.x;
+    const dy = player.y - pickup.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= 18) {
+      if (pickup.kind === 'equipment') run.collectedEquipment.push(pickup.id);
+      else if (pickup.kind === 'coin') run.rewardCoins += 1;
+      else run.xp += xpPerGem;
+      addEffect(run, pickup.kind, pickup, 22, 0, 0.35);
+      return false;
+    }
+    if (distance < stats.pickupRadius) {
+      const step = Math.min(distance, 340 * dt);
+      pickup.x += dx / distance * step;
+      pickup.y += dy / distance * step;
+    }
+    return true;
+  });
+  queueLevelUp(run);
+}
