@@ -1,4 +1,6 @@
 import type { Sailor } from './characters';
+import { drawCaptainPortrait } from './captain-art';
+import type { EnemyKind } from './enemies';
 
 type Context = CanvasRenderingContext2D;
 
@@ -71,10 +73,9 @@ function sailorSprite(ctx: Context, sailor: Sailor, x: number, y: number, scale:
   ctx.restore();
 }
 
-export function drawPortrait(canvas: HTMLCanvasElement, sailor: Sailor) {
-  const ctx = canvas.getContext('2d')!;
+function paintPortraitBackground(ctx: Context, color: string) {
   ctx.clearRect(0, 0, 64, 64);
-  ctx.fillStyle = sailor.color;
+  ctx.fillStyle = color;
   ctx.globalAlpha = 0.13;
   ctx.fillRect(0, 0, 64, 64);
   ctx.globalAlpha = 1;
@@ -87,8 +88,15 @@ export function drawPortrait(canvas: HTMLCanvasElement, sailor: Sailor) {
   ctx.lineTo(59, 59);
   ctx.lineTo(59, 46);
   ctx.stroke();
+}
+
+export function drawPortrait(canvas: HTMLCanvasElement, sailor: Sailor) {
+  const ctx = canvas.getContext('2d')!;
+  canvas.dataset.sailor = sailor.id;
+  paintPortraitBackground(ctx, sailor.color);
   shadow(ctx, 32, 55, 19, 4);
   sailorSprite(ctx, sailor, 32, 33, 1.8, 1, 0);
+  if (sailor.id === 'captain') drawCaptainPortrait(canvas, () => paintPortraitBackground(ctx, sailor.color));
 }
 
 function textureCanvas(width: number, height: number) {
@@ -112,20 +120,32 @@ export function createSailorSheet(sailor: Sailor) {
   return canvas;
 }
 
-export function createEnemySheet() {
+export function createEnemySheet(kind: EnemyKind) {
   const { width, height } = enemyFrame;
   const { canvas, ctx } = textureCanvas(width * 4, height);
   for (let frame = 0; frame < 4; frame += 1) {
-    drawEnemy(ctx, width * (frame + 0.5), height / 2, frame % 2, frame >= 2);
+    drawEnemy(ctx, width * (frame + 0.5), height / 2, frame % 2, frame >= 2, kind);
   }
   return canvas;
 }
 
-export function createPickupTexture(kind: 'coin' | 'gem' | 'equipment' | 'ration' | 'compass' | 'powder') {
-  const { canvas, ctx } = textureCanvas(24, 24);
+export function createPickupTexture(kind: 'coin' | 'gem' | 'equipment' | 'treasure' | 'ration' | 'compass' | 'powder') {
+  const size = kind === 'treasure' ? 32 : 24;
+  const { canvas, ctx } = textureCanvas(size, size);
   if (kind === 'coin') drawCoin(ctx, 12, 12);
   else if (kind === 'gem') drawGem(ctx, 12, 12);
   else if (kind === 'equipment') drawEquipmentChest(ctx);
+  else if (kind === 'treasure') {
+    shadow(ctx, 16, 25, 13, 4);
+    block(ctx, '#261824', 2, 10, 28, 15);
+    block(ctx, '#bc7748', 5, 7, 22, 16);
+    block(ctx, '#fbd184', 5, 8, 22, 3);
+    block(ctx, '#763840', 6, 12, 20, 9);
+    block(ctx, '#df9f58', 7, 11, 3, 13);
+    block(ctx, '#df9f58', 22, 11, 3, 13);
+    block(ctx, '#ffe29a', 13, 13, 6, 6);
+    block(ctx, '#372221', 15, 15, 2, 2);
+  }
   else {
     shadow(ctx, 12, 20, 9, 3);
     if (kind === 'ration') {
@@ -204,7 +224,34 @@ export function createMarkerTexture() {
   return canvas;
 }
 
-function drawEnemy(ctx: Context, x: number, y: number, step: number, hit: boolean) {
+function drawEnemy(ctx: Context, x: number, y: number, step: number, hit: boolean, kind: EnemyKind) {
+  if (kind === 'runner') {
+    shadow(ctx, x, y + 9, 10, 4);
+    block(ctx, '#2a1534', x - 9, y - 7, 18, 15);
+    block(ctx, '#754275', x - 7, y - 10, 14, 8);
+    block(ctx, hit ? '#fff3dc' : '#bd759b', x - 5, y - 7, 10, 7);
+    block(ctx, '#ffe09d', x - 4, y - 4, 3, 2);
+    block(ctx, '#ffe09d', x + 2, y - 4, 3, 2);
+    block(ctx, '#b05679', x - 7, y + 2, 14, 3);
+    block(ctx, '#623764', x - 6, y + 7 + step, 4, 4);
+    block(ctx, '#623764', x + 2, y + 8 - step, 4, 4);
+    return;
+  }
+  if (kind === 'armored') {
+    shadow(ctx, x, y + 10, 15, 5);
+    block(ctx, '#292322', x - 14, y - 7, 28, 18);
+    block(ctx, '#98714c', x - 12, y - 5, 24, 11);
+    block(ctx, '#d3a26a', x - 14, y - 6, 6, 5);
+    block(ctx, '#d3a26a', x + 8, y - 6, 6, 5);
+    block(ctx, '#6a5045', x - 8, y - 12, 16, 13);
+    block(ctx, hit ? '#fff3dc' : '#cbb48c', x - 6, y - 10, 12, 9);
+    block(ctx, '#342829', x - 5, y - 6, 10, 3);
+    block(ctx, '#fba77c', x - 4, y - 5, 2, 2);
+    block(ctx, '#fba77c', x + 2, y - 5, 2, 2);
+    block(ctx, '#6e4d3b', x - 9, y + 7 + step, 7, 5);
+    block(ctx, '#6e4d3b', x + 2, y + 8 - step, 7, 5);
+    return;
+  }
   shadow(ctx, x, y + 9, 13, 5);
   block(ctx, '#10151f', x - 11, y - 10, 22, 20);
   block(ctx, '#4e6075', x - 10, y + 1, 20, 7);

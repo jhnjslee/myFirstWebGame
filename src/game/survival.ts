@@ -1,16 +1,19 @@
 import type { Sailor, Stats } from './characters';
-import { rollEquipmentDrop, type EquipmentId } from './equipment';
+import { enemyTraits, enemyWave, type EnemyKind } from './enemies';
+import { rollChestEquipment, rollEquipmentDrop, type EquipmentId } from './equipment';
 import { fieldItemIds, fieldItems, type FieldItemId } from './field-items';
 import { clamp, type BattleView, type Point, type Stage } from './stages';
 
 const gemExperience = 5;
 const maxEnemies = 130;
 const fieldItemDropRate = .05;
+const treasureInterval = 20;
+const treasureEquipmentChance = .12;
 
-type Enemy = Point & { id: number; health: number; speed: number; radius: number; hitTime: number };
-type Pickup = Point & ({ kind: 'gem' | 'coin' } | { kind: 'equipment'; id: EquipmentId } | { kind: 'field'; id: FieldItemId });
+type Enemy = Point & { id: number; kind: EnemyKind; health: number; speed: number; radius: number; hitTime: number };
+type Pickup = Point & ({ kind: 'gem' | 'coin' | 'treasure' } | { kind: 'equipment'; id: EquipmentId } | { kind: 'field'; id: FieldItemId });
 type Shot = Point & { dx: number; dy: number; time: number; damage: number };
-type Effect = Point & { kind: 'slash' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'hit' | FieldItemId; radius: number; angle: number; time: number; duration: number };
+type Effect = Point & { kind: 'slash' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'treasure' | 'hit' | FieldItemId; radius: number; angle: number; time: number; duration: number };
 type Phase = 'playing' | 'level-up' | 'paused' | 'defeated' | 'survived' | 'retreated';
 
 export interface Upgrade {
@@ -41,6 +44,7 @@ export interface Run {
   elapsed: number;
   attackTimer: number;
   spawnTimer: number;
+  nextTreasureAt: number;
   kills: number;
   rewardCoins: number;
   collectedEquipment: EquipmentId[];
@@ -63,7 +67,7 @@ export function createRun(sailor: Sailor, stage: Stage, stats: Stats, random = M
   const y = stage.height / 2;
   const run: Run = {
     sailor, stage, stats: { ...stats }, player: { x, y, health: stats.maxHealth, direction: 0, moving: false, hurtTime: 0 },
-    phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, kills: 0, rewardCoins: 0, xp: 0, level: 1,
+    phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, nextTreasureAt: treasureInterval, kills: 0, rewardCoins: 0, xp: 0, level: 1,
     collectedEquipment: [], excludedEquipment: new Set(ownedEquipment), magnetUntil: 0,
     choices: [], enemies: [], pickups: (stage.supplies ?? []).map((item) => ({ ...item, kind: 'field' })),
     shots: [], effects: [], entityId: 0, random,
@@ -109,7 +113,7 @@ export function pickUpgrade(run: Run, upgradeId: string) {
   return true;
 }
 
-export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point, aimDirection?: Point, view?: BattleView) {
+export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point, aimDirection?: Point, view?: BattleView, shouldAttack = true) {
   if (run.phase !== 'playing') return;
   const dt = Math.min(seconds, 0.045, run.stage.duration - run.elapsed);
   run.elapsed += dt;
@@ -119,7 +123,8 @@ export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point,
   } else if (aim && Math.hypot(aim.x - run.player.x, aim.y - run.player.y) > 1) {
     run.player.direction = Math.atan2(aim.y - run.player.y, aim.x - run.player.x);
   }
-  spawnEnemy(run, dt, view);
+  spawnWave(run, dt, view);
+  spawnTreasure(run, view);
 
   for (const effect of run.effects) effect.time += dt;
   run.effects = run.effects.filter((effect) => effect.time < effect.duration);
@@ -128,7 +133,7 @@ export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point,
     run.phase = 'defeated';
     return;
   }
-  autoAttack(run, dt);
+  stepWeapon(run, dt, shouldAttack);
   moveShots(run, dt);
   dropLoot(run);
   collectLoot(run, dt);
@@ -159,16 +164,26 @@ function movePlayer(run: Run, dt: number, input: Point) {
   confine(player, run.stage, 19);
 }
 
-function addEnemy(run: Run, x: number, y: number) {
-  const health = 19 + Math.floor(run.elapsed / 12) * 5;
-  const speed = 57 + run.random() * 14 + run.elapsed * 0.29;
-  run.enemies.push({ id: run.entityId++, x, y, health, speed, radius: 13, hitTime: 0 });
+function addEnemy(run: Run, x: number, y: number, kind: EnemyKind = 'wraith') {
+  const traits = enemyTraits[kind];
+  const health = traits.health + Math.floor(run.elapsed / 12) * 5;
+  const speed = traits.speed + run.random() * 14 + run.elapsed * 0.29;
+  run.enemies.push({ id: run.entityId++, kind, x, y, health, speed, radius: traits.radius, hitTime: 0 });
 }
 
-function spawnEnemy(run: Run, dt: number, view?: BattleView) {
+function spawnWave(run: Run, dt: number, view?: BattleView) {
   run.spawnTimer -= dt;
   if (run.spawnTimer > 0 || run.enemies.length >= maxEnemies) return;
-  run.spawnTimer = Math.max(0.26, 1.12 - run.elapsed * 0.0092);
+  const wave = enemyWave(run.elapsed);
+  run.spawnTimer = wave.interval;
+  const count = Math.min(wave.group, maxEnemies - run.enemies.length);
+  for (let index = 0; index < count; index += 1) {
+    const spawn = enemySpawnPoint(run, view);
+    addEnemy(run, spawn.x, spawn.y, wave.kinds[run.entityId % wave.kinds.length]);
+  }
+}
+
+function enemySpawnPoint(run: Run, view?: BattleView) {
   const { player, stage } = run;
   const fraction = run.random();
   if (view && view.width > 0 && view.height > 0) {
@@ -182,11 +197,7 @@ function spawnEnemy(run: Run, dt: number, view?: BattleView) {
       { x, y: Math.min(view.y - margin, player.y - distance) },
       { x, y: Math.max(view.y + view.height + margin, player.y + distance) },
     ].filter((point) => point.x >= 18 && point.x <= stage.width - 18 && point.y >= 18 && point.y <= stage.height - 18);
-    if (edges.length) {
-      const spawn = edges[Math.floor(run.random() * edges.length)];
-      addEnemy(run, spawn.x, spawn.y);
-      return;
-    }
+    if (edges.length) return edges[Math.floor(run.random() * edges.length)];
   }
   const angle = fraction * Math.PI * 2;
   const dx = Math.cos(angle) * 595;
@@ -198,7 +209,26 @@ function spawnEnemy(run: Run, dt: number, view?: BattleView) {
     spawn.y = player.y - dy;
     confine(spawn, stage, 18);
   }
-  addEnemy(run, spawn.x, spawn.y);
+  return spawn;
+}
+
+function spawnTreasure(run: Run, view?: BattleView) {
+  if (run.elapsed < run.nextTreasureAt || run.elapsed >= run.stage.duration) return;
+  run.nextTreasureAt += treasureInterval;
+  const { player, stage } = run;
+  const visible = view && view.width >= 120 && view.height >= 120 ? view : undefined;
+  const range = visible ? Math.min(155, Math.min(visible.width, visible.height) * .32) : 140;
+  const left = Math.max(18, (visible?.x ?? 0) + 22);
+  const right = Math.min(stage.width - 18, visible ? visible.x + visible.width - 22 : stage.width - 18);
+  const top = Math.max(18, (visible?.y ?? 0) + 22);
+  const bottom = Math.min(stage.height - 18, visible ? visible.y + visible.height - 22 : stage.height - 18);
+  const points = [[range, 0], [-range, 0], [0, range], [0, -range]].map(([dx, dy]) => ({
+    x: clamp(player.x + dx, left, right), y: clamp(player.y + dy, top, bottom),
+  }));
+  const room = points.filter((point) => Math.hypot(point.x - player.x, point.y - player.y) >= range * .65);
+  const pool = room.length ? room : points;
+  const point = pool[Math.floor(run.random() * pool.length)];
+  run.pickups.push({ ...point, kind: 'treasure' });
 }
 
 function moveEnemies(run: Run, dt: number) {
@@ -214,7 +244,8 @@ function moveEnemies(run: Run, dt: number) {
       enemy.x += dx / distance * step;
       enemy.y += dy / distance * step;
     } else if (player.hurtTime === 0) {
-      player.health = Math.max(0, player.health - Math.max(1, 11 + Math.floor(run.elapsed / 25) * 2 - stats.armor));
+      const damage = 11 + enemyTraits[enemy.kind].damage + Math.floor(run.elapsed / 25) * 2;
+      player.health = Math.max(0, player.health - Math.max(1, damage - stats.armor));
       player.hurtTime = 0.66;
       enemy.x -= (dx / (distance || 1)) * 20;
       enemy.y -= (dy / (distance || 1)) * 20;
@@ -234,9 +265,9 @@ function hit(enemy: Enemy, damage: number) {
 
 export const slashHalfAngle = 0.84;
 
-function autoAttack(run: Run, dt: number) {
+function stepWeapon(run: Run, dt: number, shouldAttack: boolean) {
   run.attackTimer = Math.max(0, run.attackTimer - dt);
-  if (run.attackTimer > 0) return;
+  if (!shouldAttack || run.attackTimer > 0) return;
   const { player, stats } = run;
   run.attackTimer = stats.cooldown;
   const angle = player.direction;
@@ -337,6 +368,24 @@ function useFieldItem(run: Run, id: FieldItemId) {
   run.itemNotice = { text: `${item.name} · ${message}`, until: run.elapsed + 2.7 };
 }
 
+function openTreasure(run: Run, chest: Point) {
+  run.rewardCoins += 3;
+  if (run.random() < treasureEquipmentChance) {
+    const gear = rollChestEquipment(run.stage.number, run.excludedEquipment, run.random);
+    if (gear) {
+      run.excludedEquipment.add(gear.id);
+      run.collectedEquipment.push(gear.id);
+    }
+  }
+
+  const rolled = fieldItemIds[Math.floor(run.random() * fieldItemIds.length)];
+  const item = rolled === 'ration' && run.player.health >= run.stats.maxHealth ? 'compass' : rolled;
+  useFieldItem(run, item);
+  addEffect(run, 'treasure', chest, 46, 0, .62);
+  run.itemNotice = { text: `보급 상자 · 금화 +3 · ${fieldItems[item].name}`, until: run.elapsed + 2.7 };
+  return item;
+}
+
 function collectLoot(run: Run, dt: number) {
   const { player, stats } = run;
   const earlyGiantBonus = run.sailor.id === 'giant' && run.level < 5 ? 0.4 : 0;
@@ -346,6 +395,12 @@ function collectLoot(run: Run, dt: number) {
     const dx = player.x - pickup.x;
     const dy = player.y - pickup.y;
     const distance = Math.hypot(dx, dy);
+    if (pickup.kind === 'treasure') {
+      if (distance > 24) return true;
+      const item = openTreasure(run, pickup);
+      blast ||= item === 'powder';
+      return false;
+    }
     if (pickup.kind === 'field') {
       if (distance > 23 || (pickup.id === 'ration' && player.health >= stats.maxHealth)) return true;
       useFieldItem(run, pickup.id);

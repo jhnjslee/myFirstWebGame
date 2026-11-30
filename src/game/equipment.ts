@@ -48,7 +48,12 @@ export function rollEquipmentDrop(stage: number, excluded: ReadonlySet<Equipment
   const stageIndex = Math.min(rarityByStage.length - 1, Math.max(0, stage - 1));
   const dropChance = (15 + stageIndex * 2) / 10_000;
   if (excluded.size >= equipmentCatalog.length || random() >= dropChance) return;
+  return rollChestEquipment(stage, excluded, random);
+}
 
+export function rollChestEquipment(stage: number, excluded: ReadonlySet<EquipmentId>, random: () => number) {
+  if (excluded.size >= equipmentCatalog.length) return;
+  const stageIndex = Math.min(rarityByStage.length - 1, Math.max(0, stage - 1));
   const weights = rarityByStage[stageIndex];
   let roll = random() * 10_000;
   const rarity = equipmentRarities.find((_, index) => {

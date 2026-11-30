@@ -166,7 +166,6 @@ body[data-page="home"] .page { width: 100%; margin: 0; }
 .ending { text-align: center; padding: clamp(1.3rem, 8vw, 5rem); }
 .ending-icon { color: var(--gold); font-size: 3rem; }
 .ending > p { max-width: 37rem; margin: 1rem auto 1.45rem; color: #eee0bd; line-height: 1.8; }
-.xp-key { color: #90e7bd; }
 
 .recruit { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: .7rem; }
@@ -234,40 +233,28 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
-.combat-header { position: absolute; inset: var(--hud-top) var(--hud-right) auto var(--hud-left); display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: .55rem; }
-.combat-vitals, .counters, .pause-button, .game-help { background: #161610e8; border: 1px solid #d8bf8470; border-radius: 5px; box-shadow: 0 3px 10px #0a100866; }
-.combat-vitals { width: min(100%, 17rem); padding: .56rem .64rem; }
-.combat-sailor { display: flex; align-items: center; gap: .5rem; }
-.combat-sailor canvas { flex: 0 0 auto; width: 36px; height: 36px; image-rendering: pixelated; background: #171a20; border: 1px solid #d8bf843d; border-radius: 3px; }
-.combat-sailor div { display: grid; gap: .13rem; min-width: 0; }
-.combat-sailor strong { font-size: .94rem; }
-.combat-sailor span { color: #dac9ad; font-size: .76rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.counters { padding: .45rem .66rem; text-align: center; }
-#hud-time { display: block; font-size: clamp(1.35rem, 2.6vw, 1.85rem); line-height: 1; letter-spacing: .035em; }
-.combat-counts { display: flex; justify-content: center; flex-wrap: wrap; gap: .22rem .55rem; margin-top: .35rem; font-size: .72rem; }
-.combat-counts span { color: #dac9ad; white-space: nowrap; }
-.combat-counts strong { color: var(--text); }
-.combat-counts .gold { color: var(--gold); }
+.combat-header { position: absolute; inset: var(--hud-top) var(--hud-right) auto var(--hud-left); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .45rem; }
+#hud-time { display: block; color: #fff2cc; font-size: clamp(1.3rem, 2.75vw, 1.8rem); line-height: 1; letter-spacing: .05em; text-shadow: 0 2px 4px #100d05, 0 0 12px #0b140a; }
 .gold { color: var(--gold); }
-.pause-button { pointer-events: auto; display: flex; align-items: center; justify-content: center; justify-self: end; gap: .45rem; min-width: 44px; padding: .45rem .72rem; font-size: .82rem; white-space: nowrap; }
+.auto-attack, .pause-button { pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: .38rem; min-width: 44px; background: #161810ed; border: 1px solid #d8bf8470; border-radius: 4px; box-shadow: 0 3px 8px #0a100866; }
+.auto-attack { justify-self: start; padding-inline: .65rem; font-size: .73rem; letter-spacing: .06em; }
+.auto-attack strong { color: #c8baa1; }
+.auto-attack[aria-pressed="true"] strong { color: #8fecb7; }
+.pause-button { justify-self: end; padding-inline: .55rem; }
 .pause-mark { display: block; width: 12px; height: 14px; border-inline: 4px solid currentColor; }
-.meters { display: grid; gap: .34rem; margin-top: .42rem; }
-.meter { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .19rem .35rem; font-size: .7rem; color: #e2d7c7; }
-.meter label { white-space: nowrap; font-weight: 800; }
-.meter span { text-align: right; white-space: nowrap; }
-.meter progress { grid-column: 1 / -1; width: 100%; height: .35rem; border-radius: 99px; border: 0; background: #353b37; }
-.meter progress::-webkit-progress-bar { border-radius: 99px; background: #353b37; }
-.meter progress::-webkit-progress-value { border-radius: 99px; background: var(--fill); }
-.meter progress::-moz-progress-bar { border-radius: 99px; background: var(--fill); }
-.health { --fill: #e17076; }
-.experience { --fill: #79dcb0; }
-.game-help { position: absolute; left: var(--hud-left); bottom: var(--hud-bottom); display: flex; flex-wrap: wrap; max-width: calc(100% - min(110px, 24vw) - var(--hud-left) - var(--hud-right) - 1rem); gap: .23rem .8rem; padding: .39rem .59rem; color: #dac9ad; font-size: .74rem; }
-.game-help strong { color: var(--text); }
-.item-notice { position: absolute; inset: auto 1rem calc(var(--hud-bottom) + 5.45rem); width: fit-content; margin-inline: auto; padding: .45rem .65rem; border: 1px solid #d8bf8470; border-radius: 4px; background: #161610ed; color: #ffdaa0; text-align: center; font-size: .82rem; }
-.item-notice:empty { padding: 0; border: 0; }
+.meters { position: absolute; right: var(--hud-right); bottom: var(--hud-bottom); left: var(--hud-left); display: grid; gap: .22rem; }
+.meters progress { display: block; width: 100%; height: .53rem; appearance: none; border: 1px solid #c2a8799c; border-radius: 2px; background: #151b16; }
+.meters progress.experience { height: .36rem; }
+.meters progress::-webkit-progress-bar { background: #151b16; }
+.meters progress::-webkit-progress-value { background: var(--fill); }
+.meters progress::-moz-progress-bar { background: var(--fill); }
+.health { --fill: #e67876; }
+.experience { --fill: #78ddb7; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .overlay { position: absolute; z-index: 2; inset: 0; display: grid; align-items: center; align-items: safe center; justify-items: center; padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); overflow: auto; overscroll-behavior: contain; background: #160e0cbb; }
 .overlay-panel { width: min(680px, 100%); padding: clamp(.7rem, 2.3vw, 1.8rem); text-align: center; border: 1px solid #9b754b; border-radius: 2px; background: var(--deck-shade), var(--deck-wood) center / cover, var(--panel); box-shadow: 0 0 60px #0c0608bb; }
+.victory-sprite { display: block; width: 72px; height: 72px; margin: 0 auto .3rem; image-rendering: pixelated; }
 .overlay-title { margin: 0; font-size: clamp(2rem, 5.4vw, 3.2rem); line-height: .98; letter-spacing: -.035em; }
 .overlay-subtitle { margin: .5rem 0 1.1rem; color: #d4be9e; font-size: .95rem; line-height: 1.4; }
 .upgrade-guide { display: block; margin-top: .28rem; color: var(--muted); }
@@ -307,15 +294,6 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
   .section-heading h1 { font-size: 2.75rem; }
   .loadout { gap: .45rem; }
   .loadout > div { padding: .55rem; }
-  .combat-header { grid-template-columns: minmax(0, 1fr) auto auto; gap: .4rem; }
-  .combat-vitals { padding: .42rem; }
-  .combat-sailor canvas { width: 30px; height: 30px; }
-  .combat-sailor span { font-size: .68rem; }
-  .counters { padding: .42rem .45rem; }
-  .combat-counts { gap: .18rem .36rem; font-size: .63rem; }
-  .pause-button { padding-inline: .5rem; }
-  .pause-caption { display: none; }
-  .game-help { font-size: .68rem; }
   .upgrade { min-height: 80px; padding: .44rem; gap: .18rem; }
   .upgrade-icon { font-size: 1rem; }
   .upgrade strong, .upgrade span:not(.upgrade-icon) { font-size: .75rem; }

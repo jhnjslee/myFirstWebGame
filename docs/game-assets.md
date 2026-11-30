@@ -16,6 +16,32 @@
 
 > Use case: stylized-concept. Original antique timber texture for a pixel-art pirate game interface. Straight-on orthographic close view of six tightly joined horizontal planks from an old ship's dark walnut deck, filling every pixel to all four edges. Rich tobacco-brown and muted aged copper, subtle grain that runs horizontally, rubbed raised edges at seams, a few blackened knots, saltwear and small irregular cracks. The grain and seams are crisp hand-placed pixel-art clusters, sophisticated and naturalistic rather than cartoon. Flat indirect warm light, dark overall with low midtone contrast for cream lettering overlaid later. Keep planks continuous across the entire width. This is just a rectangular wood material plate with no scenery beyond the planks, no item frames, no letters, no symbols, no labels, no logo, no watermark.
 
+## 픽셀 에셋 전달 규격
+
+전투 스프라이트는 **투명 배경의 원본 크기 `.png`**를 기본으로 한다. 애니메이션은 동일한 크기의 프레임을 왼쪽부터 순서대로 붙인 PNG 한 장으로 받으면 된다. 프레임 사이 간격이나 바깥 여백이 있다면 각각 픽셀 단위로 적는다. 캐릭터의 발 위치는 프레임마다 같은 기준에 맞추고, 색과 실루엣은 원본 픽셀 크기에서 확인한다.
+
+| 에셋 | 프레임 또는 낱장 | 전달 파일과 배치 |
+| --- | --- | --- |
+| 기본 선원 전투 스프라이트 | 32×40px | 선원당 96×40px PNG 한 장. 기본 자세, 왼발, 오른발 순서로 3칸. 기본 걷기는 `0 → 1 → 0 → 2`를 초당 10프레임으로 반복한다. 이정훈의 적용 규격은 아래에 기록되어 있다. |
+| 적 전투 스프라이트 | 32×32px | 적 종류당 128×32px PNG 한 장. 일반 보행 2칸 다음에 대응하는 피격 보행 2칸을 둔다. |
+| 선원 초상화 | 64×64px | 선원당 PNG 한 장. 캐릭터 선택에서 사용한다. |
+| 전장 픽업 | 24×24px | 종류별 PNG 한 장. 경험치 보석, 금화, 장비 상자, 식량, 자석 나침반, 화약통. |
+| 초원 바닥 | 현재 340×340px 반복 텍스처 | 네 변이 이어지는 PNG 한 장. 타일셋 방식으로 새로 만들 때는 32×32px 격자부터 검토한다. |
+| 공격·피격 이펙트 | 새 에셋은 64×64px부터 검토 | 투명 PNG 시트에 시작·최대 범위·소멸이 읽히는 4–8프레임을 권장한다. 현재 전투의 실제 공격 범위에 맞춰 표시 크기를 조정한다. |
+
+기본 규격과 다른 시트도 프레임의 **너비·높이, 개수와 순서, 방향, 프레임 간격, 바깥 여백, 초당 프레임 수 또는 프레임별 시간**을 알려주면 적용할 수 있다. 불규칙하게 묶은 텍스처 아틀라스라면 `.png`와 프레임 이름·좌표가 든 `.json`을 함께 전달한다. 수정 가능한 `.aseprite` 원본이 있으면 함께 보관한다. 외부 에셋에는 출처 링크와 이용 조건을 붙인다.
+
+### 선장 이정훈 적용 파일
+
+사용자가 제공한 PNG 원본을 `src/assets/captain/`에 보관한다. 네 시트의 프레임은 모두 48×48px이다.
+
+| 파일 | 적용 위치 |
+| --- | --- |
+| `poses.png` (캐릭터 디자인) | 첫 프레임의 얼굴과 상반신을 선원 선택 화면의 초상화에 사용한다. |
+| `turnaround.png` (캐릭터 360도) | 전투에서 이동 또는 조준 방향에 맞춰 8방향 자세를 고른다. 발 위치를 맞추고 움직일 때 1px 위아래 움직임을 넣는다. 회색 배경 `#808080`은 로드 시 투명 처리한다. |
+| `slash.png` (캐릭터 베기 모션) | 좌우로 베는 순간에 5–16번 프레임 중 타격과 후속 자세에 해당하는 8장을 골라 재생한다. 실제 공격 범위는 전투 이펙트로 표시한다. |
+| `roar.png` (캐릭터 함성 모션) | 스테이지 클리어 결과에서 17프레임을 한 차례 재생한다. 전투 효과 줄이기 또는 모션 감소를 사용하면 마지막 프레임을 표시한다. |
+
 ## 직접 둘러볼 곳
 
 | 사이트 | 무엇을 찾아보기 좋은지 | 바로 보기 |

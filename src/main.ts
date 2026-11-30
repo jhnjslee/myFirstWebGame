@@ -1,5 +1,6 @@
 import './style.css';
 import { equipmentResultMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
+import { captainFrameSize, playCaptainRoar } from './game/captain-art';
 import { sailors } from './game/characters';
 import type { BattleScene } from './game/battle-scene';
 import { equipmentSlots, findEquipment, type EquipmentId } from './game/equipment';
@@ -35,24 +36,18 @@ const arenaHost = document.querySelector<HTMLElement>('#arena')!;
 const combatHud = document.querySelector<HTMLElement>('#combat-hud')!;
 const overlay = document.querySelector<HTMLElement>('#game-overlay')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
-const hudPortrait = document.querySelector<HTMLCanvasElement>('#hud-portrait')!;
-const hudName = document.querySelector<HTMLElement>('#hud-name')!;
-const hudWeapon = document.querySelector<HTMLElement>('#hud-weapon')!;
+const autoAttackButton = document.querySelector<HTMLButtonElement>('#auto-attack')!;
+const autoAttackLabel = autoAttackButton.querySelector('strong')!;
 const hudTime = document.querySelector<HTMLElement>('#hud-time')!;
-const hudKills = document.querySelector<HTMLElement>('#hud-kills')!;
-const hudCoins = document.querySelector<HTMLElement>('#hud-coins')!;
-const hudWallet = document.querySelector<HTMLElement>('#hud-wallet')!;
 const hudItem = document.querySelector<HTMLElement>('#hud-item')!;
 const hpMeter = document.querySelector<HTMLProgressElement>('#health-meter')!;
 const xpMeter = document.querySelector<HTMLProgressElement>('#xp-meter')!;
-const hudHealth = document.querySelector<HTMLElement>('#hud-health')!;
-const hudLevel = document.querySelector<HTMLElement>('#hud-level')!;
-const hudXp = document.querySelector<HTMLElement>('#hud-xp')!;
-const hudStage = document.querySelector<HTMLElement>('#hud-stage')!;
 
 let selected = sailors[0];
 let selectedStage = stages[0];
 let profile = readProfile();
+let autoAttackEnabled = profile.settings.autoAttack;
+let attackRequested = false;
 let page = 'home';
 let run: Run | undefined;
 let battle: BattleScene | undefined;
@@ -62,7 +57,7 @@ let recordedClear = false;
 let recordedEquipment = false;
 let lastHud = '';
 let lastPhase = '';
-let pointer: { id: number; x: number; y: number; dx: number; dy: number } | undefined;
+let pointer: { id: number; x: number; y: number; dx: number; dy: number; dragged: boolean } | undefined;
 let mouseAim: Point | undefined;
 const keys = new Set<string>();
 
@@ -144,7 +139,6 @@ function refreshProfile() {
     run.pickups = run.pickups.filter((item) => item.kind !== 'equipment' || !owned.has(item.id));
   }
   wallet.textContent = String(profile.coins);
-  hudWallet.textContent = wallet.textContent;
   if (page === 'shop') renderShop();
   if (page === 'equipment') {
     equippedSlots.innerHTML = equippedSlotsMarkup(profile);
@@ -238,6 +232,18 @@ function changeSetting<K extends keyof Profile['settings']>(key: K, value: Profi
   void updateProfile((current) => ({ ...current, settings: { ...current.settings, [key]: value } })).then(refreshProfile);
 }
 
+function renderAttackMode() {
+  autoAttackButton.setAttribute('aria-pressed', String(autoAttackEnabled));
+  autoAttackLabel.textContent = autoAttackEnabled ? 'ON' : 'OFF';
+}
+
+function toggleAutoAttack() {
+  if (run?.phase !== 'playing') return;
+  autoAttackEnabled = !autoAttackEnabled;
+  renderAttackMode();
+  changeSetting('autoAttack', autoAttackEnabled);
+}
+
 function renderSailor() {
   const stats = startingStats(selected.stats, profile);
   for (const button of crew.querySelectorAll('button')) {
@@ -291,10 +297,7 @@ async function startRun() {
   startError.hidden = true;
   clearInput();
   showPage('game');
-  hudName.textContent = active.sailor.name;
-  hudWeapon.textContent = active.sailor.weapon;
-  hudStage.textContent = stageLabel(active.stage);
-  drawPortrait(hudPortrait, active.sailor);
+  renderAttackMode();
   renderHud(active);
   renderPhase(active);
 
@@ -322,25 +325,21 @@ function timeLabel(seconds: number) {
 function renderHud(active: Run) {
   const time = timeLabel(active.stage.duration - active.elapsed);
   const health = Math.ceil(active.player.health);
-  const { stats, kills, rewardCoins, xp, level } = active;
+  const { stats, xp, level } = active;
   const notice = active.itemNotice && active.elapsed < active.itemNotice.until ? active.itemNotice.text : '';
   if (hudItem.textContent !== notice) hudItem.textContent = notice;
-  const view = `${time}:${health}:${stats.maxHealth}:${kills}:${rewardCoins}:${xp}:${level}`;
+  const view = `${time}:${health}:${stats.maxHealth}:${xp}:${level}`;
   if (view === lastHud) return;
   lastHud = view;
 
   const required = xpRequired(level);
   hudTime.textContent = time;
   hudTime.setAttribute('aria-label', `남은 시간 ${time}`);
-  hudKills.textContent = String(kills);
-  hudCoins.textContent = String(rewardCoins);
   hpMeter.max = stats.maxHealth;
   hpMeter.value = health;
   xpMeter.max = required;
   xpMeter.value = xp;
-  hudHealth.textContent = `${health} / ${stats.maxHealth}`;
-  hudLevel.textContent = `Lv. ${level}`;
-  hudXp.textContent = `${xp} / ${required} XP`;
+  xpMeter.setAttribute('aria-label', `레벨 ${level} 경험치`);
 }
 
 function renderPhase(active: Run) {
@@ -375,13 +374,17 @@ function renderPhase(active: Run) {
     </div>`;
   } else {
     const cleared = active.phase === 'survived';
+    const celebrating = cleared && active.sailor.id === 'captain';
     const title = cleared ? `${active.stage.number}탄 클리어` : '전투 종료';
     overlay.innerHTML = `<div class="overlay-panel">
+      ${celebrating ? `<canvas class="victory-sprite" width="${captainFrameSize}" height="${captainFrameSize}" aria-hidden="true"></canvas>` : ''}
       <h2 id="overlay-title" class="overlay-title">${title}</h2>
       <p class="overlay-subtitle">생존 ${timeLabel(active.elapsed)} · Lv. ${active.level} · 처치 ${active.kills}<br />지갑에 코인 ${active.rewardCoins}개 획득${cleared ? ` · 클리어 보상 ${active.stage.clearReward}개 포함` : ''}</p>
       <div class="result-equipment" id="result-equipment" role="status">${active.collectedEquipment.length ? '<p>장비 상자를 여는 중…</p>' : equipmentResultMarkup([])}</div>
       <div class="overlay-actions">${cleared ? '<button class="primary" type="button" data-action="ending">엔딩 보기</button>' : '<button class="primary" type="button" data-action="retry">다시 도전</button>'}<button class="secondary" type="button" data-page="equipment">장비 보관함</button><button class="secondary" type="button" data-page="shop">상점으로</button><button class="secondary" type="button" data-page="home">홈으로</button></div>
     </div>`;
+    const victory = overlay.querySelector('canvas');
+    if (victory) playCaptainRoar(victory, !profile.settings.reducedEffects && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
   overlay.querySelector('button')?.focus({ preventScroll: true });
 }
@@ -401,6 +404,10 @@ function togglePause() {
 
 startButton.addEventListener('click', startRun);
 pauseButton.addEventListener('click', togglePause);
+autoAttackButton.addEventListener('click', (event) => {
+  toggleAutoAttack();
+  if (event.detail > 0) arenaHost.focus({ preventScroll: true });
+});
 document.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest('button');
   if (!button || button.disabled) return;
@@ -504,7 +511,16 @@ window.addEventListener('keydown', (event) => {
     return;
   }
 
-  if (run.phase === 'playing' && (movement.has(event.code) || aimKeys.has(event.code))) {
+  if (run.phase !== 'playing') return;
+
+  if (event.code === 'KeyF' && !event.repeat) {
+    event.preventDefault();
+    toggleAutoAttack();
+  } else if (!autoAttackEnabled && event.code === 'Space' && !document.activeElement?.matches('button')) {
+    event.preventDefault();
+    attackRequested ||= !event.repeat;
+    keys.add(event.code);
+  } else if (movement.has(event.code) || aimKeys.has(event.code)) {
     event.preventDefault();
     if (aimKeys.has(event.code)) mouseAim = undefined;
     keys.add(event.code);
@@ -518,14 +534,23 @@ document.addEventListener('visibilitychange', () => {
 
 function clearInput() {
   keys.clear();
+  attackRequested = false;
   if (pointer && arenaHost.hasPointerCapture(pointer.id)) arenaHost.releasePointerCapture(pointer.id);
   pointer = undefined;
 }
 
 arenaHost.addEventListener('pointerdown', (event) => {
-  if (run?.phase !== 'playing' || event.pointerType === 'mouse' || pointer) return;
+  if (run?.phase !== 'playing') return;
+  if (event.pointerType === 'mouse') {
+    if (!autoAttackEnabled && event.button === 0) {
+      mouseAim = { x: event.clientX, y: event.clientY };
+      attackRequested = true;
+    }
+    return;
+  }
+  if (pointer) return;
   mouseAim = undefined;
-  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0 };
+  pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, dragged: false };
   arenaHost.setPointerCapture(event.pointerId);
 });
 arenaHost.addEventListener('pointermove', (event) => {
@@ -536,6 +561,15 @@ arenaHost.addEventListener('pointermove', (event) => {
   if (!pointer || pointer.id !== event.pointerId) return;
   pointer.dx = (event.clientX - pointer.x) / 34;
   pointer.dy = (event.clientY - pointer.y) / 34;
+  pointer.dragged ||= Math.hypot(pointer.dx, pointer.dy) > .25;
+});
+arenaHost.addEventListener('pointerup', (event) => {
+  if (pointer?.id !== event.pointerId) return;
+  if (run?.phase === 'playing' && !autoAttackEnabled && !pointer.dragged && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) <= 8.5) {
+    mouseAim = { x: event.clientX, y: event.clientY };
+    attackRequested = true;
+  }
+  pointer = undefined;
 });
 arenaHost.addEventListener('lostpointercapture', (event) => {
   if (pointer?.id === event.pointerId) pointer = undefined;
@@ -556,7 +590,9 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
   const previousCoins = active.rewardCoins;
   const aim = mouseAim && battle?.worldAim(mouseAim);
   const aimDirection = { x: Number(keys.has('KeyL')) - Number(keys.has('KeyJ')), y: Number(keys.has('KeyK')) - Number(keys.has('KeyI')) };
-  advanceRun(active, dt, inputVector(), aim, aimDirection.x || aimDirection.y ? aimDirection : undefined, view);
+  const shouldAttack = autoAttackEnabled || attackRequested || keys.has('Space');
+  attackRequested = false;
+  advanceRun(active, dt, inputVector(), aim, aimDirection.x || aimDirection.y ? aimDirection : undefined, view, shouldAttack);
   recordProgress(active);
   if (profile.settings.sound) {
     if (active.phase === 'level-up') playCue('level');

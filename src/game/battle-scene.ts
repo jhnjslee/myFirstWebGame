@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { captainFacing, captainFrameSize, captainSlashFrames, captainSlashUrl, captainTurnaroundUrl } from './captain-art';
 import { sailors } from './characters';
+import { enemyKinds } from './enemies';
 import { fieldItemIds, fieldItems } from './field-items';
 import {
   createEnemySheet, createMarkerTexture, createMeadowTile, createPickupTexture, createSailorSheet, enemyFrame, sailorFrame,
@@ -19,6 +21,7 @@ const meadowMarkers = [
 export class BattleScene extends Phaser.Scene {
   private run?: Run;
   private ready = false;
+  private captainArt = false;
   private grass!: Phaser.GameObjects.TileSprite;
   private border!: Graphics;
   private player!: Phaser.GameObjects.Sprite;
@@ -30,6 +33,11 @@ export class BattleScene extends Phaser.Scene {
 
   constructor(private readonly stepRun: StepRun, private readonly reducedEffects: () => boolean) {
     super('battle');
+  }
+
+  preload() {
+    this.load.image('captain-turnaround-source', captainTurnaroundUrl);
+    this.load.spritesheet('captain-slash', captainSlashUrl, { frameWidth: captainFrameSize, frameHeight: captainFrameSize });
   }
 
   create() {
@@ -97,7 +105,7 @@ export class BattleScene extends Phaser.Scene {
 
   private resetView(run: Run) {
     this.player.anims.stop();
-    this.player.setTexture(`sailor-${run.sailor.id}`, 0);
+    this.player.setTexture(`sailor-${run.sailor.id}`, 0).setOrigin(.5).setScale(1.13).setFlipX(false);
     this.border.clear().lineStyle(18, 0x182c23).strokeRect(2, 2, run.stage.width - 4, run.stage.height - 4);
     this.syncActors(run);
     this.drawEffects(run);
@@ -110,13 +118,18 @@ export class BattleScene extends Phaser.Scene {
     this.textures.addCanvas('coin', createPickupTexture('coin'));
     this.textures.addCanvas('gem', createPickupTexture('gem'));
     this.textures.addCanvas('equipment', createPickupTexture('equipment'));
+    this.textures.addCanvas('treasure', createPickupTexture('treasure'));
     for (const id of fieldItemIds) this.textures.addCanvas(id, createPickupTexture(id));
 
-    const enemyTexture = this.textures.addCanvas('enemy', createEnemySheet())!;
-    for (let frame = 0; frame < 4; frame += 1) {
-      enemyTexture.add(frame, 0, frame * enemyFrame.width, 0, enemyFrame.width, enemyFrame.height);
+    for (const kind of enemyKinds) {
+      const texture = this.textures.addCanvas(`enemy-${kind}`, createEnemySheet(kind))!;
+      for (let frame = 0; frame < 4; frame += 1) {
+        texture.add(frame, 0, frame * enemyFrame.width, 0, enemyFrame.width, enemyFrame.height);
+      }
     }
+    this.captainArt = this.addCaptainDirections();
     for (const sailor of sailors) {
+      if (sailor.id === 'captain' && this.captainArt) continue;
       const key = `sailor-${sailor.id}`;
       const texture = this.textures.addCanvas(key, createSailorSheet(sailor))!;
       for (let frame = 0; frame < 3; frame += 1) {
@@ -124,6 +137,29 @@ export class BattleScene extends Phaser.Scene {
       }
       this.anims.create({ key, frames: [0, 1, 0, 2].map((frame) => ({ key, frame })), frameRate: 10, repeat: -1 });
     }
+  }
+
+  private addCaptainDirections() {
+    const key = 'captain-turnaround-source';
+    if (!this.textures.exists(key)) return false;
+
+    const source = this.textures.get(key).getSourceImage() as HTMLImageElement;
+    const canvas = document.createElement('canvas');
+    canvas.width = source.width;
+    canvas.height = source.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(source, 0, 0);
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    const data = pixels.data;
+    for (let index = 0; index < data.length; index += 4) {
+      if (data[index] === 128 && data[index + 1] === 128 && data[index + 2] === 128) data[index + 3] = 0;
+    }
+    context.putImageData(pixels, 0, 0);
+
+    const size = captainFrameSize;
+    const texture = this.textures.addCanvas('sailor-captain', canvas)!;
+    for (let frame = 0; frame < 8; frame += 1) texture.add(frame, 0, frame % 3 * size, Math.floor(frame / 3) * size, size, size);
+    return true;
   }
 
   private drawTrail() {
@@ -145,13 +181,19 @@ export class BattleScene extends Phaser.Scene {
   private spriteAt(pool: Image[], index: number, key: string, depth: number) {
     const image = pool[index] ?? this.add.image(0, 0, key).setDepth(depth);
     pool[index] = image;
+    if (image.texture.key !== key) image.setTexture(key);
     return image.setVisible(true);
   }
 
-  private syncActors(run: Run) {
+  private syncPlayer(run: Run) {
     const { player, sailor } = run;
-    this.player.setPosition(Math.round(player.x), Math.round(player.y)).setFlipX(Math.cos(player.direction) < 0);
+    this.player.setPosition(Math.round(player.x), Math.round(player.y));
     this.playerRing.setPosition(player.x, player.y + 8).setStrokeStyle(2, player.hurtTime > .5 ? 0xff8389 : Number(`0x${sailor.color.slice(1)}`));
+    if (sailor.id === 'captain' && this.captainArt) {
+      this.syncCaptain(run);
+      return;
+    }
+    this.player.setFlipX(Math.cos(player.direction) < 0);
     if (!player.moving) {
       this.player.anims.stop();
       this.player.setFrame(0);
@@ -159,10 +201,29 @@ export class BattleScene extends Phaser.Scene {
       this.player.anims.resume();
       this.player.play(`sailor-${sailor.id}`, true);
     }
+  }
+
+  private syncCaptain(run: Run) {
+    const slash = run.effects.reduce<Run['effects'][number] | undefined>((last, effect) => effect.kind === 'slash' ? effect : last, undefined);
+    const swordSide = slash && Math.cos(slash.angle);
+    if (slash && swordSide !== undefined && Math.abs(swordSide) >= Math.cos(Math.PI / 8) && this.textures.exists('captain-slash')) {
+      const index = Math.min(captainSlashFrames.length - 1, Math.floor(slash.time / slash.duration * captainSlashFrames.length));
+      this.player.setTexture('captain-slash', captainSlashFrames[index]).setFlipX(swordSide < 0);
+      this.player.setOrigin(.5, 36 / captainFrameSize).setScale(1);
+      return;
+    }
+
+    const bounce = run.player.moving && Math.floor(run.elapsed * 12) % 2 ? 1 : 0;
+    this.player.setTexture('sailor-captain', captainFacing(run.player.direction)).setFlipX(false);
+    this.player.setOrigin(.5, (36 + bounce) / captainFrameSize).setScale(1);
+  }
+
+  private syncActors(run: Run) {
+    this.syncPlayer(run);
 
     for (const [index, enemy] of run.enemies.entries()) {
       const step = Number(Math.sin(run.elapsed * 10 + enemy.id) > 0);
-      this.spriteAt(this.enemies, index, 'enemy', 2)
+      this.spriteAt(this.enemies, index, `enemy-${enemy.kind}`, 2)
         .setFrame(step + (enemy.hitTime > 0 ? 2 : 0)).setPosition(enemy.x, enemy.y);
     }
     for (let index = run.enemies.length; index < this.enemies.length; index += 1) this.enemies[index].setVisible(false);
@@ -171,7 +232,6 @@ export class BattleScene extends Phaser.Scene {
       const bob = pickup.kind === 'gem' ? 0 : Math.sin(run.elapsed * 5 + pickup.x / 15) * 1.5;
       const key = pickup.kind === 'field' ? pickup.id : pickup.kind;
       const image = this.spriteAt(this.pickups, index, key, 1);
-      if (image.texture.key !== key) image.setTexture(key);
       image.setPosition(pickup.x, pickup.y + bob);
     }
     for (let index = run.pickups.length; index < this.pickups.length; index += 1) this.pickups[index].setVisible(false);
@@ -180,6 +240,11 @@ export class BattleScene extends Phaser.Scene {
   private drawEffects(run: Run) {
     const graphics = this.effects.clear();
     const reduced = this.reducedEffects();
+    for (const chest of run.pickups) {
+      if (chest.kind !== 'treasure') continue;
+      const pulse = reduced ? .72 : .58 + Math.sin(run.elapsed * 5) * .25;
+      graphics.lineStyle(2, 0xffc979, pulse).strokeCircle(chest.x, chest.y, 19);
+    }
     for (const effect of run.effects) {
       const fraction = effect.time / effect.duration;
       const alpha = 1 - fraction;
@@ -192,7 +257,7 @@ export class BattleScene extends Phaser.Scene {
         continue;
       }
       const color = {
-        wave: 0xe3acf5, anchor: 0xa8c9ff, coin: 0xfbe3a2, gem: 0x90f4d4, equipment: 0xeab394, hit: 0xf27176,
+        wave: 0xe3acf5, anchor: 0xa8c9ff, coin: 0xfbe3a2, gem: 0x90f4d4, equipment: 0xeab394, treasure: 0xffd183, hit: 0xf27176,
         ration: fieldItems.ration.color, compass: fieldItems.compass.color, powder: fieldItems.powder.color,
       }[effect.kind];
       const attack = effect.kind === 'wave' || effect.kind === 'anchor' || effect.kind === 'powder';
@@ -217,12 +282,16 @@ export class BattleScene extends Phaser.Scene {
     const scale = width / run.stage.width;
     const height = run.stage.height * scale;
     const x = camera.width - width - 11;
-    const y = camera.height - height - 11;
+    const y = camera.height - height - 39;
     this.minimap.clear()
-      .fillStyle(0x101d18, .91).fillRect(x, y, width, height)
+      .fillStyle(0x101d18, 1).fillRect(x, y, width, height)
       .lineStyle(1, 0xc5b389, .63).strokeRect(x, y, width, height)
-      .fillStyle(0xa0caa6, .33).fillRect(x + scrollX * scale, y + scrollY * scale, Math.min(camera.width, run.stage.width) * scale, Math.min(camera.height, run.stage.height) * scale)
-      .fillStyle(0xf6d996).fillCircle(x + run.player.x * scale, y + run.player.y * scale, 3.2);
+      .fillStyle(0xa0caa6, .33).fillRect(x + scrollX * scale, y + scrollY * scale, Math.min(camera.width, run.stage.width) * scale, Math.min(camera.height, run.stage.height) * scale);
+    this.minimap.lineStyle(1, 0xefad58);
+    for (const chest of run.pickups) {
+      if (chest.kind === 'treasure') this.minimap.strokeRect(x + chest.x * scale - 2, y + chest.y * scale - 2, 4, 4);
+    }
+    this.minimap.fillStyle(0xffeed6).fillCircle(x + run.player.x * scale, y + run.player.y * scale, 2.8);
   }
 }
 
