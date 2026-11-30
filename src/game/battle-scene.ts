@@ -240,10 +240,20 @@ export function mountBattle(parent: HTMLElement, stepRun: StepRun, reducedEffect
     scale: { mode: Phaser.Scale.RESIZE, autoRound: true },
     scene: [scene],
   });
-  const observer = new ResizeObserver(() => {
-    if (game.isBooted && game.canvas && parent.clientWidth && parent.clientHeight && game.scale.getParentBounds()) game.scale.refresh();
-  });
+  const resize = () => {
+    const width = parent.clientWidth;
+    const height = parent.clientHeight;
+    if (!game.isBooted || !game.canvas || !width || !height) return;
+    if (game.scale.width !== width || game.scale.height !== height) game.scale.setParentSize(width, height);
+  };
+  const observer = new ResizeObserver(resize);
   observer.observe(parent);
-  game.events.once(Phaser.Core.Events.DESTROY, () => observer.disconnect());
+  window.addEventListener('resize', resize);
+  window.visualViewport?.addEventListener('resize', resize);
+  game.events.once(Phaser.Core.Events.DESTROY, () => {
+    observer.disconnect();
+    window.removeEventListener('resize', resize);
+    window.visualViewport?.removeEventListener('resize', resize);
+  });
   return scene;
 }
