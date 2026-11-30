@@ -72,7 +72,7 @@
           <label class="setting"><span><strong>전투 효과 줄이기</strong><small>공격 범위는 표시하면서 화면에 겹치는 효과를 줄입니다.</small></span><input id="setting-effects" type="checkbox" /></label>
         </div>
         <p class="menu-copy">메뉴에서는 방향키 또는 WASD로 이동하고 스페이스바로 선택합니다. Tab과 Shift+Tab으로 조작 항목을 차례로 이동하고 Esc로 돌아갑니다.</p>
-        <p class="menu-copy">전투 중에는 WASD 또는 방향키로 이동하고 IJKL이나 마우스로 조준합니다. AUTO 버튼 또는 F로 자동 공격을 바꾸고, OFF 상태에서는 스페이스바나 클릭으로 공격합니다. 터치 화면에서는 끌어서 이동하고, OFF일 때는 탭해서 공격합니다. Esc는 일시정지입니다. 레벨업 때는 ← →로 카드 사이를 이동하고 스페이스바나 숫자 키 1–3으로 선택하세요.</p>
+        <p class="menu-copy">전투 중에는 WASD 또는 방향키로 이동하며 무기는 자동으로 공격합니다. AUTO AIM 버튼 또는 F로 자동 조준을 전환합니다. ON에서는 화면 안의 가장 가까운 적을 조준하고, OFF에서는 IJKL 또는 마우스로 방향을 정합니다. 터치 화면에서는 끌어서 이동하고 탭한 쪽을 조준할 수 있습니다. Esc는 일시정지입니다. 레벨업 때는 ← →로 카드 사이를 이동하고 스페이스바나 숫자 키 1–3으로 선택하세요.</p>
       </section>
 
       <section id="credits" class="menu-page" aria-labelledby="credits-title" data-screen="credits" hidden>
@@ -98,7 +98,7 @@
             <div class="control-guide">
               <span class="keyboard-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>또는 방향키</span></span>
               <span class="touch-hint">화면을 끌어서 이동</span>
-              <span class="auto-hint"><span aria-hidden="true">✷</span> IJKL / 마우스 조준 · 자동 공격</span>
+              <span class="auto-hint"><span aria-hidden="true">✷</span> 자동 공격 · AUTO AIM 조준 전환</span>
             </div>
           </div>
         </aside>
@@ -120,7 +120,7 @@
         <div id="arena" tabindex="0" role="region" aria-label="전장. 방향키 또는 WASD로 이동하고 IJKL이나 마우스로 조준하세요."></div>
         <div id="combat-hud" class="combat-hud">
           <header class="combat-header">
-            <button type="button" id="auto-attack" class="secondary auto-attack" aria-label="자동 공격" aria-pressed="true" aria-keyshortcuts="F"><span aria-hidden="true">AUTO</span> <strong aria-hidden="true">ON</strong></button>
+            <button type="button" id="auto-aim" class="secondary auto-aim" aria-label="자동 조준" aria-pressed="true" aria-keyshortcuts="F"><span aria-hidden="true">AUTO AIM</span> <strong aria-hidden="true">ON</strong></button>
             <strong id="hud-time" aria-label="남은 시간">01:30</strong>
             <button type="button" id="pause" class="secondary pause-button" aria-keyshortcuts="Escape" aria-label="일시정지"><span class="pause-mark" aria-hidden="true"></span></button>
           </header>

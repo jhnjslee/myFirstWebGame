@@ -18,11 +18,11 @@ export interface Profile {
   clearedStages: string[];
   ownedEquipment: EquipmentId[];
   equipped: Partial<Record<EquipmentSlot, EquipmentId>>;
-  settings: { sound: boolean; reducedEffects: boolean; autoAttack: boolean };
+  settings: { sound: boolean; reducedEffects: boolean; autoAim: boolean };
 }
 
 const defaults: Profile = {
-  coins: 0, upgrades: { health: 0, damage: 0, pickup: 0 }, clearedStages: [], ownedEquipment: [], equipped: {}, settings: { sound: true, reducedEffects: false, autoAttack: true },
+  coins: 0, upgrades: { health: 0, damage: 0, pickup: 0 }, clearedStages: [], ownedEquipment: [], equipped: {}, settings: { sound: true, reducedEffects: false, autoAim: true },
 };
 let fallback = defaults;
 let storageUnavailable = false;
@@ -43,7 +43,7 @@ export function readProfile(): Profile {
   if (!raw) return defaults;
 
   try {
-    const saved = JSON.parse(raw) as Partial<Profile> | null;
+    const saved = JSON.parse(raw) as (Partial<Profile> & { settings?: { autoAttack?: boolean } }) | null;
     const owned = new Set<EquipmentId>();
     if (Array.isArray(saved?.ownedEquipment)) {
       for (const id of saved.ownedEquipment) {
@@ -66,7 +66,11 @@ export function readProfile(): Profile {
       clearedStages: Array.isArray(saved?.clearedStages) ? saved.clearedStages.filter((id) => typeof id === 'string') : [],
       ownedEquipment: [...owned],
       equipped,
-      settings: { sound: saved?.settings?.sound !== false, reducedEffects: saved?.settings?.reducedEffects === true, autoAttack: saved?.settings?.autoAttack !== false },
+      settings: {
+        sound: saved?.settings?.sound !== false,
+        reducedEffects: saved?.settings?.reducedEffects === true,
+        autoAim: (saved?.settings?.autoAim ?? saved?.settings?.autoAttack) !== false,
+      },
     };
   } catch {
     return defaults;

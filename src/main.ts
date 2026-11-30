@@ -36,8 +36,8 @@ const arenaHost = document.querySelector<HTMLElement>('#arena')!;
 const combatHud = document.querySelector<HTMLElement>('#combat-hud')!;
 const overlay = document.querySelector<HTMLElement>('#game-overlay')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
-const autoAttackButton = document.querySelector<HTMLButtonElement>('#auto-attack')!;
-const autoAttackLabel = autoAttackButton.querySelector('strong')!;
+const autoAimButton = document.querySelector<HTMLButtonElement>('#auto-aim')!;
+const autoAimLabel = autoAimButton.querySelector('strong')!;
 const hudTime = document.querySelector<HTMLElement>('#hud-time')!;
 const hudItem = document.querySelector<HTMLElement>('#hud-item')!;
 const hpMeter = document.querySelector<HTMLProgressElement>('#health-meter')!;
@@ -46,8 +46,7 @@ const xpMeter = document.querySelector<HTMLProgressElement>('#xp-meter')!;
 let selected = sailors[0];
 let selectedStage = stages[0];
 let profile = readProfile();
-let autoAttackEnabled = profile.settings.autoAttack;
-let attackRequested = false;
+let autoAim = profile.settings.autoAim;
 let page = 'home';
 let run: Run | undefined;
 let battle: BattleScene | undefined;
@@ -58,7 +57,7 @@ let recordedEquipment = false;
 let lastHud = '';
 let lastPhase = '';
 let pointer: { id: number; x: number; y: number; dx: number; dy: number; dragged: boolean } | undefined;
-let mouseAim: Point | undefined;
+let pointerAim: Point | undefined;
 const keys = new Set<string>();
 
 equipmentSlot.innerHTML = equipmentSlots.map((slot) => `<option value="${slot.id}">${slot.label}</option>`).join('');
@@ -79,7 +78,7 @@ function showPage(next: string, returning = false) {
   for (const entry of screens) entry.hidden = entry !== screen;
   if (next !== 'game') {
     run = undefined;
-    mouseAim = undefined;
+    pointerAim = undefined;
     battle?.setRun();
     clearInput();
   }
@@ -232,16 +231,16 @@ function changeSetting<K extends keyof Profile['settings']>(key: K, value: Profi
   void updateProfile((current) => ({ ...current, settings: { ...current.settings, [key]: value } })).then(refreshProfile);
 }
 
-function renderAttackMode() {
-  autoAttackButton.setAttribute('aria-pressed', String(autoAttackEnabled));
-  autoAttackLabel.textContent = autoAttackEnabled ? 'ON' : 'OFF';
+function renderAimMode() {
+  autoAimButton.setAttribute('aria-pressed', String(autoAim));
+  autoAimLabel.textContent = autoAim ? 'ON' : 'OFF';
 }
 
-function toggleAutoAttack() {
+function toggleAutoAim() {
   if (run?.phase !== 'playing') return;
-  autoAttackEnabled = !autoAttackEnabled;
-  renderAttackMode();
-  changeSetting('autoAttack', autoAttackEnabled);
+  autoAim = !autoAim;
+  renderAimMode();
+  changeSetting('autoAim', autoAim);
 }
 
 function renderSailor() {
@@ -291,13 +290,13 @@ async function startRun() {
   recordedCoins = 0;
   recordedClear = false;
   recordedEquipment = false;
-  mouseAim = undefined;
+  pointerAim = undefined;
   lastHud = '';
   lastPhase = '';
   startError.hidden = true;
   clearInput();
   showPage('game');
-  renderAttackMode();
+  renderAimMode();
   renderHud(active);
   renderPhase(active);
 
@@ -404,8 +403,8 @@ function togglePause() {
 
 startButton.addEventListener('click', startRun);
 pauseButton.addEventListener('click', togglePause);
-autoAttackButton.addEventListener('click', (event) => {
-  toggleAutoAttack();
+autoAimButton.addEventListener('click', (event) => {
+  toggleAutoAim();
   if (event.detail > 0) arenaHost.focus({ preventScroll: true });
 });
 document.addEventListener('click', (event) => {
@@ -515,14 +514,10 @@ window.addEventListener('keydown', (event) => {
 
   if (event.code === 'KeyF' && !event.repeat) {
     event.preventDefault();
-    toggleAutoAttack();
-  } else if (!autoAttackEnabled && event.code === 'Space' && !document.activeElement?.matches('button')) {
-    event.preventDefault();
-    attackRequested ||= !event.repeat;
-    keys.add(event.code);
+    toggleAutoAim();
   } else if (movement.has(event.code) || aimKeys.has(event.code)) {
     event.preventDefault();
-    if (aimKeys.has(event.code)) mouseAim = undefined;
+    if (aimKeys.has(event.code)) pointerAim = undefined;
     keys.add(event.code);
   }
 });
@@ -534,7 +529,6 @@ document.addEventListener('visibilitychange', () => {
 
 function clearInput() {
   keys.clear();
-  attackRequested = false;
   if (pointer && arenaHost.hasPointerCapture(pointer.id)) arenaHost.releasePointerCapture(pointer.id);
   pointer = undefined;
 }
@@ -542,20 +536,17 @@ function clearInput() {
 arenaHost.addEventListener('pointerdown', (event) => {
   if (run?.phase !== 'playing') return;
   if (event.pointerType === 'mouse') {
-    if (!autoAttackEnabled && event.button === 0) {
-      mouseAim = { x: event.clientX, y: event.clientY };
-      attackRequested = true;
-    }
+    if (event.button === 0) pointerAim = { x: event.clientX, y: event.clientY };
     return;
   }
   if (pointer) return;
-  mouseAim = undefined;
+  pointerAim = undefined;
   pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, dragged: false };
   arenaHost.setPointerCapture(event.pointerId);
 });
 arenaHost.addEventListener('pointermove', (event) => {
   if (run?.phase === 'playing' && event.pointerType === 'mouse') {
-    mouseAim = { x: event.clientX, y: event.clientY };
+    pointerAim = { x: event.clientX, y: event.clientY };
     return;
   }
   if (!pointer || pointer.id !== event.pointerId) return;
@@ -565,9 +556,8 @@ arenaHost.addEventListener('pointermove', (event) => {
 });
 arenaHost.addEventListener('pointerup', (event) => {
   if (pointer?.id !== event.pointerId) return;
-  if (run?.phase === 'playing' && !autoAttackEnabled && !pointer.dragged && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) <= 8.5) {
-    mouseAim = { x: event.clientX, y: event.clientY };
-    attackRequested = true;
+  if (run?.phase === 'playing' && !pointer.dragged && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) <= 8.5) {
+    pointerAim = { x: event.clientX, y: event.clientY };
   }
   pointer = undefined;
 });
@@ -588,11 +578,9 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
   if (active !== run || dt <= 0) return;
   const previousXp = active.xp;
   const previousCoins = active.rewardCoins;
-  const aim = mouseAim && battle?.worldAim(mouseAim);
+  const aim = pointerAim && battle?.worldAim(pointerAim);
   const aimDirection = { x: Number(keys.has('KeyL')) - Number(keys.has('KeyJ')), y: Number(keys.has('KeyK')) - Number(keys.has('KeyI')) };
-  const shouldAttack = autoAttackEnabled || attackRequested || keys.has('Space');
-  attackRequested = false;
-  advanceRun(active, dt, inputVector(), aim, aimDirection.x || aimDirection.y ? aimDirection : undefined, view, shouldAttack);
+  advanceRun(active, dt, inputVector(), aim, aimDirection.x || aimDirection.y ? aimDirection : undefined, view, autoAim);
   recordProgress(active);
   if (profile.settings.sound) {
     if (active.phase === 'level-up') playCue('level');

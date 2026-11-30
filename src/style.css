@@ -236,10 +236,10 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 .combat-header { position: absolute; inset: var(--hud-top) var(--hud-right) auto var(--hud-left); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .45rem; }
 #hud-time { display: block; color: #fff2cc; font-size: clamp(1.3rem, 2.75vw, 1.8rem); line-height: 1; letter-spacing: .05em; text-shadow: 0 2px 4px #100d05, 0 0 12px #0b140a; }
 .gold { color: var(--gold); }
-.auto-attack, .pause-button { pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: .38rem; min-width: 44px; background: #161810ed; border: 1px solid #d8bf8470; border-radius: 4px; box-shadow: 0 3px 8px #0a100866; }
-.auto-attack { justify-self: start; padding-inline: .65rem; font-size: .73rem; letter-spacing: .06em; }
-.auto-attack strong { color: #c8baa1; }
-.auto-attack[aria-pressed="true"] strong { color: #8fecb7; }
+.auto-aim, .pause-button { pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: .38rem; min-width: 44px; background: #161810ed; border: 1px solid #d8bf8470; border-radius: 4px; box-shadow: 0 3px 8px #0a100866; }
+.auto-aim { justify-self: start; padding-inline: .65rem; font-size: .73rem; letter-spacing: .06em; white-space: nowrap; }
+.auto-aim strong { color: #c8baa1; }
+.auto-aim[aria-pressed="true"] strong { color: #8fecb7; }
 .pause-button { justify-self: end; padding-inline: .55rem; }
 .pause-mark { display: block; width: 12px; height: 14px; border-inline: 4px solid currentColor; }
 .meters { position: absolute; right: var(--hud-right); bottom: var(--hud-bottom); left: var(--hud-left); display: grid; gap: .22rem; }

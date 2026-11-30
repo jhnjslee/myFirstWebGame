@@ -113,16 +113,11 @@ export function pickUpgrade(run: Run, upgradeId: string) {
   return true;
 }
 
-export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point, aimDirection?: Point, view?: BattleView, shouldAttack = true) {
+export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point, aimDirection?: Point, view?: BattleView, autoAim = false) {
   if (run.phase !== 'playing') return;
   const dt = Math.min(seconds, 0.045, run.stage.duration - run.elapsed);
   run.elapsed += dt;
   movePlayer(run, dt, input);
-  if (aimDirection) {
-    run.player.direction = Math.atan2(aimDirection.y, aimDirection.x);
-  } else if (aim && Math.hypot(aim.x - run.player.x, aim.y - run.player.y) > 1) {
-    run.player.direction = Math.atan2(aim.y - run.player.y, aim.x - run.player.x);
-  }
   spawnWave(run, dt, view);
   spawnTreasure(run, view);
 
@@ -133,11 +128,35 @@ export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point,
     run.phase = 'defeated';
     return;
   }
-  stepWeapon(run, dt, shouldAttack);
+  const automaticTarget = autoAim ? nearestVisibleEnemy(run, view) : undefined;
+  const target = automaticTarget ?? aim;
+  if (aimDirection && !automaticTarget) {
+    run.player.direction = Math.atan2(aimDirection.y, aimDirection.x);
+  } else if (target && Math.hypot(target.x - run.player.x, target.y - run.player.y) > 1) {
+    run.player.direction = Math.atan2(target.y - run.player.y, target.x - run.player.x);
+  }
+  stepWeapon(run, dt);
   moveShots(run, dt);
   dropLoot(run);
   collectLoot(run, dt);
   finishStage(run);
+}
+
+function nearestVisibleEnemy(run: Run, view?: BattleView) {
+  let nearest: Enemy | undefined;
+  let closest = Infinity;
+  const framed = view && view.width > 0 && view.height > 0;
+  for (const enemy of run.enemies) {
+    if (enemy.health <= 0) continue;
+    if (framed && (enemy.x < view.x || enemy.x > view.x + view.width || enemy.y < view.y || enemy.y > view.y + view.height)) continue;
+    const dx = enemy.x - run.player.x;
+    const dy = enemy.y - run.player.y;
+    const distance = dx * dx + dy * dy;
+    if (distance <= 1 || distance >= closest) continue;
+    closest = distance;
+    nearest = enemy;
+  }
+  return nearest;
 }
 
 function finishStage(run: Run) {
@@ -265,9 +284,9 @@ function hit(enemy: Enemy, damage: number) {
 
 export const slashHalfAngle = 0.84;
 
-function stepWeapon(run: Run, dt: number, shouldAttack: boolean) {
+function stepWeapon(run: Run, dt: number) {
   run.attackTimer = Math.max(0, run.attackTimer - dt);
-  if (!shouldAttack || run.attackTimer > 0) return;
+  if (run.attackTimer > 0) return;
   const { player, stats } = run;
   run.attackTimer = stats.cooldown;
   const angle = player.direction;
