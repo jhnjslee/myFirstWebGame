@@ -257,7 +257,9 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 .victory-sprite { display: block; width: 72px; height: 72px; margin: 0 auto .3rem; image-rendering: pixelated; }
 .overlay-title { margin: 0; font-size: clamp(2rem, 5.4vw, 3.2rem); line-height: .98; letter-spacing: -.035em; }
 .overlay-subtitle { margin: .5rem 0 1.1rem; color: #d4be9e; font-size: .95rem; line-height: 1.4; }
-.upgrade-guide { display: block; margin-top: .28rem; color: var(--muted); }
+.loading-mark { margin-bottom: .65rem; color: var(--gold); font-size: 1.55rem; animation: loading-turn 1.8s linear infinite; }
+@keyframes loading-turn { to { transform: rotate(180deg); } }
+.upgrade-guide.keyboard-hint { display: block; margin-top: .28rem; color: var(--muted); }
 .upgrades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .7rem; }
 .upgrade { position: relative; display: grid; gap: .4rem; justify-items: start; align-content: start; min-height: 148px; padding: .8rem; text-align: left; border: 1px solid #76563c; border-radius: 2px; background: #19100bb5; }
 .upgrade:hover { border-color: #ba9265; }
@@ -316,4 +318,5 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
+  .loading-mark { animation: none; }
 }

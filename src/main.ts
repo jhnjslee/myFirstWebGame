@@ -7,6 +7,7 @@ import { equipmentSlots, findEquipment, type EquipmentId } from './game/equipmen
 import { drawPortrait } from './game/pixel-art';
 import { buyEquipment, buyUpgrade, maxShopLevel, profileKey, readProfile, shopItems, shopPrice, startingStats, toggleEquipment, updateProfile, type Profile } from './game/profile';
 import { enableSound, playCue } from './game/sound';
+import { specialAttacks, specialLimit } from './game/special-attacks';
 import { stages, type BattleView, type Point, type Stage } from './game/stages';
 import { advanceRun, createRun, pickUpgrade, xpRequired, type Run } from './game/survival';
 import { handleMenuKey, menuControls, menuEntry, replaceMenuList } from './menu-input';
@@ -286,6 +287,7 @@ async function startRun() {
   profile = readProfile();
   if (profile.settings.sound) enableSound();
   const active = createRun(selected, selectedStage, startingStats(selected.stats, profile), Math.random, profile.ownedEquipment);
+  active.phase = 'loading';
   run = active;
   recordedCoins = 0;
   recordedClear = false;
@@ -304,7 +306,11 @@ async function startRun() {
     battle ??= await (battleRequest ??= import('./game/battle-scene').then(({ mountBattle }) => (
       mountBattle(arenaHost, stepBattle, () => profile.settings.reducedEffects)
     )));
-    if (run === active) battle.setRun(active);
+    if (run === active) {
+      active.phase = 'playing';
+      battle.setRun(active);
+      renderPhase(active);
+    }
   } catch (error) {
     battleRequest = undefined;
     if (run === active) {
@@ -342,7 +348,7 @@ function renderHud(active: Run) {
 }
 
 function renderPhase(active: Run) {
-  const view = `${active.phase}:${active.level}`;
+  const view = `${active.phase}:${active.choiceSerial}`;
   if (view === lastPhase) return;
   lastPhase = view;
   const playing = active.phase === 'playing';
@@ -356,10 +362,20 @@ function renderPhase(active: Run) {
   }
 
   clearInput();
-  if (active.phase === 'level-up') {
+  if (active.phase === 'loading') {
+    overlay.innerHTML = `<div class="overlay-panel" role="status">
+      <div class="loading-mark" aria-hidden="true">✦</div>
+      <h2 id="overlay-title" class="overlay-title" tabindex="-1">전장을 불러오는 중</h2>
+      <p class="overlay-subtitle">주변 지형과 선원을 준비하는 중입니다.</p>
+    </div>`;
+    overlay.querySelector('h2')?.focus({ preventScroll: true });
+    return;
+  }
+  if (active.phase === 'level-up' || active.phase === 'treasure') {
+    const treasure = active.phase === 'treasure';
     overlay.innerHTML = `<div class="overlay-panel">
-      <h2 id="overlay-title" class="overlay-title">레벨 업 · Lv. ${active.level}</h2>
-      <p class="overlay-subtitle">이번 전투에 적용할 강화 하나를 고르세요.<span class="keyboard-hint upgrade-guide">← → 이동 · 스페이스바 선택 · 1–3 바로 선택</span></p>
+      <h2 id="overlay-title" class="overlay-title">${treasure ? '보물 상자' : `레벨 업 · Lv. ${active.level}`}</h2>
+      <p class="overlay-subtitle">보상 하나 선택 · 특수공격 ${active.specials.length}/${specialLimit}<span class="keyboard-hint upgrade-guide">← → 이동 · 스페이스바 선택 · 1–3 바로 선택</span></p>
       <div class="upgrades">${active.choices.map((choice, index) => `<button type="button" class="upgrade" data-upgrade="${choice.id}" aria-keyshortcuts="${index + 1}">
         <span class="upgrade-icon" aria-hidden="true">${choice.glyph}</span><kbd aria-hidden="true">${index + 1}</kbd>
         <strong>${choice.name}</strong><span>${choice.description}</span>
@@ -368,7 +384,7 @@ function renderPhase(active: Run) {
   } else if (active.phase === 'paused') {
     overlay.innerHTML = `<div class="overlay-panel">
       <h2 id="overlay-title" class="overlay-title">일시정지</h2>
-      <p class="overlay-subtitle">계속하면 현재 전투로 돌아갑니다.</p>
+      <p class="overlay-subtitle">특수공격 ${active.specials.length}/${specialLimit}${active.specials.length ? `<br />${active.specials.map(({ id, rank, evolved }) => `${specialAttacks[id].name} ${evolved ? '진화' : `Lv. ${rank}`}`).join(' · ')}` : ''}</p>
       <div class="overlay-actions"><button class="primary" type="button" data-action="resume">계속하기</button><button class="secondary" type="button" data-page="home">전투 종료</button></div>
     </div>`;
   } else {
@@ -378,7 +394,7 @@ function renderPhase(active: Run) {
     overlay.innerHTML = `<div class="overlay-panel">
       ${celebrating ? `<canvas class="victory-sprite" width="${captainFrameSize}" height="${captainFrameSize}" aria-hidden="true"></canvas>` : ''}
       <h2 id="overlay-title" class="overlay-title">${title}</h2>
-      <p class="overlay-subtitle">생존 ${timeLabel(active.elapsed)} · Lv. ${active.level} · 처치 ${active.kills}<br />지갑에 코인 ${active.rewardCoins}개 획득${cleared ? ` · 클리어 보상 ${active.stage.clearReward}개 포함` : ''}</p>
+      <p class="overlay-subtitle">생존 ${timeLabel(active.elapsed)} · Lv. ${active.level} · 처치 ${active.kills}<br />지갑에 코인 ${active.rewardCoins}개 획득${cleared ? ` · 클리어 보상 ${active.stage.clearReward}개 포함` : ''}${active.boss === 'defeated' ? '<br />중간 보스 처치' : ''}</p>
       <div class="result-equipment" id="result-equipment" role="status">${active.collectedEquipment.length ? '<p>장비 상자를 여는 중…</p>' : equipmentResultMarkup([])}</div>
       <div class="overlay-actions">${cleared ? '<button class="primary" type="button" data-action="ending">엔딩 보기</button>' : '<button class="primary" type="button" data-action="retry">다시 도전</button>'}<button class="secondary" type="button" data-page="equipment">장비 보관함</button><button class="secondary" type="button" data-page="shop">상점으로</button><button class="secondary" type="button" data-page="home">홈으로</button></div>
     </div>`;
@@ -496,7 +512,8 @@ window.addEventListener('keydown', (event) => {
   }
 
   if (!overlay.hidden) {
-    if (run.phase === 'level-up' && handleUpgradeKey(event)) return;
+    const choosing = run.phase === 'level-up' || run.phase === 'treasure';
+    if (choosing && handleUpgradeKey(event)) return;
     if (event.key === 'Tab') {
       const controls = menuControls(overlay);
       const index = controls.findIndex((control) => control === document.activeElement);
@@ -504,7 +521,7 @@ window.addEventListener('keydown', (event) => {
         event.preventDefault();
         controls[event.shiftKey ? controls.length - 1 : 0]?.focus();
       }
-    } else if (run.phase !== 'level-up') {
+    } else if (!choosing) {
       handleMenuKey(event, overlay);
     }
     return;
@@ -583,7 +600,7 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
   advanceRun(active, dt, inputVector(), aim, aimDirection.x || aimDirection.y ? aimDirection : undefined, view, autoAim);
   recordProgress(active);
   if (profile.settings.sound) {
-    if (active.phase === 'level-up') playCue('level');
+    if (active.phase === 'level-up' || active.phase === 'treasure') playCue('level');
     else if (active.phase === 'survived') playCue('clear');
     else if (active.phase === 'defeated') playCue('defeat');
     else if (active.rewardCoins > previousCoins) playCue('coin');

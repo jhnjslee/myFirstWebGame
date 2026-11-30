@@ -18,6 +18,8 @@ export interface Stage {
   height: number;
   duration: number;
   clearReward: number;
+  infinite?: boolean;
+  bossAt?: number;
   description: string;
   supplies?: readonly (Point & { id: FieldItemId })[];
   ending: { title: string; text: string };
@@ -25,7 +27,7 @@ export interface Stage {
 
 export const stages: readonly Stage[] = [
   {
-    id: 'meadow', number: 1, name: '안개 너머의 초원', width: 6400, height: 4400, duration: 90, clearReward: 10,
+    id: 'meadow', number: 1, name: '안개 너머의 초원', width: 6400, height: 4400, duration: 90, clearReward: 10, infinite: true, bossAt: 64,
     description: '군도에 도착한 선원들이 처음 밟은 땅. 몰려드는 망령을 피하며 새벽까지 버티세요.',
     supplies: [
       { x: 3305, y: 2060, id: 'ration' },

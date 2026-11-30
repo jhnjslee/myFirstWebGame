@@ -225,6 +225,30 @@ export function createMarkerTexture() {
 }
 
 function drawEnemy(ctx: Context, x: number, y: number, step: number, hit: boolean, kind: EnemyKind) {
+  if (kind === 'gunner' || kind === 'boss') {
+    const boss = kind === 'boss';
+    const coat = boss ? '#7f3844' : '#3a5276';
+    const trim = boss ? '#e1a45c' : '#9b91d7';
+    shadow(ctx, x, y + 10, 14, 5);
+    block(ctx, '#25202b', x - 11, y - 8, 22, 19);
+    block(ctx, coat, x - 9, y - 2, 18, 12);
+    block(ctx, coat, x - 8, y + 8 + step, 5, 4);
+    block(ctx, coat, x + 3, y + 9 - step, 5, 4);
+    block(ctx, trim, x - 12, y - 11, 24, 5);
+    block(ctx, trim, x - 7, y - 14, 14, 4);
+    block(ctx, hit ? '#fff3dc' : '#c7b5a1', x - 6, y - 6, 12, 8);
+    block(ctx, '#4e283f', x - 5, y - 4, 3, 2);
+    block(ctx, '#4e283f', x + 2, y - 4, 3, 2);
+    if (boss) {
+      block(ctx, trim, x - 15, y - 2, 6, 7);
+      block(ctx, trim, x + 9, y - 2, 6, 7);
+      block(ctx, '#ffc077', x - 2, y + 3, 4, 4);
+    } else {
+      block(ctx, '#1d1e2b', x + 7, y, 8, 5);
+      block(ctx, '#f476a7', x + 13, y, 2, 4);
+    }
+    return;
+  }
   if (kind === 'runner') {
     shadow(ctx, x, y + 9, 10, 4);
     block(ctx, '#2a1534', x - 9, y - 7, 18, 15);

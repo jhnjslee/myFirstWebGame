@@ -6,8 +6,9 @@ import { fieldItemIds, fieldItems } from './field-items';
 import {
   createEnemySheet, createMarkerTexture, createMeadowTile, createPickupTexture, createSailorSheet, enemyFrame, sailorFrame,
 } from './pixel-art';
+import { specialAttacks } from './special-attacks';
 import type { BattleView, Point } from './stages';
-import { slashHalfAngle, type Run } from './survival';
+import { enemyWindup, slashHalfAngle, updateMeadow, type Run } from './survival';
 
 type Image = Phaser.GameObjects.Image;
 type Graphics = Phaser.GameObjects.Graphics;
@@ -24,6 +25,8 @@ export class BattleScene extends Phaser.Scene {
   private captainArt = false;
   private grass!: Phaser.GameObjects.TileSprite;
   private border!: Graphics;
+  private terrain!: Graphics;
+  private terrainRevision = -1;
   private player!: Phaser.GameObjects.Sprite;
   private playerRing!: Phaser.GameObjects.Ellipse;
   private effects!: Graphics;
@@ -31,7 +34,7 @@ export class BattleScene extends Phaser.Scene {
   private readonly enemies: Image[] = [];
   private readonly pickups: Image[] = [];
 
-  constructor(private readonly stepRun: StepRun, private readonly reducedEffects: () => boolean) {
+  constructor(private readonly stepRun: StepRun, private readonly reducedEffects: () => boolean, private readonly onReady: () => void) {
     super('battle');
   }
 
@@ -45,6 +48,7 @@ export class BattleScene extends Phaser.Scene {
     this.grass = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, 'meadow').setOrigin(0).setScrollFactor(0).setDepth(-10);
     this.drawTrail();
     this.border = this.add.graphics();
+    this.terrain = this.add.graphics().setDepth(-4);
     for (const [x, y] of meadowMarkers) this.add.image(x, y, 'rose-marker').setOrigin(22 / 46, 36 / 50);
 
     this.playerRing = this.add.ellipse(0, 0, 36, 16).setDepth(4);
@@ -57,6 +61,7 @@ export class BattleScene extends Phaser.Scene {
     this.ready = true;
     if (this.run) this.resetView(this.run);
     else this.scene.sleep();
+    this.onReady();
   }
 
   setRun(run?: Run) {
@@ -90,6 +95,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.stepRun(run, delta / 1000, this.cameras.main.worldView);
+    this.drawTerrain(run);
     this.syncActors(run);
     this.drawEffects(run);
   }
@@ -100,16 +106,76 @@ export class BattleScene extends Phaser.Scene {
     const camera = this.cameras.main;
     if (camera.width !== width || camera.height !== height) camera.setSize(width, height);
     this.grass.setSize(width, height);
+    if (this.run) {
+      updateMeadow(this.run, camera);
+      this.drawTerrain(this.run);
+    }
     this.syncCamera(camera);
   }
 
   private resetView(run: Run) {
     this.player.anims.stop();
     this.player.setTexture(`sailor-${run.sailor.id}`, 0).setOrigin(.5).setScale(1.13).setFlipX(false);
-    this.border.clear().lineStyle(18, 0x182c23).strokeRect(2, 2, run.stage.width - 4, run.stage.height - 4);
+    const camera = this.cameras.main;
+    this.border.clear();
+    if (run.stage.infinite) camera.removeBounds();
+    else {
+      this.border.lineStyle(18, 0x182c23).strokeRect(2, 2, run.stage.width - 4, run.stage.height - 4);
+      camera.setBounds(0, 0, run.stage.width, run.stage.height);
+    }
+    this.terrainRevision = -1;
+    updateMeadow(run, camera);
+    this.drawTerrain(run);
     this.syncActors(run);
     this.drawEffects(run);
-    this.cameras.main.setBounds(0, 0, run.stage.width, run.stage.height).startFollow(this.player, true);
+    camera.centerOn(run.player.x, run.player.y).startFollow(this.player, true);
+    this.syncCamera(camera);
+  }
+
+  private drawTerrain(run: Run) {
+    const revision = run.world?.revision ?? 0;
+    if (this.terrainRevision === revision) return;
+    this.terrainRevision = revision;
+    const g = this.terrain.clear();
+    for (const chunk of run.world?.chunks.values() ?? []) {
+      for (const point of chunk.flowers) {
+        g.fillStyle(0x698157).fillRect(point.x, point.y, 2, 5);
+        g.fillStyle(0xa9966e).fillRect(point.x - 1, point.y, 3, 2);
+      }
+      for (const obstacle of chunk.obstacles) {
+        const { x, y } = obstacle;
+        if (obstacle.kind === 'wall') {
+          const { width, height } = obstacle;
+          const left = x - width / 2;
+          const top = y - height / 2;
+          g.fillStyle(0x25322a).fillRect(left + 4, top + 5, width, height);
+          g.fillStyle(0x69635a).fillRect(left, top, width, height);
+          g.fillStyle(0x8c8374).fillRect(left + 3, top + 3, width - 6, height - 12);
+          for (let offset = 21; offset < Math.max(width, height) - 4; offset += 22) {
+            g.lineStyle(2, 0x514a45);
+            if (width > height) g.lineBetween(left + offset, top + 3, left + offset, top + height - 5);
+            else g.lineBetween(left + 3, top + offset, left + width - 3, top + offset);
+          }
+        } else if (obstacle.kind === 'lake') {
+          const { radius } = obstacle;
+          g.fillStyle(0x696c54).fillCircle(x, y, radius + 5);
+          g.fillStyle(0x254b55).fillCircle(x, y, radius);
+          g.fillStyle(0x2b5d66).fillCircle(x, y, radius - 8);
+          for (let row = -1; row <= 1; row++) {
+            g.lineStyle(2, 0x6fabb1, .57).lineBetween(x - radius * .42 + row * 10, y + row * 15, x + radius * .4 + row * 10, y + row * 15);
+          }
+        } else if (obstacle.kind === 'tree') {
+          g.fillStyle(0x243b2e).fillCircle(x + 3, y + 4, obstacle.radius + 1);
+          g.fillStyle(0x785740).fillRect(x - 5, y, 10, 18);
+          g.fillStyle(0x416a43).fillCircle(x, y - 6, 20);
+          g.fillStyle(0x5a8051).fillCircle(x - 5, y - 12, 13);
+        } else {
+          g.fillStyle(0x2a3630).fillCircle(x + 3, y + 3, obstacle.radius);
+          g.fillStyle(0x797d70).fillCircle(x, y, obstacle.radius);
+          g.fillStyle(0x939789).fillCircle(x - 3, y - 4, obstacle.radius * .65);
+        }
+      }
+    }
   }
 
   private addPixelArt() {
@@ -224,7 +290,7 @@ export class BattleScene extends Phaser.Scene {
     for (const [index, enemy] of run.enemies.entries()) {
       const step = Number(Math.sin(run.elapsed * 10 + enemy.id) > 0);
       this.spriteAt(this.enemies, index, `enemy-${enemy.kind}`, 2)
-        .setFrame(step + (enemy.hitTime > 0 ? 2 : 0)).setPosition(enemy.x, enemy.y);
+        .setFrame(step + (enemy.hitTime > 0 ? 2 : 0)).setPosition(enemy.x, enemy.y).setScale(enemy.kind === 'boss' ? 2.35 : 1);
     }
     for (let index = run.enemies.length; index < this.enemies.length; index += 1) this.enemies[index].setVisible(false);
 
@@ -269,6 +335,58 @@ export class BattleScene extends Phaser.Scene {
       graphics.lineStyle(2, 0xd1f8df, .57).lineBetween(shot.x - shot.dx * .024, shot.y - shot.dy * .024, shot.x, shot.y);
       graphics.fillStyle(0xd8f7a2).fillCircle(shot.x, shot.y, 4.4);
     }
+    for (const shot of run.specialShots) {
+      const color = specialAttacks[shot.id].color;
+      if (shot.id === 'hook') {
+        const spin = shot.age * 16;
+        graphics.lineStyle(4, color);
+        for (const arm of [-.68, .68]) {
+          graphics.lineBetween(shot.x, shot.y, shot.x + Math.cos(spin + arm) * shot.radius * 1.7, shot.y + Math.sin(spin + arm) * shot.radius * 1.7);
+        }
+        continue;
+      }
+      const length = shot.id === 'tide' ? 25 : shot.radius * 1.45;
+      const dx = Math.cos(shot.angle) * length;
+      const dy = Math.sin(shot.angle) * length;
+      graphics.lineStyle(shot.id === 'tide' ? 7 : 4, color, .92)
+        .lineBetween(shot.x - dx, shot.y - dy, shot.x + dx * .25, shot.y + dy * .25);
+      graphics.fillStyle(color).fillCircle(shot.x, shot.y, shot.radius * .49);
+    }
+    for (const zone of run.specialZones) {
+      const color = specialAttacks[zone.id].color;
+      const fade = zone.fired ? Math.max(0, 1 - (zone.age - zone.delay) / .4) : .45;
+      graphics.lineStyle(zone.fired ? 4 : 2, color, fade).strokeCircle(zone.x, zone.y, zone.radius);
+      if (!reduced) graphics.fillStyle(color, fade * .23).fillCircle(zone.x, zone.y, zone.radius);
+      if (zone.id === 'cannon' && !zone.fired) {
+        const drop = 150 * (1 - zone.age / zone.delay);
+        graphics.lineStyle(4, color, .9).lineBetween(zone.x, zone.y - drop - 22, zone.x, zone.y - drop);
+        graphics.fillStyle(color).fillCircle(zone.x, zone.y - drop, 6);
+      }
+    }
+    for (const arc of run.specialArcs) {
+      const [origin, ...targets] = arc.points;
+      graphics.lineStyle(3, specialAttacks.chain.color, arc.life * 4).beginPath().moveTo(origin.x, origin.y);
+      for (const target of targets) graphics.lineTo(target.x, target.y);
+      graphics.strokePath();
+    }
+    for (const enemy of run.enemies) {
+      const boss = enemy.kind === 'boss';
+      if (boss) {
+        graphics.fillStyle(0x1d1723).fillRect(enemy.x - 38, enemy.y - 48, 76, 8);
+        graphics.fillStyle(0xe96e78).fillRect(enemy.x - 37, enemy.y - 47, 74 * enemy.health / enemy.maxHealth, 6);
+      }
+      if ((boss || enemy.kind === 'gunner') && enemy.shotTimer <= enemyWindup) {
+        const reach = boss ? 91 : 60;
+        graphics.lineStyle(2, 0xffab7e, .77)
+          .lineBetween(enemy.x, enemy.y, enemy.x + Math.cos(enemy.shotAngle) * reach, enemy.y + Math.sin(enemy.shotAngle) * reach);
+        graphics.lineStyle(2, 0xffab7e, .83).strokeCircle(enemy.x, enemy.y, enemy.radius + 5);
+      }
+    }
+    for (const shot of run.hostileShots) {
+      graphics.fillStyle(0x643046).fillCircle(shot.x, shot.y, 7);
+      graphics.fillStyle(0xff796e).fillCircle(shot.x, shot.y, 5);
+      graphics.fillStyle(0xffdde0).fillCircle(shot.x, shot.y, 2);
+    }
   }
 
   private syncCamera(camera: Camera) {
@@ -279,24 +397,48 @@ export class BattleScene extends Phaser.Scene {
     this.grass.setTilePosition(scrollX, scrollY);
 
     const width = Math.min(110, Math.floor(camera.width * .24));
-    const scale = width / run.stage.width;
-    const height = run.stage.height * scale;
+    const height = Math.round(width * .69);
+    const range = run.world ? Math.max(780, camera.width * 1.42, camera.height * 1.42 * width / height) : run.stage.width;
+    const scale = width / range;
+    const left = run.world ? run.player.x - range / 2 : 0;
+    const top = run.world ? run.player.y - height / scale / 2 : 0;
     const x = camera.width - width - 11;
     const y = camera.height - height - 39;
-    this.minimap.clear()
+    const map = this.minimap.clear()
       .fillStyle(0x101d18, 1).fillRect(x, y, width, height)
-      .lineStyle(1, 0xc5b389, .63).strokeRect(x, y, width, height)
-      .fillStyle(0xa0caa6, .33).fillRect(x + scrollX * scale, y + scrollY * scale, Math.min(camera.width, run.stage.width) * scale, Math.min(camera.height, run.stage.height) * scale);
-    this.minimap.lineStyle(1, 0xefad58);
-    for (const chest of run.pickups) {
-      if (chest.kind === 'treasure') this.minimap.strokeRect(x + chest.x * scale - 2, y + chest.y * scale - 2, 4, 4);
+      .lineStyle(1, 0xc5b389, .63).strokeRect(x, y, width, height);
+    const viewLeft = Math.max(0, (scrollX - left) * scale);
+    const viewTop = Math.max(0, (scrollY - top) * scale);
+    const viewRight = Math.min(width, (scrollX + camera.width - left) * scale);
+    const viewBottom = Math.min(height, (scrollY + camera.height - top) * scale);
+    if (viewRight > viewLeft && viewBottom > viewTop) {
+      map.fillStyle(0xa0caa6, .25).fillRect(x + viewLeft, y + viewTop, viewRight - viewLeft, viewBottom - viewTop);
     }
-    this.minimap.fillStyle(0xffeed6).fillCircle(x + run.player.x * scale, y + run.player.y * scale, 2.8);
+    const onRadar = ({ x: worldX, y: worldY }: Point) => (
+      worldX > left + 4 / scale && worldX < left + (width - 4) / scale &&
+      worldY > top + 4 / scale && worldY < top + (height - 4) / scale
+    );
+    for (const chunk of run.world?.chunks.values() ?? []) {
+      for (const obstacle of chunk.obstacles) {
+        if (!onRadar(obstacle)) continue;
+        const color = obstacle.kind === 'lake' ? 0x508d96 : obstacle.kind === 'wall' ? 0xa09380 : 0x647b5c;
+        map.fillStyle(color).fillCircle(x + (obstacle.x - left) * scale, y + (obstacle.y - top) * scale, obstacle.kind === 'lake' ? 3 : 1.5);
+      }
+    }
+    map.lineStyle(1, 0xefad58);
+    for (const chest of run.pickups) {
+      if (chest.kind === 'treasure' && onRadar(chest)) map.strokeRect(x + (chest.x - left) * scale - 2, y + (chest.y - top) * scale - 2, 4, 4);
+    }
+    const boss = run.boss === 'active' && run.enemies.find((enemy) => enemy.kind === 'boss');
+    if (boss && onRadar(boss)) map.fillStyle(0xff827e).fillCircle(x + (boss.x - left) * scale, y + (boss.y - top) * scale, 3);
+    map.fillStyle(0xffeed6).fillCircle(x + (run.player.x - left) * scale, y + (run.player.y - top) * scale, 2.8);
   }
 }
 
 export function mountBattle(parent: HTMLElement, stepRun: StepRun, reducedEffects: () => boolean) {
-  const scene = new BattleScene(stepRun, reducedEffects);
+  let onReady!: () => void;
+  const ready = new Promise<BattleScene>((resolve) => { onReady = () => resolve(scene); });
+  const scene = new BattleScene(stepRun, reducedEffects, onReady);
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
@@ -324,5 +466,5 @@ export function mountBattle(parent: HTMLElement, stepRun: StepRun, reducedEffect
     window.removeEventListener('resize', resize);
     window.visualViewport?.removeEventListener('resize', resize);
   });
-  return scene;
+  return ready;
 }

@@ -2,19 +2,22 @@ import type { Sailor, Stats } from './characters';
 import { enemyTraits, enemyWave, type EnemyKind } from './enemies';
 import { rollChestEquipment, rollEquipmentDrop, type EquipmentId } from './equipment';
 import { fieldItemIds, fieldItems, type FieldItemId } from './field-items';
+import { specialChoices, stepSpecials, type SpecialArc, type SpecialShot, type SpecialSlot, type SpecialZone } from './special-attacks';
 import { clamp, type BattleView, type Point, type Stage } from './stages';
+import { blocked, createMeadow, inMeadow, moveOnMeadow, openGround, syncMeadow, type MeadowWorld } from './world';
 
 const gemExperience = 5;
 const maxEnemies = 130;
 const fieldItemDropRate = .05;
 const treasureInterval = 20;
 const treasureEquipmentChance = .12;
+export const enemyWindup = .48;
 
-type Enemy = Point & { id: number; kind: EnemyKind; health: number; speed: number; radius: number; hitTime: number };
+export type Enemy = Point & { id: number; kind: EnemyKind; health: number; maxHealth: number; speed: number; radius: number; hitTime: number; slowTime: number; shotTimer: number; shotAngle: number; detour: number };
 type Pickup = Point & ({ kind: 'gem' | 'coin' | 'treasure' } | { kind: 'equipment'; id: EquipmentId } | { kind: 'field'; id: FieldItemId });
 type Shot = Point & { dx: number; dy: number; time: number; damage: number };
 type Effect = Point & { kind: 'slash' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'treasure' | 'hit' | FieldItemId; radius: number; angle: number; time: number; duration: number };
-type Phase = 'playing' | 'level-up' | 'paused' | 'defeated' | 'survived' | 'retreated';
+type Phase = 'loading' | 'playing' | 'level-up' | 'treasure' | 'paused' | 'defeated' | 'survived' | 'retreated';
 
 export interface Upgrade {
   id: string;
@@ -54,9 +57,19 @@ export interface Run {
   magnetUntil: number;
   itemNotice?: { text: string; until: number };
   choices: Upgrade[];
+  choiceSerial: number;
+  treasureChoices: number;
+  specials: SpecialSlot[];
+  specialShots: SpecialShot[];
+  specialZones: SpecialZone[];
+  specialArcs: SpecialArc[];
+  passiveUpgrades: Set<string>;
+  world?: MeadowWorld;
+  boss?: 'pending' | 'active' | 'defeated';
   enemies: Enemy[];
   pickups: Pickup[];
   shots: Shot[];
+  hostileShots: Shot[];
   effects: Effect[];
   entityId: number;
   random: () => number;
@@ -69,9 +82,16 @@ export function createRun(sailor: Sailor, stage: Stage, stats: Stats, random = M
     sailor, stage, stats: { ...stats }, player: { x, y, health: stats.maxHealth, direction: 0, moving: false, hurtTime: 0 },
     phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, nextTreasureAt: treasureInterval, kills: 0, rewardCoins: 0, xp: 0, level: 1,
     collectedEquipment: [], excludedEquipment: new Set(ownedEquipment), magnetUntil: 0,
-    choices: [], enemies: [], pickups: (stage.supplies ?? []).map((item) => ({ ...item, kind: 'field' })),
-    shots: [], effects: [], entityId: 0, random,
+    choices: [], choiceSerial: 0, treasureChoices: 0, specials: [], specialShots: [], specialZones: [], specialArcs: [],
+    passiveUpgrades: new Set(),
+    enemies: [], pickups: (stage.supplies ?? []).map((item) => ({ ...item, kind: 'field' })),
+    shots: [], hostileShots: [], effects: [], entityId: 0, random,
   };
+  if (stage.infinite) {
+    run.world = createMeadow((random() * 4294967296) >>> 0, { x, y });
+    updateMeadow(run);
+  }
+  if (stage.bossAt !== undefined) run.boss = 'pending';
   addEnemy(run, x + 148, y + 25);
   addEnemy(run, x - 165, y + 83);
   addEnemy(run, x + 25, y - 183);
@@ -87,43 +107,65 @@ export function actualDamage(run: Run) {
   return Math.round(run.stats.damage + bonus);
 }
 
-function queueLevelUp(run: Run) {
-  const requirement = xpRequired(run.level);
-  if (run.xp < requirement) return;
-  run.xp -= requirement;
-  run.level += 1;
-  run.phase = 'level-up';
-  const available = [...upgradePool];
-  run.choices = Array.from({ length: 3 }, () => {
-    const index = Math.floor(run.random() * available.length);
-    return available.splice(index, 1)[0];
-  });
+function offerChoice(run: Run) {
+  const treasure = run.treasureChoices > 0;
+  if (treasure) {
+    run.treasureChoices--;
+    run.phase = 'treasure';
+  } else {
+    const requirement = xpRequired(run.level);
+    if (run.xp < requirement) return;
+    run.xp -= requirement;
+    run.level++;
+    run.phase = 'level-up';
+  }
+
+  const { choices: specials, evolutions } = specialChoices(run, treasure);
+  const passives = [...upgradePool];
+  const draw = (pool: Upgrade[]) => pool.splice(Math.floor(run.random() * pool.length), 1)[0];
+  const choices: Upgrade[] = [];
+  if (treasure) {
+    if (evolutions.length) choices.push(draw(evolutions));
+    const rewards = [...specials, ...evolutions];
+    while (choices.length < 3) choices.push(draw(rewards.length ? rewards : passives));
+  } else {
+    if (specials.length) choices.push(draw(specials));
+    choices.push(draw(passives));
+    const rewards = [...specials, ...passives];
+    while (choices.length < 3) choices.push(draw(rewards));
+  }
+  run.choices = choices;
+  run.choiceSerial++;
 }
 
 export function pickUpgrade(run: Run, upgradeId: string) {
-  if (run.phase !== 'level-up') return false;
+  if (run.phase !== 'level-up' && run.phase !== 'treasure') return false;
   const choice = run.choices.find((upgrade) => upgrade.id === upgradeId);
   if (!choice) return false;
 
   choice.apply(run);
+  if (upgradePool.includes(choice)) run.passiveUpgrades.add(choice.id);
   run.choices = [];
   run.phase = 'playing';
-  queueLevelUp(run);
+  offerChoice(run);
   finishStage(run);
   return true;
 }
 
 export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point, aimDirection?: Point, view?: BattleView, autoAim = false) {
   if (run.phase !== 'playing') return;
-  const dt = Math.min(seconds, 0.045, run.stage.duration - run.elapsed);
+  const dt = Math.max(0, Math.min(seconds, 0.045, run.stage.duration - run.elapsed));
   run.elapsed += dt;
   movePlayer(run, dt, input);
+  updateMeadow(run, view);
   spawnWave(run, dt, view);
+  spawnBoss(run, view);
   spawnTreasure(run, view);
 
   for (const effect of run.effects) effect.time += dt;
   run.effects = run.effects.filter((effect) => effect.time < effect.duration);
   moveEnemies(run, dt);
+  moveHostileShots(run, dt);
   if (run.player.health <= 0) {
     run.phase = 'defeated';
     return;
@@ -137,6 +179,7 @@ export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point,
   }
   stepWeapon(run, dt);
   moveShots(run, dt);
+  stepSpecials(run, dt, hit, (enemy, dx, dy) => pushEnemy(run, enemy, dx, dy));
   dropLoot(run);
   collectLoot(run, dt);
   finishStage(run);
@@ -166,8 +209,21 @@ function finishStage(run: Run) {
 }
 
 function confine(point: Point, stage: Stage, margin: number) {
+  if (stage.infinite) return;
   point.x = clamp(point.x, margin, stage.width - margin);
   point.y = clamp(point.y, margin, stage.height - margin);
+}
+
+export function updateMeadow(run: Run, view?: BattleView) {
+  const world = run.world;
+  if (!world) return;
+  const width = view && view.width > 0 ? view.width : 1000;
+  const height = view && view.height > 0 ? view.height : 600;
+  const { x, y } = run.player;
+  if (!syncMeadow(world, { x: x - width / 2, y: y - height / 2, width, height })) return;
+  run.enemies = run.enemies.filter((enemy) => enemy.kind === 'boss' || inMeadow(world, enemy));
+  run.pickups = run.pickups.filter((pickup) => inMeadow(world, pickup));
+  run.hostileShots = run.hostileShots.filter((shot) => inMeadow(world, shot));
 }
 
 function movePlayer(run: Run, dt: number, input: Point) {
@@ -178,8 +234,8 @@ function movePlayer(run: Run, dt: number, input: Point) {
   if (!player.moving) return;
 
   player.direction = Math.atan2(input.y, input.x);
-  player.x += (input.x / Math.max(length, 1)) * run.stats.speed * dt;
-  player.y += (input.y / Math.max(length, 1)) * run.stats.speed * dt;
+  const step = run.stats.speed * dt / Math.max(length, 1);
+  moveOnMeadow(run.world, player, input.x * step, input.y * step, 13);
   confine(player, run.stage, 19);
 }
 
@@ -187,7 +243,10 @@ function addEnemy(run: Run, x: number, y: number, kind: EnemyKind = 'wraith') {
   const traits = enemyTraits[kind];
   const health = traits.health + Math.floor(run.elapsed / 12) * 5;
   const speed = traits.speed + run.random() * 14 + run.elapsed * 0.29;
-  run.enemies.push({ id: run.entityId++, kind, x, y, health, speed, radius: traits.radius, hitTime: 0 });
+  run.enemies.push({
+    id: run.entityId++, kind, x, y, health, maxHealth: health, speed, radius: traits.radius,
+    hitTime: 0, slowTime: 0, shotTimer: kind === 'boss' ? 1.65 : 1.1 + run.random(), shotAngle: 0, detour: 0,
+  });
 }
 
 function spawnWave(run: Run, dt: number, view?: BattleView) {
@@ -197,8 +256,9 @@ function spawnWave(run: Run, dt: number, view?: BattleView) {
   run.spawnTimer = wave.interval;
   const count = Math.min(wave.group, maxEnemies - run.enemies.length);
   for (let index = 0; index < count; index += 1) {
-    const spawn = enemySpawnPoint(run, view);
-    addEnemy(run, spawn.x, spawn.y, wave.kinds[run.entityId % wave.kinds.length]);
+    const kind = wave.kinds[run.entityId % wave.kinds.length];
+    const spawn = openGround(run.world, enemySpawnPoint(run, view), enemyTraits[kind].radius);
+    if (spawn && (!run.world || inMeadow(run.world, spawn))) addEnemy(run, spawn.x, spawn.y, kind);
   }
 }
 
@@ -208,14 +268,15 @@ function enemySpawnPoint(run: Run, view?: BattleView) {
   if (view && view.width > 0 && view.height > 0) {
     const margin = 64;
     const distance = 270;
-    const x = clamp(view.x + view.width * fraction, 18, stage.width - 18);
-    const y = clamp(view.y + view.height * fraction, 18, stage.height - 18);
+    const cross = { x: view.x + view.width * fraction, y: view.y + view.height * fraction };
+    confine(cross, stage, 18);
+    const { x, y } = cross;
     const edges = [
       { x: Math.min(view.x - margin, player.x - distance), y },
       { x: Math.max(view.x + view.width + margin, player.x + distance), y },
       { x, y: Math.min(view.y - margin, player.y - distance) },
       { x, y: Math.max(view.y + view.height + margin, player.y + distance) },
-    ].filter((point) => point.x >= 18 && point.x <= stage.width - 18 && point.y >= 18 && point.y <= stage.height - 18);
+    ].filter((point) => stage.infinite || (point.x >= 18 && point.x <= stage.width - 18 && point.y >= 18 && point.y <= stage.height - 18));
     if (edges.length) return edges[Math.floor(run.random() * edges.length)];
   }
   const angle = fraction * Math.PI * 2;
@@ -237,40 +298,112 @@ function spawnTreasure(run: Run, view?: BattleView) {
   const { player, stage } = run;
   const visible = view && view.width >= 120 && view.height >= 120 ? view : undefined;
   const range = visible ? Math.min(155, Math.min(visible.width, visible.height) * .32) : 140;
-  const left = Math.max(18, (visible?.x ?? 0) + 22);
-  const right = Math.min(stage.width - 18, visible ? visible.x + visible.width - 22 : stage.width - 18);
-  const top = Math.max(18, (visible?.y ?? 0) + 22);
-  const bottom = Math.min(stage.height - 18, visible ? visible.y + visible.height - 22 : stage.height - 18);
-  const points = [[range, 0], [-range, 0], [0, range], [0, -range]].map(([dx, dy]) => ({
-    x: clamp(player.x + dx, left, right), y: clamp(player.y + dy, top, bottom),
-  }));
-  const room = points.filter((point) => Math.hypot(point.x - player.x, point.y - player.y) >= range * .65);
-  const pool = room.length ? room : points;
-  const point = pool[Math.floor(run.random() * pool.length)];
-  run.pickups.push({ ...point, kind: 'treasure' });
+  const point = nearbyOpenGround(run, range, 14) ?? player;
+  run.pickups.push({ x: point.x, y: point.y, kind: 'treasure' });
+}
+
+function nearbyOpenGround(run: Run, distance: number, radius: number) {
+  const { player, stage, world } = run;
+  const rotation = run.random() * Math.PI * 2;
+  for (const range of [distance, distance * .7, distance * 1.2]) {
+    for (let index = 0; index < 12; index++) {
+      const angle = rotation + index * Math.PI / 6;
+      const point = { x: player.x + Math.cos(angle) * range, y: player.y + Math.sin(angle) * range };
+      confine(point, stage, radius);
+      if (!blocked(world, point.x, point.y, radius)) return point;
+    }
+  }
+}
+
+function spawnBoss(run: Run, view?: BattleView) {
+  if (run.boss !== 'pending' || run.elapsed < (run.stage.bossAt ?? Infinity)) return;
+  const range = view && view.width > 0 && view.height > 0 ? clamp(Math.min(view.width, view.height) * .42, 118, 235) : 215;
+  const spawn = nearbyOpenGround(run, range, enemyTraits.boss.radius);
+  if (!spawn) return;
+  addEnemy(run, spawn.x, spawn.y, 'boss');
+  run.boss = 'active';
 }
 
 function moveEnemies(run: Run, dt: number) {
-  const { player, stats } = run;
+  const { player } = run;
   for (const enemy of run.enemies) {
     enemy.hitTime = Math.max(0, enemy.hitTime - dt);
+    enemy.slowTime = Math.max(0, enemy.slowTime - dt);
     const dx = player.x - enemy.x;
     const dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy);
     const border = enemy.radius + 13;
-    if (distance > border) {
-      const step = Math.min(distance - border, enemy.speed * dt);
-      enemy.x += dx / distance * step;
-      enemy.y += dy / distance * step;
-    } else if (player.hurtTime === 0) {
+    const gunner = enemy.kind === 'gunner';
+    const ranged = gunner || enemy.kind === 'boss';
+    if (ranged) {
+      if (distance <= (gunner ? 344 : 490)) stepEnemyWeapon(run, enemy, dt, Math.atan2(dy, dx));
+      else enemy.shotTimer = Math.max(enemy.shotTimer, enemyWindup + dt);
+    }
+    if (distance <= border) {
       const damage = 11 + enemyTraits[enemy.kind].damage + Math.floor(run.elapsed / 25) * 2;
-      player.health = Math.max(0, player.health - Math.max(1, damage - stats.armor));
-      player.hurtTime = 0.66;
-      enemy.x -= (dx / (distance || 1)) * 20;
-      enemy.y -= (dy / (distance || 1)) * 20;
-      addEffect(run, 'hit', player, 35, 0, 0.32);
+      if (hurtPlayer(run, damage)) pushEnemy(run, enemy, -dx / (distance || 1) * 20, -dy / (distance || 1) * 20);
+      continue;
+    }
+    if (gunner && distance >= 125 && distance <= 218) continue;
+    const speed = enemy.speed * (enemy.slowTime > 0 ? .58 : 1);
+    const step = Math.min(distance - border, speed * dt);
+    const angle = Math.atan2(dy, dx) + (gunner && distance < 125 ? Math.PI : 0);
+    const x = enemy.x;
+    const y = enemy.y;
+    enemy.detour = Math.max(0, enemy.detour - dt);
+    const heading = angle + (enemy.detour > 0 ? (enemy.id % 2 ? 1.12 : -1.12) : 0);
+    pushEnemy(run, enemy, Math.cos(heading) * step, Math.sin(heading) * step);
+    if (Math.hypot(enemy.x - x, enemy.y - y) < step * .35) {
+      enemy.detour = .45;
+      const turn = angle + (enemy.id % 2 ? 1.62 : -1.62);
+      pushEnemy(run, enemy, Math.cos(turn) * step, Math.sin(turn) * step);
     }
   }
+}
+
+function pushEnemy(run: Run, enemy: Enemy, dx: number, dy: number) {
+  moveOnMeadow(run.world, enemy, dx, dy, enemy.radius);
+  confine(enemy, run.stage, enemy.radius);
+}
+
+function hurtPlayer(run: Run, damage: number) {
+  if (run.player.hurtTime > 0) return false;
+  run.player.health = Math.max(0, run.player.health - Math.max(1, damage - run.stats.armor));
+  run.player.hurtTime = .66;
+  addEffect(run, 'hit', run.player, 35, 0, .32);
+  return true;
+}
+
+function stepEnemyWeapon(run: Run, enemy: Enemy, dt: number, angle: number) {
+  if (enemy.shotTimer > enemyWindup) enemy.shotAngle = angle;
+  enemy.shotTimer -= dt;
+  if (enemy.shotTimer > 0) return;
+  const boss = enemy.kind === 'boss';
+  enemy.shotTimer = boss ? 2.65 : 3.05 + run.random() * .65;
+  const count = boss ? 7 : 3;
+  const speed = boss ? 213 : 185;
+  for (let index = 0; index < count; index++) {
+    const direction = enemy.shotAngle + (index - (count - 1) / 2) * .21;
+    const dx = Math.cos(direction);
+    const dy = Math.sin(direction);
+    run.hostileShots.push({
+      x: enemy.x + dx * enemy.radius, y: enemy.y + dy * enemy.radius,
+      dx: dx * speed, dy: dy * speed, time: boss ? 2.55 : 2.3, damage: boss ? 24 : 15,
+    });
+  }
+}
+
+function moveHostileShots(run: Run, dt: number) {
+  run.hostileShots = run.hostileShots.filter((shot) => {
+    shot.time -= dt;
+    if (shot.time <= 0) return false;
+    shot.x += shot.dx * dt;
+    shot.y += shot.dy * dt;
+    if (blocked(run.world, shot.x, shot.y, 4)) return false;
+    if ((shot.x - run.player.x) ** 2 + (shot.y - run.player.y) ** 2 > 19 ** 2) return true;
+    hurtPlayer(run, shot.damage);
+    return false;
+  });
 }
 
 function addEffect(run: Run, kind: Effect['kind'], point: Point, radius: number, angle: number, duration: number) {
@@ -308,9 +441,7 @@ function stepWeapon(run: Run, dt: number) {
     if (kind === 'slash' && Math.cos(Math.atan2(dy, dx) - angle) < Math.cos(slashHalfAngle)) continue;
     hit(enemy, damage);
     if (kind === 'anchor' && distance > 0) {
-      enemy.x += dx / distance * 37;
-      enemy.y += dy / distance * 37;
-      confine(enemy, run.stage, 18);
+      pushEnemy(run, enemy, dx / distance * 37, dy / distance * 37);
     }
   }
   addEffect(run, kind, origin, stats.range, angle, 0.33);
@@ -334,6 +465,11 @@ function dropLoot(run: Run) {
   run.enemies = run.enemies.filter((enemy) => {
     if (enemy.health > 0) return true;
     run.kills += 1;
+    if (enemy.kind === 'boss') {
+      run.boss = 'defeated';
+      const chest = openGround(run.world, enemy, 14) ?? run.player;
+      run.pickups.push({ x: chest.x, y: chest.y, kind: 'treasure' });
+    }
     run.pickups.push({ x: enemy.x, y: enemy.y, kind: 'gem' });
     if (run.kills === 1 || run.kills % 3 === 0) {
       run.pickups.push({ x: enemy.x + 13, y: enemy.y - 8, kind: 'coin' });
@@ -377,9 +513,7 @@ function useFieldItem(run: Run, id: FieldItemId) {
       const distance = Math.hypot(dx, dy);
       if (distance > radius) continue;
       hit(enemy, 42);
-      enemy.x += dx / Math.max(1, distance) * 65;
-      enemy.y += dy / Math.max(1, distance) * 65;
-      confine(enemy, run.stage, 18);
+      pushEnemy(run, enemy, dx / Math.max(1, distance) * 65, dy / Math.max(1, distance) * 65);
     }
     addEffect(run, id, player, radius, 0, .5);
   }
@@ -389,6 +523,7 @@ function useFieldItem(run: Run, id: FieldItemId) {
 
 function openTreasure(run: Run, chest: Point) {
   run.rewardCoins += 3;
+  run.treasureChoices++;
   if (run.random() < treasureEquipmentChance) {
     const gear = rollChestEquipment(run.stage.number, run.excludedEquipment, run.random);
     if (gear) {
@@ -401,7 +536,7 @@ function openTreasure(run: Run, chest: Point) {
   const item = rolled === 'ration' && run.player.health >= run.stats.maxHealth ? 'compass' : rolled;
   useFieldItem(run, item);
   addEffect(run, 'treasure', chest, 46, 0, .62);
-  run.itemNotice = { text: `보급 상자 · 금화 +3 · ${fieldItems[item].name}`, until: run.elapsed + 2.7 };
+  run.itemNotice = { text: `보물 상자 · 금화 +3 · ${fieldItems[item].name}`, until: run.elapsed + 2.7 };
   return item;
 }
 
@@ -442,5 +577,5 @@ function collectLoot(run: Run, dt: number) {
     return true;
   });
   if (blast) dropLoot(run);
-  queueLevelUp(run);
+  offerChoice(run);
 }
