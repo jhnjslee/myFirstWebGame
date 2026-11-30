@@ -1,14 +1,16 @@
 import type { Sailor, Stats } from './characters';
 import { rollEquipmentDrop, type EquipmentId } from './equipment';
-import { clamp, viewport, type Point, type Stage } from './stages';
+import { fieldItemIds, fieldItems, type FieldItemId } from './field-items';
+import { clamp, type BattleView, type Point, type Stage } from './stages';
 
 const gemExperience = 5;
 const maxEnemies = 130;
+const fieldItemDropRate = .05;
 
 type Enemy = Point & { id: number; health: number; speed: number; radius: number; hitTime: number };
-type Pickup = Point & ({ kind: 'gem' | 'coin' } | { kind: 'equipment'; id: EquipmentId });
+type Pickup = Point & ({ kind: 'gem' | 'coin' } | { kind: 'equipment'; id: EquipmentId } | { kind: 'field'; id: FieldItemId });
 type Shot = Point & { dx: number; dy: number; time: number; damage: number };
-type Effect = Point & { kind: 'slash' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'hit'; radius: number; angle: number; time: number; duration: number };
+type Effect = Point & { kind: 'slash' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'hit' | FieldItemId; radius: number; angle: number; time: number; duration: number };
 type Phase = 'playing' | 'level-up' | 'paused' | 'defeated' | 'survived' | 'retreated';
 
 export interface Upgrade {
@@ -45,6 +47,8 @@ export interface Run {
   excludedEquipment: Set<EquipmentId>;
   xp: number;
   level: number;
+  magnetUntil: number;
+  itemNotice?: { text: string; until: number };
   choices: Upgrade[];
   enemies: Enemy[];
   pickups: Pickup[];
@@ -60,8 +64,9 @@ export function createRun(sailor: Sailor, stage: Stage, stats: Stats, random = M
   const run: Run = {
     sailor, stage, stats: { ...stats }, player: { x, y, health: stats.maxHealth, direction: 0, moving: false, hurtTime: 0 },
     phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, kills: 0, rewardCoins: 0, xp: 0, level: 1,
-    collectedEquipment: [], excludedEquipment: new Set(ownedEquipment),
-    choices: [], enemies: [], pickups: [], shots: [], effects: [], entityId: 0, random,
+    collectedEquipment: [], excludedEquipment: new Set(ownedEquipment), magnetUntil: 0,
+    choices: [], enemies: [], pickups: (stage.supplies ?? []).map((item) => ({ ...item, kind: 'field' })),
+    shots: [], effects: [], entityId: 0, random,
   };
   addEnemy(run, x + 148, y + 25);
   addEnemy(run, x - 165, y + 83);
@@ -104,15 +109,17 @@ export function pickUpgrade(run: Run, upgradeId: string) {
   return true;
 }
 
-export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point) {
+export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point, aimDirection?: Point, view?: BattleView) {
   if (run.phase !== 'playing') return;
   const dt = Math.min(seconds, 0.045, run.stage.duration - run.elapsed);
   run.elapsed += dt;
   movePlayer(run, dt, input);
-  if (aim && Math.hypot(aim.x - run.player.x, aim.y - run.player.y) > 1) {
+  if (aimDirection) {
+    run.player.direction = Math.atan2(aimDirection.y, aimDirection.x);
+  } else if (aim && Math.hypot(aim.x - run.player.x, aim.y - run.player.y) > 1) {
     run.player.direction = Math.atan2(aim.y - run.player.y, aim.x - run.player.x);
   }
-  spawnEnemy(run, dt);
+  spawnEnemy(run, dt, view);
 
   for (const effect of run.effects) effect.time += dt;
   run.effects = run.effects.filter((effect) => effect.time < effect.duration);
@@ -158,14 +165,32 @@ function addEnemy(run: Run, x: number, y: number) {
   run.enemies.push({ id: run.entityId++, x, y, health, speed, radius: 13, hitTime: 0 });
 }
 
-function spawnEnemy(run: Run, dt: number) {
+function spawnEnemy(run: Run, dt: number, view?: BattleView) {
   run.spawnTimer -= dt;
   if (run.spawnTimer > 0 || run.enemies.length >= maxEnemies) return;
   run.spawnTimer = Math.max(0.26, 1.12 - run.elapsed * 0.0092);
   const { player, stage } = run;
-  const angle = run.random() * Math.PI * 2;
-  const dx = Math.cos(angle) * (viewport.width / 2 + 95);
-  const dy = Math.sin(angle) * (viewport.height / 2 + 95);
+  const fraction = run.random();
+  if (view && view.width > 0 && view.height > 0) {
+    const margin = 64;
+    const distance = 270;
+    const x = clamp(view.x + view.width * fraction, 18, stage.width - 18);
+    const y = clamp(view.y + view.height * fraction, 18, stage.height - 18);
+    const edges = [
+      { x: Math.min(view.x - margin, player.x - distance), y },
+      { x: Math.max(view.x + view.width + margin, player.x + distance), y },
+      { x, y: Math.min(view.y - margin, player.y - distance) },
+      { x, y: Math.max(view.y + view.height + margin, player.y + distance) },
+    ].filter((point) => point.x >= 18 && point.x <= stage.width - 18 && point.y >= 18 && point.y <= stage.height - 18);
+    if (edges.length) {
+      const spawn = edges[Math.floor(run.random() * edges.length)];
+      addEnemy(run, spawn.x, spawn.y);
+      return;
+    }
+  }
+  const angle = fraction * Math.PI * 2;
+  const dx = Math.cos(angle) * 595;
+  const dy = Math.sin(angle) * 395;
   const spawn = { x: player.x + dx, y: player.y + dy };
   confine(spawn, stage, 18);
   if (Math.hypot(spawn.x - player.x, spawn.y - player.y) < 270) {
@@ -270,18 +295,63 @@ function dropLoot(run: Run) {
       confine(chest, run.stage, 16);
       run.pickups.push(chest);
     }
+    const roll = run.random();
+    if (roll < fieldItemDropRate) {
+      const id = fieldItemIds[Math.floor(roll / fieldItemDropRate * fieldItemIds.length)];
+      const item = { x: enemy.x, y: enemy.y + 21, kind: 'field' as const, id };
+      confine(item, run.stage, 16);
+      run.pickups.push(item);
+    }
     return false;
   });
+}
+
+function useFieldItem(run: Run, id: FieldItemId) {
+  const { player } = run;
+  const item = fieldItems[id];
+  let message: string = item.message;
+
+  if (id === 'ration') {
+    const recovered = Math.min(25, run.stats.maxHealth - player.health);
+    player.health += recovered;
+    message = `체력 +${Math.ceil(recovered)}`;
+    addEffect(run, id, player, 34, 0, .55);
+  } else if (id === 'compass') {
+    run.magnetUntil = run.elapsed + 3;
+    addEffect(run, id, player, 108, 0, .65);
+  } else {
+    const radius = 185;
+    for (const enemy of run.enemies) {
+      const dx = enemy.x - player.x;
+      const dy = enemy.y - player.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > radius) continue;
+      hit(enemy, 42);
+      enemy.x += dx / Math.max(1, distance) * 65;
+      enemy.y += dy / Math.max(1, distance) * 65;
+      confine(enemy, run.stage, 18);
+    }
+    addEffect(run, id, player, radius, 0, .5);
+  }
+
+  run.itemNotice = { text: `${item.name} · ${message}`, until: run.elapsed + 2.7 };
 }
 
 function collectLoot(run: Run, dt: number) {
   const { player, stats } = run;
   const earlyGiantBonus = run.sailor.id === 'giant' && run.level < 5 ? 0.4 : 0;
   const xpPerGem = Math.round(gemExperience * (stats.experienceMultiplier + earlyGiantBonus));
+  let blast = false;
   run.pickups = run.pickups.filter((pickup) => {
     const dx = player.x - pickup.x;
     const dy = player.y - pickup.y;
     const distance = Math.hypot(dx, dy);
+    if (pickup.kind === 'field') {
+      if (distance > 23 || (pickup.id === 'ration' && player.health >= stats.maxHealth)) return true;
+      useFieldItem(run, pickup.id);
+      blast ||= pickup.id === 'powder';
+      return false;
+    }
     if (distance <= 18) {
       if (pickup.kind === 'equipment') run.collectedEquipment.push(pickup.id);
       else if (pickup.kind === 'coin') run.rewardCoins += 1;
@@ -289,12 +359,14 @@ function collectLoot(run: Run, dt: number) {
       addEffect(run, pickup.kind, pickup, 22, 0, 0.35);
       return false;
     }
-    if (distance < stats.pickupRadius) {
-      const step = Math.min(distance, 340 * dt);
+    const drawnToCompass = run.elapsed < run.magnetUntil && pickup.kind !== 'equipment';
+    if (distance < (drawnToCompass ? Math.max(650, stats.pickupRadius) : stats.pickupRadius)) {
+      const step = Math.min(distance, (drawnToCompass ? 520 : 340) * dt);
       pickup.x += dx / distance * step;
       pickup.y += dy / distance * step;
     }
     return true;
   });
+  if (blast) dropLoot(run);
   queueLevelUp(run);
 }

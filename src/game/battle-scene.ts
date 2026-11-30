@@ -1,15 +1,16 @@
 import Phaser from 'phaser';
 import { sailors } from './characters';
+import { fieldItemIds, fieldItems } from './field-items';
 import {
   createEnemySheet, createMarkerTexture, createMeadowTile, createPickupTexture, createSailorSheet, enemyFrame, sailorFrame,
 } from './pixel-art';
-import { viewport, type Point } from './stages';
+import type { BattleView, Point } from './stages';
 import { slashHalfAngle, type Run } from './survival';
 
 type Image = Phaser.GameObjects.Image;
 type Graphics = Phaser.GameObjects.Graphics;
 type Camera = Phaser.Cameras.Scene2D.Camera;
-type StepRun = (run: Run, seconds: number) => void;
+type StepRun = (run: Run, seconds: number, view: BattleView) => void;
 
 const meadowMarkers = [
   [1320, 2900], [2590, 1705], [3000, 2350], [3530, 2150], [4230, 1720], [5280, 1000], [5100, 3380],
@@ -33,7 +34,7 @@ export class BattleScene extends Phaser.Scene {
 
   create() {
     this.addPixelArt();
-    this.grass = this.add.tileSprite(0, 0, viewport.width, viewport.height, 'meadow').setOrigin(0).setScrollFactor(0).setDepth(-10);
+    this.grass = this.add.tileSprite(0, 0, this.scale.width, this.scale.height, 'meadow').setOrigin(0).setScrollFactor(0).setDepth(-10);
     this.drawTrail();
     this.border = this.add.graphics();
     for (const [x, y] of meadowMarkers) this.add.image(x, y, 'rose-marker').setOrigin(22 / 46, 36 / 50);
@@ -43,6 +44,8 @@ export class BattleScene extends Phaser.Scene {
     this.effects = this.add.graphics().setDepth(3);
     this.minimap = this.add.graphics().setScrollFactor(0).setDepth(10);
     this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.syncCamera, this);
+    this.scale.on(Phaser.Scale.Events.RESIZE, this.resizeView, this);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.resizeView, this));
     this.ready = true;
     if (this.run) this.resetView(this.run);
     else this.scene.sleep();
@@ -57,6 +60,7 @@ export class BattleScene extends Phaser.Scene {
       return;
     }
     this.scene.wake();
+    this.scale.getParentBounds();
     this.scale.refresh();
     this.resetView(run);
   }
@@ -65,9 +69,10 @@ export class BattleScene extends Phaser.Scene {
     if (!this.ready) return;
     const bounds = this.game.canvas.getBoundingClientRect();
     if (bounds.width < 1 || bounds.height < 1) return;
-    const x = (pointer.x - bounds.left) * viewport.width / bounds.width;
-    const y = (pointer.y - bounds.top) * viewport.height / bounds.height;
-    return this.cameras.main.getWorldPoint(x, y);
+    const camera = this.cameras.main;
+    const x = (pointer.x - bounds.left) * camera.width / bounds.width;
+    const y = (pointer.y - bounds.top) * camera.height / bounds.height;
+    return camera.getWorldPoint(x, y);
   }
 
   update(_time: number, delta: number) {
@@ -76,9 +81,18 @@ export class BattleScene extends Phaser.Scene {
       this.player.anims.pause();
       return;
     }
-    this.stepRun(run, delta / 1000);
+    this.stepRun(run, delta / 1000, this.cameras.main.worldView);
     this.syncActors(run);
     this.drawEffects(run);
+  }
+
+  private resizeView() {
+    const { width, height } = this.scale.baseSize;
+    if (width < 1 || height < 1) return;
+    const camera = this.cameras.main;
+    if (camera.width !== width || camera.height !== height) camera.setSize(width, height);
+    this.grass.setSize(width, height);
+    this.syncCamera(camera);
   }
 
   private resetView(run: Run) {
@@ -96,6 +110,7 @@ export class BattleScene extends Phaser.Scene {
     this.textures.addCanvas('coin', createPickupTexture('coin'));
     this.textures.addCanvas('gem', createPickupTexture('gem'));
     this.textures.addCanvas('equipment', createPickupTexture('equipment'));
+    for (const id of fieldItemIds) this.textures.addCanvas(id, createPickupTexture(id));
 
     const enemyTexture = this.textures.addCanvas('enemy', createEnemySheet())!;
     for (let frame = 0; frame < 4; frame += 1) {
@@ -154,8 +169,9 @@ export class BattleScene extends Phaser.Scene {
 
     for (const [index, pickup] of run.pickups.entries()) {
       const bob = pickup.kind === 'gem' ? 0 : Math.sin(run.elapsed * 5 + pickup.x / 15) * 1.5;
-      const image = this.spriteAt(this.pickups, index, pickup.kind, 1);
-      if (image.texture.key !== pickup.kind) image.setTexture(pickup.kind);
+      const key = pickup.kind === 'field' ? pickup.id : pickup.kind;
+      const image = this.spriteAt(this.pickups, index, key, 1);
+      if (image.texture.key !== key) image.setTexture(key);
       image.setPosition(pickup.x, pickup.y + bob);
     }
     for (let index = run.pickups.length; index < this.pickups.length; index += 1) this.pickups[index].setVisible(false);
@@ -175,8 +191,11 @@ export class BattleScene extends Phaser.Scene {
         graphics.lineStyle(6 - fraction * 3, 0xffd0a9, alpha).beginPath().arc(x, y, radius, start, end).strokePath();
         continue;
       }
-      const color = { wave: 0xe3acf5, anchor: 0xa8c9ff, coin: 0xfbe3a2, gem: 0x90f4d4, equipment: 0xeab394, hit: 0xf27176 }[effect.kind];
-      const attack = effect.kind === 'wave' || effect.kind === 'anchor';
+      const color = {
+        wave: 0xe3acf5, anchor: 0xa8c9ff, coin: 0xfbe3a2, gem: 0x90f4d4, equipment: 0xeab394, hit: 0xf27176,
+        ration: fieldItems.ration.color, compass: fieldItems.compass.color, powder: fieldItems.powder.color,
+      }[effect.kind];
+      const attack = effect.kind === 'wave' || effect.kind === 'anchor' || effect.kind === 'powder';
       const size = attack ? radius : radius * (.4 + fraction * .6);
       graphics.lineStyle(attack ? 5 : 2, color, alpha).strokeCircle(x, y, size);
       if (attack && !reduced) graphics.fillStyle(color, alpha * .15).fillCircle(x, y, size);
@@ -194,31 +213,37 @@ export class BattleScene extends Phaser.Scene {
     const scrollY = Math.round(camera.scrollY);
     this.grass.setTilePosition(scrollX, scrollY);
 
-    const width = 122;
+    const width = Math.min(110, Math.floor(camera.width * .24));
     const scale = width / run.stage.width;
     const height = run.stage.height * scale;
-    const x = viewport.width - width - 18;
-    const y = 18;
+    const x = camera.width - width - 11;
+    const y = camera.height - height - 11;
     this.minimap.clear()
       .fillStyle(0x101d18, .91).fillRect(x, y, width, height)
       .lineStyle(1, 0xc5b389, .63).strokeRect(x, y, width, height)
-      .fillStyle(0xa0caa6, .33).fillRect(x + scrollX * scale, y + scrollY * scale, viewport.width * scale, viewport.height * scale)
+      .fillStyle(0xa0caa6, .33).fillRect(x + scrollX * scale, y + scrollY * scale, Math.min(camera.width, run.stage.width) * scale, Math.min(camera.height, run.stage.height) * scale)
       .fillStyle(0xf6d996).fillCircle(x + run.player.x * scale, y + run.player.y * scale, 3.2);
   }
 }
 
 export function mountBattle(parent: HTMLElement, stepRun: StepRun, reducedEffects: () => boolean) {
   const scene = new BattleScene(stepRun, reducedEffects);
-  new Phaser.Game({
+  const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
-    ...viewport,
+    width: parent.clientWidth,
+    height: parent.clientHeight,
     pixelArt: true,
     backgroundColor: '#182c23',
     audio: { noAudio: true },
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+    scale: { mode: Phaser.Scale.RESIZE, autoRound: true },
     scene: [scene],
   });
+  const observer = new ResizeObserver(() => {
+    if (game.isBooted && game.canvas && parent.clientWidth && parent.clientHeight && game.scale.getParentBounds()) game.scale.refresh();
+  });
+  observer.observe(parent);
+  game.events.once(Phaser.Core.Events.DESTROY, () => observer.disconnect());
   return scene;
 }

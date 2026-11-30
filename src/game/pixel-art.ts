@@ -121,11 +121,35 @@ export function createEnemySheet() {
   return canvas;
 }
 
-export function createPickupTexture(kind: 'coin' | 'gem' | 'equipment') {
+export function createPickupTexture(kind: 'coin' | 'gem' | 'equipment' | 'ration' | 'compass' | 'powder') {
   const { canvas, ctx } = textureCanvas(24, 24);
   if (kind === 'coin') drawCoin(ctx, 12, 12);
   else if (kind === 'gem') drawGem(ctx, 12, 12);
-  else drawEquipmentChest(ctx);
+  else if (kind === 'equipment') drawEquipmentChest(ctx);
+  else {
+    shadow(ctx, 12, 20, 9, 3);
+    if (kind === 'ration') {
+      block(ctx, '#44292b', 3, 9, 18, 11);
+      block(ctx, '#f6c37d', 6, 6, 12, 4);
+      block(ctx, '#ce804b', 5, 9, 14, 8);
+      block(ctx, '#fae2a0', 6, 10, 12, 3);
+      block(ctx, '#fff0ba', 10, 7, 4, 2);
+    } else if (kind === 'compass') {
+      disk(ctx, '#322a2c', 12, 12, 9);
+      disk(ctx, '#d9ad6b', 12, 12, 8);
+      disk(ctx, '#24454b', 12, 12, 6);
+      block(ctx, '#92f4f0', 11, 7, 2, 9);
+      block(ctx, '#ed786c', 10, 12, 4, 4);
+    } else {
+      block(ctx, '#3a2828', 5, 7, 14, 13);
+      block(ctx, '#ad6847', 7, 7, 10, 12);
+      block(ctx, '#ffc078', 9, 8, 3, 10);
+      block(ctx, '#474351', 5, 10, 14, 2);
+      block(ctx, '#474351', 5, 16, 14, 2);
+      block(ctx, '#efa94b', 13, 4, 6, 3);
+      block(ctx, '#ffe8a1', 18, 3, 3, 3);
+    }
+  }
   return canvas;
 }
 

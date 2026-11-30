@@ -6,11 +6,11 @@ import { equipmentSlots, findEquipment, type EquipmentId } from './game/equipmen
 import { drawPortrait } from './game/pixel-art';
 import { buyEquipment, buyUpgrade, maxShopLevel, profileKey, readProfile, shopItems, shopPrice, startingStats, toggleEquipment, updateProfile, type Profile } from './game/profile';
 import { enableSound, playCue } from './game/sound';
-import { stages, type Point, type Stage } from './game/stages';
+import { stages, type BattleView, type Point, type Stage } from './game/stages';
 import { advanceRun, createRun, pickUpgrade, xpRequired, type Run } from './game/survival';
+import { handleMenuKey, menuControls, menuEntry, replaceMenuList } from './menu-input';
 
 const screens = [...document.querySelectorAll<HTMLElement>('[data-screen]')];
-const masthead = document.querySelector<HTMLElement>('#masthead')!;
 const wallet = document.querySelector<HTMLElement>('#wallet')!;
 const stageList = document.querySelector<HTMLElement>('#stage-list')!;
 const shopList = document.querySelector<HTMLElement>('#shop-list')!;
@@ -32,8 +32,7 @@ const details = document.querySelector<HTMLElement>('#sailor-details')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start')!;
 const startError = document.querySelector<HTMLElement>('#start-error')!;
 const arenaHost = document.querySelector<HTMLElement>('#arena')!;
-const combatHeader = document.querySelector<HTMLElement>('#combat-header')!;
-const meters = document.querySelector<HTMLElement>('#meters')!;
+const combatHud = document.querySelector<HTMLElement>('#combat-hud')!;
 const overlay = document.querySelector<HTMLElement>('#game-overlay')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
 const hudPortrait = document.querySelector<HTMLCanvasElement>('#hud-portrait')!;
@@ -42,6 +41,8 @@ const hudWeapon = document.querySelector<HTMLElement>('#hud-weapon')!;
 const hudTime = document.querySelector<HTMLElement>('#hud-time')!;
 const hudKills = document.querySelector<HTMLElement>('#hud-kills')!;
 const hudCoins = document.querySelector<HTMLElement>('#hud-coins')!;
+const hudWallet = document.querySelector<HTMLElement>('#hud-wallet')!;
+const hudItem = document.querySelector<HTMLElement>('#hud-item')!;
 const hpMeter = document.querySelector<HTMLProgressElement>('#health-meter')!;
 const xpMeter = document.querySelector<HTMLProgressElement>('#xp-meter')!;
 const hudHealth = document.querySelector<HTMLElement>('#hud-health')!;
@@ -67,7 +68,7 @@ const keys = new Set<string>();
 
 equipmentSlot.innerHTML = equipmentSlots.map((slot) => `<option value="${slot.id}">${slot.label}</option>`).join('');
 
-function showPage(next: string) {
+function showPage(next: string, returning = false) {
   if (next === 'home' && run && (run.phase === 'playing' || run.phase === 'paused')) {
     run.phase = 'retreated';
     recordProgress(run);
@@ -76,16 +77,16 @@ function showPage(next: string) {
   }
   const screen = screens.find((entry) => entry.dataset.screen === next);
   if (!screen) return;
+  const previous = page;
+  const keyboard = document.activeElement?.matches(':focus-visible');
   page = next;
   document.body.dataset.page = next;
   for (const entry of screens) entry.hidden = entry !== screen;
-  masthead.inert = false;
   if (next !== 'game') {
     run = undefined;
     mouseAim = undefined;
     battle?.setRun();
     clearInput();
-    screen.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
   }
   if (next === 'lobby') {
     lobbyStage.textContent = `${stageLabel(selectedStage)} · ${selectedStage.duration}초 생존`;
@@ -94,6 +95,10 @@ function showPage(next: string) {
   if (next === 'equipment') equipmentStatus.textContent = '';
   refreshProfile();
   window.scrollTo(0, 0);
+  if (next !== 'game') {
+    const returnTarget = returning ? menuControls(screen).find((control) => control.dataset.page === previous) : undefined;
+    (returnTarget ?? menuEntry(screen) ?? screen.querySelector('h1'))?.focus({ preventScroll: !keyboard });
+  }
 }
 
 function stageLabel(stage: Stage) {
@@ -101,20 +106,21 @@ function stageLabel(stage: Stage) {
 }
 
 function renderStages() {
-  stageList.innerHTML = stages.map((stage) => {
+  const markup = stages.map((stage) => {
     const cleared = profile.clearedStages.includes(stage.id);
     return `<article class="stage-card">
       <span><strong>${stageLabel(stage)}</strong><small>${stage.description}</small>
         <span class="stage-extra"><small>${stage.duration}초 생존 · 클리어 보상 ${stage.clearReward}코인${cleared ? ' · 클리어 완료' : ''}</small>
-        ${cleared ? `<button type="button" class="secondary" data-ending="${stage.id}">엔딩 다시 보기</button>` : ''}</span>
-      </span><button type="button" class="primary" data-stage="${stage.id}">선원 선택</button>
+        ${cleared ? `<button type="button" id="ending-${stage.id}" class="secondary" data-ending="${stage.id}">엔딩 다시 보기</button>` : ''}</span>
+      </span><button type="button" id="stage-${stage.id}" class="primary" data-stage="${stage.id}">선원 선택</button>
     </article>`;
   }).join('');
+  replaceMenuList(stageList, markup);
 }
 
 function renderShop() {
-  equipmentShopList.innerHTML = equipmentShopMarkup(profile, equipmentSlot.value);
-  shopList.innerHTML = shopItems.map((item) => {
+  replaceMenuList(equipmentShopList, equipmentShopMarkup(profile, equipmentSlot.value), equipmentSlot);
+  const markup = shopItems.map((item) => {
     const level = profile.upgrades[item.id];
     const price = shopPrice(item, level);
     const maxed = level === maxShopLevel;
@@ -124,9 +130,10 @@ function renderShop() {
       <span class="training-info"><span class="shop-icon" aria-hidden="true">${item.glyph}</span>
       <span><strong>${item.name}</strong><small>${item.description} · 강화 ${level}/${maxShopLevel}단계</small></span></span>
       <span class="shop-offer">${maxed ? '' : `<span class="shop-cost">${price}코인</span>`}
-      <button type="button" class="secondary" data-buy="${item.id}" aria-label="${item.name} ${label}${maxed ? '' : ` ${price}코인`}" ${canBuy ? '' : 'disabled'}>${label}</button></span>
+      <button type="button" id="training-${item.id}" class="secondary" data-buy="${item.id}" aria-label="${item.name} ${label}${maxed ? '' : ` ${price}코인`}" ${canBuy ? '' : 'disabled'}>${label}</button></span>
     </article>`;
   }).join('');
+  replaceMenuList(shopList, markup, shopTabs.find((tab) => tab.dataset.shopView === 'training'));
 }
 
 function refreshProfile() {
@@ -137,10 +144,11 @@ function refreshProfile() {
     run.pickups = run.pickups.filter((item) => item.kind !== 'equipment' || !owned.has(item.id));
   }
   wallet.textContent = String(profile.coins);
+  hudWallet.textContent = wallet.textContent;
   if (page === 'shop') renderShop();
   if (page === 'equipment') {
     equippedSlots.innerHTML = equippedSlotsMarkup(profile);
-    equipmentList.innerHTML = inventoryMarkup(profile);
+    replaceMenuList(equipmentList, inventoryMarkup(profile), document.querySelector<HTMLButtonElement>('#equipment [data-page="shop"]') ?? undefined);
   }
   if (page === 'stages') renderStages();
   if (page === 'lobby') renderSailor();
@@ -166,7 +174,6 @@ async function purchase(id: string) {
   refreshProfile();
   if (page !== 'shop') return;
   shopStatus.textContent = purchased ? `${item.name} 강화를 구입했습니다.` : '보유 코인과 강화 단계를 확인하세요.';
-  shopList.querySelector<HTMLButtonElement>(`[data-buy="${item.id}"]:not(:disabled)`)?.focus({ preventScroll: true });
 }
 
 async function purchaseEquipment(id: string) {
@@ -181,7 +188,6 @@ async function purchaseEquipment(id: string) {
   refreshProfile();
   if (page !== 'shop') return;
   shopStatus.textContent = purchased ? `${gear.name}을(를) 장비 보관함에 추가했습니다.` : '보유 장비와 코인을 확인하세요.';
-  equipmentSlot.focus({ preventScroll: true });
 }
 
 async function changeEquipment(id: string) {
@@ -192,7 +198,6 @@ async function changeEquipment(id: string) {
   if (page !== 'equipment') return;
   const action = updated.equipped[gear.slot.id] === gear.id ? '장착했습니다' : '해제했습니다';
   equipmentStatus.textContent = `${gear.name}을(를) ${action}.`;
-  equipmentList.querySelector<HTMLButtonElement>(`[data-equip="${id}"]`)?.focus({ preventScroll: true });
 }
 
 function switchShop(view: string) {
@@ -318,12 +323,15 @@ function renderHud(active: Run) {
   const time = timeLabel(active.stage.duration - active.elapsed);
   const health = Math.ceil(active.player.health);
   const { stats, kills, rewardCoins, xp, level } = active;
+  const notice = active.itemNotice && active.elapsed < active.itemNotice.until ? active.itemNotice.text : '';
+  if (hudItem.textContent !== notice) hudItem.textContent = notice;
   const view = `${time}:${health}:${stats.maxHealth}:${kills}:${rewardCoins}:${xp}:${level}`;
   if (view === lastHud) return;
   lastHud = view;
 
   const required = xpRequired(level);
   hudTime.textContent = time;
+  hudTime.setAttribute('aria-label', `남은 시간 ${time}`);
   hudKills.textContent = String(kills);
   hudCoins.textContent = String(rewardCoins);
   hpMeter.max = stats.maxHealth;
@@ -341,9 +349,7 @@ function renderPhase(active: Run) {
   lastPhase = view;
   const playing = active.phase === 'playing';
   overlay.hidden = playing;
-  masthead.inert = !playing;
-  combatHeader.inert = !playing;
-  meters.inert = !playing;
+  combatHud.inert = !playing;
   arenaHost.inert = !playing;
   if (playing) {
     overlay.replaceChildren();
@@ -398,7 +404,7 @@ pauseButton.addEventListener('click', togglePause);
 document.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest('button');
   if (!button || button.disabled) return;
-  if (button.dataset.page) showPage(button.dataset.page);
+  if (button.dataset.page) showPage(button.dataset.page, button.hasAttribute('data-menu-back'));
   if (button.dataset.buy) void purchase(button.dataset.buy);
   if (button.dataset.buyEquipment) void purchaseEquipment(button.dataset.buyEquipment);
   if (button.dataset.equip) void changeEquipment(button.dataset.equip);
@@ -416,7 +422,7 @@ document.addEventListener('click', (event) => {
   if (button.dataset.action === 'ending' && run?.phase === 'survived') showEnding(run.stage);
 });
 equipmentSlot.addEventListener('change', () => {
-  equipmentShopList.innerHTML = equipmentShopMarkup(profile, equipmentSlot.value);
+  replaceMenuList(equipmentShopList, equipmentShopMarkup(profile, equipmentSlot.value), equipmentSlot);
   shopStatus.textContent = '';
 });
 soundSetting.addEventListener('change', () => {
@@ -430,13 +436,13 @@ window.addEventListener('storage', (event) => {
 
 const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 const previousCard = new Set(['KeyW', 'KeyA', 'ArrowUp', 'ArrowLeft']);
+const aimKeys = new Set(['KeyI', 'KeyJ', 'KeyK', 'KeyL']);
 
 function handleUpgradeKey(event: KeyboardEvent) {
   if (event.key === 'Enter') {
     event.preventDefault();
     return true;
   }
-  if (event.altKey || event.ctrlKey || event.metaKey) return false;
   const move = movement.has(event.code);
   const confirm = event.code === 'Space' || event.key === ' ';
   const shortcut = /^[1-3]$/.test(event.key) ? Number(event.key) - 1 : undefined;
@@ -459,19 +465,48 @@ function handleUpgradeKey(event: KeyboardEvent) {
 }
 
 window.addEventListener('keydown', (event) => {
-  if (!run || event.defaultPrevented || event.isComposing) return;
-  if (run.phase === 'level-up' && handleUpgradeKey(event)) return;
-  if (event.key === 'Tab' && !overlay.hidden) {
-    const buttons = [...overlay.querySelectorAll('button')];
-    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
-    if (event.shiftKey ? index <= 0 : index === buttons.length - 1) {
-      event.preventDefault();
-      buttons[event.shiftKey ? buttons.length - 1 : 0]?.focus();
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+
+  if (!run) {
+    const screen = screens.find((entry) => entry.dataset.screen === page);
+    if (!screen) return;
+    if (event.code === 'Escape' && !event.repeat) {
+      const back = screen.querySelector<HTMLButtonElement>('[data-menu-back]');
+      if (back) {
+        event.preventDefault();
+        back.click();
+      }
+    } else {
+      handleMenuKey(event, screen);
     }
-  } else if (event.code === 'Escape' && !event.repeat) {
-    togglePause();
-  } else if (movement.has(event.code) && run.phase === 'playing') {
+    return;
+  }
+
+  if (event.code === 'Escape' && !event.repeat) {
     event.preventDefault();
+    if (run.phase === 'playing' || run.phase === 'paused') togglePause();
+    else if (run.phase !== 'level-up') overlay.querySelector<HTMLButtonElement>('[data-page="home"]')?.click();
+    return;
+  }
+
+  if (!overlay.hidden) {
+    if (run.phase === 'level-up' && handleUpgradeKey(event)) return;
+    if (event.key === 'Tab') {
+      const controls = menuControls(overlay);
+      const index = controls.findIndex((control) => control === document.activeElement);
+      if (index < 0 || (event.shiftKey ? index === 0 : index === controls.length - 1)) {
+        event.preventDefault();
+        controls[event.shiftKey ? controls.length - 1 : 0]?.focus();
+      }
+    } else if (run.phase !== 'level-up') {
+      handleMenuKey(event, overlay);
+    }
+    return;
+  }
+
+  if (run.phase === 'playing' && (movement.has(event.code) || aimKeys.has(event.code))) {
+    event.preventDefault();
+    if (aimKeys.has(event.code)) mouseAim = undefined;
     keys.add(event.code);
   }
 });
@@ -515,12 +550,13 @@ function inputVector() {
   return { x: Number(right) - Number(left), y: Number(down) - Number(up) };
 }
 
-function stepBattle(active: Run, dt: number) {
+function stepBattle(active: Run, dt: number, view: BattleView) {
   if (active !== run || dt <= 0) return;
   const previousXp = active.xp;
   const previousCoins = active.rewardCoins;
   const aim = mouseAim && battle?.worldAim(mouseAim);
-  advanceRun(active, dt, inputVector(), aim);
+  const aimDirection = { x: Number(keys.has('KeyL')) - Number(keys.has('KeyJ')), y: Number(keys.has('KeyK')) - Number(keys.has('KeyI')) };
+  advanceRun(active, dt, inputVector(), aim, aimDirection.x || aimDirection.y ? aimDirection : undefined, view);
   recordProgress(active);
   if (profile.settings.sound) {
     if (active.phase === 'level-up') playCue('level');

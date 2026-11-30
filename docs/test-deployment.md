@@ -41,6 +41,12 @@ npm run build && npx wrangler pages deploy dist --project-name crimson-rose-play
 
 이 명령은 로컬 파일을 빌드하고 빌드가 성공했을 때 배포한다. `npm run dev`는 개발용 주소를 열며, `npm run preview`는 빌드 결과를 로컬에서 확인한다. Direct Upload로 만든 프로젝트에 Pages의 기본 Git 연동을 추가하려면 새 프로젝트가 필요하다. 같은 주소를 유지하면서 푸시로 배포하려면 GitHub Actions에서 Wrangler를 실행할 수 있다. [Wrangler Pages 명령](https://developers.cloudflare.com/workers/wrangler/commands/pages/) · [Direct Upload와 CI](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
 
+## 테스터 접근 관리
+
+`crimson-rose-playtest.pages.dev`와 개별 배포 주소는 Cloudflare Access로 보호한다. 공유용 주소는 그대로 쓰고, **Zero Trust → Access controls → Applications**에서 기본 주소와 미리보기 주소의 허용 정책을 관리한다. [Pages 접근 제한 설정](https://developers.cloudflare.com/pages/platform/known-issues/#enable-access-on-your-pagesdev-domain)
+
+테스터 이메일은 **Access controls → Policies → Crimson Rose playtest testers**의 `Allow → Include → Emails` 조건에서 추가하거나 제거한다. 기본 주소와 미리보기 주소가 이 정책을 공유한다. 승인된 테스터는 **One-time PIN**으로 이메일을 확인한다. [Access 정책](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/) · [일회용 PIN 설정](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)
+
 ## 링크를 공유하기 전
 
 - 배포된 주소에서 **게임 시작 → 싱글 플레이 → 1탄 → 선원 선택 → 전투 시작**을 열고 이동을 확인한다.

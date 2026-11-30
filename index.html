@@ -17,7 +17,7 @@
         <div class="title-content">
           <img class="title-emblem" src="/CrimsonRose-Crew-logo.png" width="1254" height="1254" alt="" />
           <h1 id="home-title" tabindex="-1">붉은장미해적단</h1>
-          <nav class="title-menu" aria-label="메인 메뉴">
+          <nav class="title-menu" aria-label="메인 메뉴" data-menu-entry>
             <span class="sign-hangings" aria-hidden="true"></span>
             <button type="button" class="title-button title-start" data-page="mode">게임 시작</button>
             <button type="button" class="title-button" data-page="shop">상점</button>
@@ -25,25 +25,26 @@
             <button type="button" class="title-button" data-page="settings">설정</button>
             <button type="button" class="title-button" data-page="credits">제작자</button>
           </nav>
+          <p class="keyboard-hint title-guide">방향키로 이동 · 스페이스바로 선택</p>
         </div>
       </section>
 
       <section id="mode" class="menu-page" aria-labelledby="mode-title" data-screen="mode" hidden>
-        <div class="menu-page-heading"><h1 id="mode-title" tabindex="-1">플레이 모드 선택</h1><button type="button" class="secondary" data-page="home">홈으로</button></div>
-        <div class="mode-list">
+        <div class="menu-page-heading"><h1 id="mode-title" tabindex="-1">플레이 모드 선택</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
+        <div class="mode-list" data-menu-entry>
           <button type="button" class="menu-item" data-page="stages"><span class="menu-icon" aria-hidden="true">✷</span><span><strong>싱글 플레이</strong><small>선원 한 명으로 생존에 도전하세요.</small></span></button>
           <button type="button" class="menu-item" disabled><span class="menu-icon" aria-hidden="true">⋈</span><span><strong>멀티 플레이</strong><small>준비 중</small></span></button>
         </div>
       </section>
 
       <section id="stages" class="menu-page" aria-labelledby="stages-title" data-screen="stages" hidden>
-        <div class="menu-page-heading"><h1 id="stages-title" tabindex="-1">스테이지 선택</h1><button type="button" class="secondary" data-page="mode">모드 선택</button></div>
-        <div id="stage-list" class="stage-list"></div>
+        <div class="menu-page-heading"><h1 id="stages-title" tabindex="-1">스테이지 선택</h1><button type="button" class="secondary" data-page="mode" data-menu-back>모드 선택</button></div>
+        <div id="stage-list" class="stage-list" data-menu-entry></div>
       </section>
 
       <section id="shop" class="menu-page" aria-labelledby="shop-title" data-screen="shop" hidden>
-        <div class="menu-page-heading"><h1 id="shop-title" tabindex="-1">상점</h1><div class="menu-buttons"><button type="button" class="secondary" data-page="equipment">장비 보관함</button><button type="button" class="secondary" data-page="home">홈으로</button></div></div>
-        <div class="shop-tabs" role="group" aria-label="상점 종류">
+        <div class="menu-page-heading"><h1 id="shop-title" tabindex="-1">상점</h1><div class="menu-buttons"><button type="button" class="secondary" data-page="equipment">장비 보관함</button><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div></div>
+        <div class="shop-tabs" role="group" aria-label="상점 종류" data-menu-entry>
           <button type="button" class="secondary" data-shop-view="equipment" aria-pressed="true">장비</button>
           <button type="button" class="secondary" data-shop-view="training" aria-pressed="false">영구 강화</button>
         </div>
@@ -56,25 +57,26 @@
       </section>
 
       <section id="equipment" class="menu-page" aria-labelledby="equipment-title" data-screen="equipment" hidden>
-        <div class="menu-page-heading"><h1 id="equipment-title" tabindex="-1">장비 보관함</h1><div class="menu-buttons"><button type="button" class="secondary" data-page="shop">상점</button><button type="button" class="secondary" data-page="home">홈으로</button></div></div>
+        <div class="menu-page-heading"><h1 id="equipment-title" tabindex="-1">장비 보관함</h1><div class="menu-buttons"><button type="button" class="secondary" data-page="shop">상점</button><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div></div>
         <p class="menu-copy">부위마다 장비 하나를 장착합니다. 장착 효과는 다음 전투부터 모든 선원에게 적용됩니다.</p>
         <div id="equipped-slots" class="equipped-slots" aria-label="장착 중인 장비"></div>
         <h2>보유 장비</h2>
-        <div id="equipment-list" class="shop-list"></div>
+        <div id="equipment-list" class="shop-list" data-menu-entry></div>
         <p id="equipment-status" class="shop-status" role="status"></p>
       </section>
 
       <section id="settings" class="menu-page" aria-labelledby="settings-title" data-screen="settings" hidden>
-        <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="home">홈으로</button></div>
-        <div class="settings-list">
+        <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
+        <div class="settings-list" data-menu-entry>
           <label class="setting"><span><strong>효과음</strong><small>아이템 획득과 레벨업, 전투 결과를 소리로 알립니다.</small></span><input id="setting-sound" type="checkbox" /></label>
           <label class="setting"><span><strong>전투 효과 줄이기</strong><small>공격 범위는 표시하면서 화면에 겹치는 효과를 줄입니다.</small></span><input id="setting-effects" type="checkbox" /></label>
         </div>
-        <p class="menu-copy">WASD 또는 방향키로 이동하고 마우스로 조준합니다. 공격은 자동입니다. 터치 화면에서는 이동 방향으로 조준합니다. 레벨업 때는 ← →로 카드 사이를 이동하고 스페이스바로 선택합니다. 숫자 키 1–3도 사용할 수 있습니다.</p>
+        <p class="menu-copy">메뉴에서는 방향키 또는 WASD로 이동하고 스페이스바로 선택합니다. Tab과 Shift+Tab으로 조작 항목을 차례로 이동하고 Esc로 돌아갑니다.</p>
+        <p class="menu-copy">전투 중에는 WASD 또는 방향키로 이동하고 IJKL이나 마우스로 조준합니다. 공격은 자동이며 Esc로 멈추거나 다시 시작할 수 있습니다. 터치 화면에서는 이동 방향으로 조준합니다. 레벨업 때는 ← →로 카드 사이를 이동하고 스페이스바로 선택하거나 숫자 키 1–3을 사용하세요.</p>
       </section>
 
       <section id="credits" class="menu-page" aria-labelledby="credits-title" data-screen="credits" hidden>
-        <div class="menu-page-heading"><h1 id="credits-title" tabindex="-1">제작자</h1><button type="button" class="secondary" data-page="home">홈으로</button></div>
+        <div class="menu-page-heading"><h1 id="credits-title" tabindex="-1">제작자</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
         <div class="credits-panel">
           <img src="/CrimsonRose-Crew-logo.png" width="1254" height="1254" alt="붉은장미해적단 문장" />
           <div><h2>붉은장미해적단 프로젝트</h2><dl><div><dt>세계관·캐릭터</dt><dd>붉은장미해적단 기획</dd></div><div><dt>게임 그래픽·효과음</dt><dd>코드로 만든 픽셀 그래픽과 합성 효과음</dd></div><div><dt>그래픽 리소스</dt><dd>프로젝트 로고, 생성한 항구 배경과 목재 질감</dd></div><div><dt>메뉴 글꼴</dt><dd><a href="/licenses/east-sea-dokdo.txt" target="_blank" rel="noopener">East Sea Dokdo · SIL OFL 1.1</a></dd></div></dl></div>
@@ -85,7 +87,7 @@
         <span class="ending-icon" aria-hidden="true">✦</span>
         <h1 id="ending-title" tabindex="-1"></h1>
         <p id="ending-text"></p>
-        <div class="overlay-actions"><button type="button" class="primary" data-page="home">홈으로</button><button type="button" class="secondary" data-page="stages">스테이지 선택</button></div>
+        <div class="overlay-actions" data-menu-entry><button type="button" class="primary" data-page="home" data-menu-back>홈으로</button><button type="button" class="secondary" data-page="stages">스테이지 선택</button></div>
       </section>
 
       <section id="lobby" class="lobby" aria-labelledby="lobby-title" data-screen="lobby" hidden>
@@ -96,7 +98,7 @@
             <div class="control-guide">
               <span class="keyboard-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>또는 방향키</span></span>
               <span class="touch-hint">화면을 끌어서 이동</span>
-              <span class="auto-hint"><span aria-hidden="true">✷</span> 마우스 조준 · 자동 공격</span>
+              <span class="auto-hint"><span aria-hidden="true">✷</span> IJKL / 마우스 조준 · 자동 공격</span>
             </div>
           </div>
         </aside>
@@ -104,10 +106,10 @@
         <div class="recruit">
           <div class="section-heading">
             <h1 id="lobby-title" tabindex="-1">선원 선택</h1>
-            <button type="button" class="secondary" data-page="stages">스테이지 선택</button>
+            <button type="button" class="secondary" data-page="stages" data-menu-back>스테이지 선택</button>
           </div>
           <p id="lobby-stage" class="lobby-stage"></p>
-          <div id="crew" class="crew" role="group" aria-label="선원 목록"></div>
+          <div id="crew" class="crew" role="group" aria-label="선원 목록" data-menu-entry></div>
           <section id="sailor-details" class="sailor-details" aria-label="선원 상세" aria-live="polite"></section>
           <button type="button" id="start" class="primary start-button"><span aria-hidden="true">✷</span> 전투 시작</button>
           <p id="start-error" class="lobby-stage" role="alert" hidden></p>
@@ -115,24 +117,30 @@
       </section>
 
       <section id="game" class="game" aria-label="생존 전투" data-screen="game" hidden>
-        <div class="combat-header" id="combat-header">
-          <div class="combat-sailor"><canvas id="hud-portrait" width="64" height="64" aria-hidden="true"></canvas><div><strong id="hud-name"></strong><span id="hud-weapon"></span></div></div>
-          <div class="counters">
-            <div><span>남은 시간</span><strong id="hud-time">01:30</strong></div>
-            <div><span>처치</span><strong id="hud-kills">0</strong></div>
-            <div><span>획득 코인</span><strong id="hud-coins" class="gold">0</strong></div>
-          </div>
-          <button type="button" id="pause" class="secondary pause-button">일시정지</button>
+        <div id="arena" tabindex="0" role="region" aria-label="전장. 방향키 또는 WASD로 이동하고 IJKL이나 마우스로 조준하세요."></div>
+        <div id="combat-hud" class="combat-hud">
+          <header class="combat-header">
+            <div class="combat-vitals">
+              <div class="combat-sailor"><canvas id="hud-portrait" width="64" height="64" aria-hidden="true"></canvas><div><strong id="hud-name"></strong><span id="hud-weapon"></span></div></div>
+              <div class="meters">
+                <div class="meter health"><label for="health-meter">체력</label><span id="hud-health"></span><progress id="health-meter" value="1" max="1"></progress></div>
+                <div class="meter experience"><label id="hud-level" for="xp-meter">Lv. 1</label><span id="hud-xp"></span><progress id="xp-meter" value="0" max="15"></progress></div>
+              </div>
+            </div>
+            <div class="counters">
+              <strong id="hud-time" aria-label="남은 시간">01:30</strong>
+              <div class="combat-counts">
+                <span>처치 <strong id="hud-kills">0</strong></span>
+                <span>획득 <strong id="hud-coins" class="gold">0</strong></span>
+                <span>보유 <strong id="hud-wallet" class="gold">0</strong></span>
+              </div>
+            </div>
+            <button type="button" id="pause" class="secondary pause-button" aria-keyshortcuts="Escape" aria-label="일시정지"><span class="pause-mark" aria-hidden="true"></span><span class="pause-caption">일시정지</span></button>
+          </header>
+          <div id="hud-item" class="item-notice" role="status" aria-atomic="true"></div>
+          <div class="game-help"><strong id="hud-stage"></strong><span class="keyboard-hint">WASD / 방향키 이동 · IJKL / 마우스 조준 · Esc 일시정지</span><span class="touch-hint">전장을 끌어서 이동과 조준</span><span class="xp-key">◆ 경험치 보석</span><span class="gold">◉ 상점 코인</span></div>
         </div>
-        <div class="meters" id="meters">
-          <div class="meter health"><label for="health-meter">체력</label><progress id="health-meter" value="1" max="1"></progress><span id="hud-health"></span></div>
-          <div class="meter experience"><label id="hud-level" for="xp-meter">Lv. 1</label><progress id="xp-meter" value="0" max="15"></progress><span id="hud-xp"></span></div>
-        </div>
-        <div class="arena-wrap">
-          <div id="arena" tabindex="0" role="region" aria-label="전장. 방향키 또는 WASD로 이동하고 마우스로 조준하세요."></div>
-          <div id="game-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden></div>
-        </div>
-        <div class="game-help"><span id="hud-stage"></span><span class="keyboard-hint">WASD / 방향키 이동</span><span class="keyboard-hint">마우스 조준</span><span class="touch-hint">끌어서 이동과 조준</span><span class="xp-key">◆ 경험치 보석</span><span class="gold">◉ 상점 코인</span></div>
+        <div id="game-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden></div>
       </section>
     </main>
     <script type="module" src="/src/main.ts"></script>

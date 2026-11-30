@@ -14,7 +14,7 @@ export function equipmentShopMarkup(profile: Profile, slot: string) {
     const price = `${gear.rarity.price}코인`;
     return `<article class="shop-card equipment-card" data-rarity="${gear.rarity.id}">
       ${equipmentDetails(gear)}<span class="shop-offer">${owned ? '' : `<span class="shop-cost">${price}</span>`}
-      <button type="button" class="secondary" data-buy-equipment="${gear.id}" aria-label="${gear.name} ${label}${owned ? '' : ` ${price}`}" ${canBuy ? '' : 'disabled'}>${label}</button></span>
+      <button type="button" id="shop-${gear.id}" class="secondary" data-buy-equipment="${gear.id}" aria-label="${gear.name} ${label}${owned ? '' : ` ${price}`}" ${canBuy ? '' : 'disabled'}>${label}</button></span>
     </article>`;
   }).join('');
 }
@@ -33,7 +33,7 @@ export function inventoryMarkup(profile: Profile) {
   return equipmentCatalog.filter((gear) => profile.ownedEquipment.includes(gear.id)).map((gear) => {
     const equipped = profile.equipped[gear.slot.id] === gear.id;
     return `<article class="shop-card equipment-card" data-rarity="${gear.rarity.id}">
-      ${equipmentDetails(gear)}<button type="button" class="secondary" data-equip="${gear.id}" aria-label="${gear.name} ${equipped ? '해제' : '장착'}" aria-pressed="${equipped}">${equipped ? '해제' : '장착'}</button>
+      ${equipmentDetails(gear)}<button type="button" id="equip-${gear.id}" class="secondary" data-equip="${gear.id}" aria-label="${gear.name} ${equipped ? '해제' : '장착'}" aria-pressed="${equipped}">${equipped ? '해제' : '장착'}</button>
     </article>`;
   }).join('');
 }
@@ -41,5 +41,5 @@ export function inventoryMarkup(profile: Profile) {
 export function equipmentResultMarkup(ids: readonly string[]) {
   const gear = ids.map(findEquipment).filter((item) => item !== undefined);
   if (gear.length === 0) return '<p>이번 전투에서 얻은 새 장비가 없습니다.</p>';
-  return `<h3>획득 장비</h3><ul>${gear.map((item) => `<li data-rarity="${item.rarity.id}">${equipmentDetails(item)}</li>`).join('')}</ul>`;
+  return `<h3 id="result-loot-title">획득 장비</h3><ul tabindex="0" data-menu-scroll aria-labelledby="result-loot-title">${gear.map((item) => `<li data-rarity="${item.rarity.id}">${equipmentDetails(item)}</li>`).join('')}</ul>`;
 }
