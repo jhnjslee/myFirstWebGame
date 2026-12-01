@@ -1,11 +1,11 @@
 import './style.css';
-import { equipmentResultMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
+import { equipmentResultMarkup, equipmentSetsMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
 import { captainFrameSize, playCaptainRoar } from './game/captain-art';
 import { sailors } from './game/characters';
 import type { BattleScene } from './game/battle-scene';
 import { equipmentSlots, findEquipment, type EquipmentId } from './game/equipment';
 import { drawPortrait } from './game/pixel-art';
-import { buyEquipment, buyUpgrade, maxShopLevel, profileKey, readProfile, shopItems, shopPrice, startingStats, toggleEquipment, updateProfile, type Profile } from './game/profile';
+import { buyEquipment, buyUpgrade, maxShopLevel, profileKey, readProfile, shopItems, shopPrice, startingLoadout, toggleEquipment, updateProfile, type Profile } from './game/profile';
 import { enableSound, playCue } from './game/sound';
 import { specialAttacks, specialLimit } from './game/special-attacks';
 import { stages, type BattleView, type Point, type Stage } from './game/stages';
@@ -22,6 +22,7 @@ const equipmentShopList = document.querySelector<HTMLElement>('#equipment-shop-l
 const equipmentSlot = document.querySelector<HTMLSelectElement>('#equipment-slot')!;
 const shopTabs = [...document.querySelectorAll<HTMLButtonElement>('[data-shop-view]')];
 const equippedSlots = document.querySelector<HTMLElement>('#equipped-slots')!;
+const equipmentSets = document.querySelector<HTMLElement>('#equipment-sets')!;
 const equipmentList = document.querySelector<HTMLElement>('#equipment-list')!;
 const equipmentStatus = document.querySelector<HTMLElement>('#equipment-status')!;
 const soundSetting = document.querySelector<HTMLInputElement>('#setting-sound')!;
@@ -142,6 +143,7 @@ function refreshProfile() {
   if (page === 'shop') renderShop();
   if (page === 'equipment') {
     equippedSlots.innerHTML = equippedSlotsMarkup(profile);
+    equipmentSets.innerHTML = equipmentSetsMarkup(profile);
     replaceMenuList(equipmentList, inventoryMarkup(profile), document.querySelector<HTMLButtonElement>('#equipment [data-page="shop"]') ?? undefined);
   }
   if (page === 'stages') renderStages();
@@ -245,7 +247,7 @@ function toggleAutoAim() {
 }
 
 function renderSailor() {
-  const stats = startingStats(selected.stats, profile);
+  const { stats, weapon } = startingLoadout(selected, profile);
   for (const button of crew.querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.sailor === selected.id));
   }
@@ -257,7 +259,7 @@ function renderSailor() {
   details.innerHTML = `
     <div class="detail-heading"><h2>${selected.name} · ${selected.title}</h2><span class="detail-role">${selected.role}</span></div>
     <div class="loadout">
-      <div><span>기본 무기</span><strong>${selected.weapon}</strong><p>${selected.attackDescription}</p></div>
+      <div><span>${weapon ? '장착 무기' : '기본 무기'}</span><strong>${weapon?.label ?? selected.weapon}</strong><p>${weapon?.description ?? selected.attackDescription}</p></div>
       <div><span>고유 효과</span><strong>${selected.passive}</strong><p>${selected.passiveDescription}</p></div>
     </div>
     <dl class="stat-grid">${attributes.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
@@ -286,7 +288,7 @@ refreshProfile();
 async function startRun() {
   profile = readProfile();
   if (profile.settings.sound) enableSound();
-  const active = createRun(selected, selectedStage, startingStats(selected.stats, profile), Math.random, profile.ownedEquipment);
+  const active = createRun(selected, selectedStage, startingLoadout(selected, profile), Math.random, profile.ownedEquipment);
   active.phase = 'loading';
   run = active;
   recordedCoins = 0;
@@ -375,7 +377,7 @@ function renderPhase(active: Run) {
     const treasure = active.phase === 'treasure';
     overlay.innerHTML = `<div class="overlay-panel">
       <h2 id="overlay-title" class="overlay-title">${treasure ? '보물 상자' : `레벨 업 · Lv. ${active.level}`}</h2>
-      <p class="overlay-subtitle">보상 하나 선택 · 특수공격 ${active.specials.length}/${specialLimit}<span class="keyboard-hint upgrade-guide">← → 이동 · 스페이스바 선택 · 1–3 바로 선택</span></p>
+      <p class="overlay-subtitle">${treasure ? '보상' : '강화'} 하나 선택 · 특수공격 ${active.specials.length}/${specialLimit}<span class="keyboard-hint upgrade-guide">← → 이동 · 스페이스바 선택 · 1–3 바로 선택</span></p>
       <div class="upgrades">${active.choices.map((choice, index) => `<button type="button" class="upgrade" data-upgrade="${choice.id}" aria-keyshortcuts="${index + 1}">
         <span class="upgrade-icon" aria-hidden="true">${choice.glyph}</span><kbd aria-hidden="true">${index + 1}</kbd>
         <strong>${choice.name}</strong><span>${choice.description}</span>

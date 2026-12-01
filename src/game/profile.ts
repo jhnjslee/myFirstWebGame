@@ -1,5 +1,5 @@
-import type { Stats } from './characters';
-import { equipmentSlots, findEquipment, type EquipmentId, type EquipmentSlot } from './equipment';
+import type { Sailor } from './characters';
+import { equipmentSetProgress, equipmentSlots, findEquipment, type EquipmentId, type EquipmentSlot } from './equipment';
 
 export const profileKey = 'crimson-rose-crew.profile.v1';
 
@@ -123,12 +123,23 @@ export function toggleEquipment(profile: Profile, id: string): Profile {
   return { ...profile, equipped };
 }
 
-export function startingStats(base: Stats, profile: Profile): Stats {
-  const stats = { ...base };
+export function startingLoadout(sailor: Sailor, profile: Profile) {
+  const stats = { ...sailor.stats };
+  const weapon = sailor.id === 'captain' ? findEquipment(profile.equipped.weapon)?.weapon : undefined;
+  if (weapon) {
+    stats.range = weapon.range;
+    stats.cooldown = weapon.cooldown;
+  }
   for (const item of shopItems) stats[item.stat] += item.amount * profile.upgrades[item.id];
   for (const id of Object.values(profile.equipped)) {
     const gear = findEquipment(id);
     if (gear) stats[gear.stat] += gear.amount;
   }
-  return stats;
+  for (const { activeBonuses } of equipmentSetProgress(profile.equipped)) {
+    for (const { stat, amount, multiplier } of activeBonuses) {
+      if (multiplier) stats[stat] *= amount;
+      else stats[stat] += amount;
+    }
+  }
+  return { stats, weapon };
 }

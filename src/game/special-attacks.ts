@@ -59,30 +59,31 @@ export interface SpecialArc {
 type Damage = (enemy: Enemy, damage: number) => void;
 type Push = (enemy: Enemy, dx: number, dy: number) => void;
 
-export function specialChoices(run: Run, canEvolve: boolean) {
-  const choices: Upgrade[] = [];
+export function specialChoices(run: Run, treasure: boolean) {
+  const acquisitions: Upgrade[] = [];
+  const enhancements: Upgrade[] = [];
   const evolutions: Upgrade[] = [];
   for (const id of attackIds) {
     const definition = attacks[id];
     const owned = run.specials.find((item) => item.id === id);
     if (!owned) {
-      if (run.specials.length < specialLimit) choices.push({
+      if (treasure && run.specials.length < specialLimit) acquisitions.push({
         id: `special-${id}`, glyph: definition.glyph, name: `${definition.name} · 신규`, description: definition.description,
         apply: (active) => { if (active.specials.length < specialLimit) active.specials.push({ id, rank: 1, evolved: false, timer: .28 }); },
       });
     } else if (owned.rank < specialRankLimit) {
-      choices.push({
+      enhancements.push({
         id: `special-${id}`, glyph: definition.glyph, name: `${definition.name} · Lv. ${owned.rank + 1}`, description: '피해량과 범위가 늘고 재사용 시간이 줄어듭니다.',
         apply: () => { owned.rank++; },
       });
-    } else if (canEvolve && !owned.evolved && run.passiveUpgrades.has(definition.trait)) {
+    } else if (treasure && !owned.evolved && run.passiveUpgrades.has(definition.trait)) {
       evolutions.push({
         id: `evolve-${id}`, glyph: definition.glyph, name: `${definition.name} · 진화`, description: '최종 효과가 열려 공격의 위력과 범위가 크게 늘어납니다.',
         apply: () => { owned.evolved = true; owned.timer = 0; },
       });
     }
   }
-  return { choices, evolutions };
+  return { acquisitions, enhancements, evolutions };
 }
 
 function nearest(enemies: readonly Enemy[], origin: Point, range: number, omitted?: Set<number>) {

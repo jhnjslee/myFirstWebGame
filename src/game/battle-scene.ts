@@ -8,7 +8,7 @@ import {
 } from './pixel-art';
 import { specialAttacks } from './special-attacks';
 import type { BattleView, Point } from './stages';
-import { enemyWindup, slashHalfAngle, updateMeadow, type Run } from './survival';
+import { enemyWindup, slashHalfAngle, thrustHalfWidth, updateMeadow, type Run } from './survival';
 
 type Image = Phaser.GameObjects.Image;
 type Graphics = Phaser.GameObjects.Graphics;
@@ -322,6 +322,26 @@ export class BattleScene extends Phaser.Scene {
         graphics.lineStyle(6 - fraction * 3, 0xffd0a9, alpha).beginPath().arc(x, y, radius, start, end).strokePath();
         continue;
       }
+      if (effect.kind === 'thrust') {
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        const tip = radius * Math.min(1, .68 + fraction * 1.8);
+        const startX = x + dx * 17;
+        const startY = y + dy * 17;
+        if (!reduced) {
+          graphics.fillStyle(0xa5dffc, alpha * .56).fillTriangle(
+            startX - dy * thrustHalfWidth, startY + dx * thrustHalfWidth,
+            startX + dy * thrustHalfWidth, startY - dx * thrustHalfWidth,
+            x + dx * tip, y + dy * tip,
+          );
+        }
+        graphics.lineStyle(3, 0xe1f7ff, alpha).lineBetween(startX, startY, x + dx * tip, y + dy * tip);
+        continue;
+      }
+      if (effect.kind === 'muzzle') {
+        graphics.fillStyle(0xffd88c, alpha).fillCircle(x, y, radius * (.4 + fraction * .6));
+        continue;
+      }
       const color = {
         wave: 0xe3acf5, anchor: 0xa8c9ff, coin: 0xfbe3a2, gem: 0x90f4d4, equipment: 0xeab394, treasure: 0xffd183, hit: 0xf27176,
         ration: fieldItems.ration.color, compass: fieldItems.compass.color, powder: fieldItems.powder.color,
@@ -332,8 +352,10 @@ export class BattleScene extends Phaser.Scene {
       if (attack && !reduced) graphics.fillStyle(color, alpha * .15).fillCircle(x, y, size);
     }
     for (const shot of run.shots) {
-      graphics.lineStyle(2, 0xd1f8df, .57).lineBetween(shot.x - shot.dx * .024, shot.y - shot.dy * .024, shot.x, shot.y);
-      graphics.fillStyle(0xd8f7a2).fillCircle(shot.x, shot.y, 4.4);
+      const pistol = shot.kind === 'pistol';
+      graphics.lineStyle(2, pistol ? 0xffc56f : 0xd1f8df, pistol ? .85 : .57)
+        .lineBetween(shot.x - shot.dx * .024, shot.y - shot.dy * .024, shot.x, shot.y);
+      graphics.fillStyle(pistol ? 0xffe9b3 : 0xd8f7a2).fillCircle(shot.x, shot.y, pistol ? 3.3 : 4.4);
     }
     for (const shot of run.specialShots) {
       const color = specialAttacks[shot.id].color;

@@ -1,9 +1,12 @@
-import { equipmentCatalog, equipmentSlots, findEquipment, type Equipment } from './game/equipment';
+import { equipmentCatalog, equipmentSetProgress, equipmentSlots, findEquipment, type Equipment } from './game/equipment';
 import type { Profile } from './game/profile';
 
 function equipmentDetails(gear: Equipment) {
+  const weapon = gear.weapon;
   return `<span class="equipment-info"><span class="equipment-icon" aria-hidden="true">${gear.slot.glyph}</span>
-    <span><strong>${gear.name}</strong><small><span class="equipment-rank">${gear.rarity.label}</span> · ${gear.slot.label} · ${gear.slot.statLabel} +${gear.amount}</small></span></span>`;
+    <span><strong>${gear.name}</strong><small><span class="equipment-rank">${gear.rarity.label}</span> · ${gear.slot.label} · ${gear.slot.statLabel} +${gear.amount}</small>
+    <small class="item-set-name">${gear.set.name} 세트</small>
+    ${weapon ? `<small>이정훈 · ${weapon.label} · 범위 ${weapon.range} · 간격 ${weapon.cooldown.toFixed(2)}초</small>` : ''}</span></span>`;
 }
 
 export function equipmentShopMarkup(profile: Profile, slot: string) {
@@ -25,6 +28,22 @@ export function equippedSlotsMarkup(profile: Profile) {
     return `<div class="equipment-slot"${gear ? ` data-rarity="${gear.rarity.id}"` : ''}>
       <span class="equipment-icon" aria-hidden="true">${slot.glyph}</span><span>${slot.label}</span><strong>${gear?.name ?? '미장착'}</strong>
     </div>`;
+  }).join('');
+}
+
+export function equipmentSetsMarkup(profile: Profile) {
+  const sets = equipmentSetProgress(profile.equipped).sort((a, b) => b.pieces - a.pieces);
+  return sets.map(({ rarity, set, pieces, activeBonuses }) => {
+    const bonuses = set.bonuses.map((bonus) => {
+      const active = activeBonuses.includes(bonus);
+      return `<li${active ? ' class="set-bonus-active"' : ''}>
+        <span>${bonus.pieces}개 장착</span> ${bonus.description}${active ? '<span class="visually-hidden"> · 적용 중</span>' : ''}
+      </li>`;
+    }).join('');
+    return `<li class="equipment-set" data-rarity="${rarity}">
+      <div class="equipment-set-heading"><strong>${set.name}</strong><span>${pieces}/${equipmentSlots.length} 장착</span></div>
+      <ul>${bonuses}</ul>
+    </li>`;
   }).join('');
 }
 

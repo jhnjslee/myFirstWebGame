@@ -1,6 +1,6 @@
 import type { Sailor, Stats } from './characters';
 import { enemyTraits, enemyWave, type EnemyKind } from './enemies';
-import { rollChestEquipment, rollEquipmentDrop, type EquipmentId } from './equipment';
+import { rollChestEquipment, rollEquipmentDrop, type EquipmentId, type WeaponAttack, type WeaponKind } from './equipment';
 import { fieldItemIds, fieldItems, type FieldItemId } from './field-items';
 import { specialChoices, stepSpecials, type SpecialArc, type SpecialShot, type SpecialSlot, type SpecialZone } from './special-attacks';
 import { clamp, type BattleView, type Point, type Stage } from './stages';
@@ -16,7 +16,8 @@ export const enemyWindup = .48;
 export type Enemy = Point & { id: number; kind: EnemyKind; health: number; maxHealth: number; speed: number; radius: number; hitTime: number; slowTime: number; shotTimer: number; shotAngle: number; detour: number };
 type Pickup = Point & ({ kind: 'gem' | 'coin' | 'treasure' } | { kind: 'equipment'; id: EquipmentId } | { kind: 'field'; id: FieldItemId });
 type Shot = Point & { dx: number; dy: number; time: number; damage: number };
-type Effect = Point & { kind: 'slash' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'treasure' | 'hit' | FieldItemId; radius: number; angle: number; time: number; duration: number };
+type PlayerShot = Shot & { kind: 'pistol' | 'pellet' };
+type Effect = Point & { kind: 'slash' | 'thrust' | 'muzzle' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'treasure' | 'hit' | FieldItemId; radius: number; angle: number; time: number; duration: number };
 type Phase = 'loading' | 'playing' | 'level-up' | 'treasure' | 'paused' | 'defeated' | 'survived' | 'retreated';
 
 export interface Upgrade {
@@ -27,21 +28,25 @@ export interface Upgrade {
   apply: (run: Run) => void;
 }
 
-const upgradePool: Upgrade[] = [
+const basicAttackUpgrades: Upgrade[] = [
   { id: 'damage', glyph: '✷', name: '날 세우기', description: '공격력 +25%', apply: ({ stats }) => { stats.damage *= 1.25; } },
-  { id: 'haste', glyph: 'ϟ', name: '재빠른 손놀림', description: '공격 간격 17% 감소', apply: ({ stats }) => { stats.cooldown *= 0.83; } },
+  { id: 'haste', glyph: 'ϟ', name: '재빠른 손놀림', description: '기본 공격 간격 17% 감소', apply: ({ stats }) => { stats.cooldown *= 0.83; } },
+  { id: 'range', glyph: '◎', name: '넓어지는 파도', description: '기본 공격 범위 +18%', apply: ({ stats }) => { stats.range *= 1.18; } },
+];
+const supportUpgrades: Upgrade[] = [
   { id: 'speed', glyph: '➤', name: '순풍의 걸음', description: '이동 속도 +12%', apply: ({ stats }) => { stats.speed *= 1.12; } },
-  { id: 'range', glyph: '◎', name: '넓어지는 파도', description: '공격 범위 +18%', apply: ({ stats }) => { stats.range *= 1.18; } },
   { id: 'health', glyph: '+', name: '선원의 응급약', description: '최대 체력 +20 · 체력 20 회복', apply: (run) => { run.stats.maxHealth += 20; run.player.health += 20; } },
   { id: 'armor', glyph: '◆', name: '두꺼운 코트', description: '방어력 +2', apply: ({ stats }) => { stats.armor += 2; } },
   { id: 'pickup', glyph: '◈', name: '보물의 나침반', description: '아이템 수집 반경 +30', apply: ({ stats }) => { stats.pickupRadius += 30; } },
   { id: 'experience', glyph: '✦', name: '항해 일지', description: '경험치 배율 +20%p', apply: ({ stats }) => { stats.experienceMultiplier += 0.2; } },
 ];
+const upgradePool = [...basicAttackUpgrades, ...supportUpgrades];
 
 export interface Run {
   sailor: Sailor;
   stage: Stage;
   stats: Stats;
+  weaponKind: WeaponKind;
   player: Point & { health: number; direction: number; moving: boolean; hurtTime: number };
   phase: Phase;
   elapsed: number;
@@ -68,18 +73,20 @@ export interface Run {
   boss?: 'pending' | 'active' | 'defeated';
   enemies: Enemy[];
   pickups: Pickup[];
-  shots: Shot[];
+  shots: PlayerShot[];
   hostileShots: Shot[];
   effects: Effect[];
   entityId: number;
   random: () => number;
 }
 
-export function createRun(sailor: Sailor, stage: Stage, stats: Stats, random = Math.random, ownedEquipment: readonly EquipmentId[] = []): Run {
+export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats; weapon?: WeaponAttack }, random = Math.random, ownedEquipment: readonly EquipmentId[] = []): Run {
+  const { stats, weapon } = loadout;
   const x = stage.width / 2;
   const y = stage.height / 2;
   const run: Run = {
-    sailor, stage, stats: { ...stats }, player: { x, y, health: stats.maxHealth, direction: 0, moving: false, hurtTime: 0 },
+    sailor, stage, stats: { ...stats }, weaponKind: weapon?.kind ?? 'sword',
+    player: { x, y, health: stats.maxHealth, direction: 0, moving: false, hurtTime: 0 },
     phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, nextTreasureAt: treasureInterval, kills: 0, rewardCoins: 0, xp: 0, level: 1,
     collectedEquipment: [], excludedEquipment: new Set(ownedEquipment), magnetUntil: 0,
     choices: [], choiceSerial: 0, treasureChoices: 0, specials: [], specialShots: [], specialZones: [], specialArcs: [],
@@ -120,19 +127,24 @@ function offerChoice(run: Run) {
     run.phase = 'level-up';
   }
 
-  const { choices: specials, evolutions } = specialChoices(run, treasure);
-  const passives = [...upgradePool];
+  const { acquisitions, enhancements, evolutions } = specialChoices(run, treasure);
   const draw = (pool: Upgrade[]) => pool.splice(Math.floor(run.random() * pool.length), 1)[0];
   const choices: Upgrade[] = [];
   if (treasure) {
     if (evolutions.length) choices.push(draw(evolutions));
-    const rewards = [...specials, ...evolutions];
+    if (acquisitions.length) choices.push(draw(acquisitions));
+    const passives = [...upgradePool];
+    const rewards = [...acquisitions, ...enhancements, ...evolutions];
     while (choices.length < 3) choices.push(draw(rewards.length ? rewards : passives));
+  } else if (enhancements.length) {
+    const passives = [...upgradePool];
+    choices.push(draw(enhancements), draw(passives));
+    choices.push(draw([...enhancements, ...passives]));
   } else {
-    if (specials.length) choices.push(draw(specials));
-    choices.push(draw(passives));
-    const rewards = [...specials, ...passives];
-    while (choices.length < 3) choices.push(draw(rewards));
+    const basic = [...basicAttackUpgrades];
+    const support = [...supportUpgrades];
+    choices.push(draw(basic), draw(support));
+    choices.push(draw([...basic, ...support]));
   }
   run.choices = choices;
   run.choiceSerial++;
@@ -416,6 +428,7 @@ function hit(enemy: Enemy, damage: number) {
 }
 
 export const slashHalfAngle = 0.84;
+export const thrustHalfWidth = 7;
 
 function stepWeapon(run: Run, dt: number) {
   run.attackTimer = Math.max(0, run.attackTimer - dt);
@@ -423,19 +436,31 @@ function stepWeapon(run: Run, dt: number) {
   const { player, stats } = run;
   run.attackTimer = stats.cooldown;
   const angle = player.direction;
+  const forwardX = Math.cos(angle);
+  const forwardY = Math.sin(angle);
   const damage = actualDamage(run);
-  if (run.sailor.id === 'wanderer') {
-    const speed = 530;
-    run.shots.push({ x: player.x, y: player.y, dx: Math.cos(angle) * speed, dy: Math.sin(angle) * speed, time: (stats.range + 40) / speed, damage });
+  const captain = run.sailor.id === 'captain';
+  const pistol = captain && run.weaponKind === 'pistol';
+  if (run.sailor.id === 'wanderer' || pistol) {
+    const speed = pistol ? 690 : 530;
+    const range = pistol ? stats.range : stats.range + 40;
+    run.shots.push({ x: player.x, y: player.y, dx: forwardX * speed, dy: forwardY * speed, time: range / speed, damage, kind: pistol ? 'pistol' : 'pellet' });
+    if (pistol) addEffect(run, 'muzzle', { x: player.x + forwardX * 18, y: player.y + forwardY * 18 }, 11, angle, .14);
     return;
   }
 
-  const kind = run.sailor.id === 'captain' ? 'slash' : run.sailor.id === 'diva' ? 'wave' : 'anchor';
-  const offset = kind === 'slash' ? 0 : stats.range * .3;
-  const origin = { x: player.x + Math.cos(angle) * offset, y: player.y + Math.sin(angle) * offset };
+  const kind = captain ? (run.weaponKind === 'dagger' ? 'thrust' : 'slash') : run.sailor.id === 'diva' ? 'wave' : 'anchor';
+  const offset = captain ? 0 : stats.range * .3;
+  const origin = { x: player.x + forwardX * offset, y: player.y + forwardY * offset };
   for (const enemy of run.enemies) {
     const dx = enemy.x - origin.x;
     const dy = enemy.y - origin.y;
+    if (kind === 'thrust') {
+      const along = dx * forwardX + dy * forwardY;
+      const side = Math.abs(dy * forwardX - dx * forwardY);
+      if (along > 0 && along <= stats.range + enemy.radius && side <= thrustHalfWidth + enemy.radius) hit(enemy, damage);
+      continue;
+    }
     const distance = Math.hypot(dx, dy);
     if (distance > stats.range) continue;
     if (kind === 'slash' && Math.cos(Math.atan2(dy, dx) - angle) < Math.cos(slashHalfAngle)) continue;
@@ -444,19 +469,39 @@ function stepWeapon(run: Run, dt: number) {
       pushEnemy(run, enemy, dx / distance * 37, dy / distance * 37);
     }
   }
-  addEffect(run, kind, origin, stats.range, angle, 0.33);
+  addEffect(run, kind, origin, stats.range, angle, kind === 'thrust' ? .20 : .33);
 }
 
 function moveShots(run: Run, dt: number) {
   for (const shot of run.shots) {
     const travelTime = Math.min(dt, shot.time);
     shot.time -= dt;
+    const speed = Math.hypot(shot.dx, shot.dy);
+    const unitX = shot.dx / speed;
+    const unitY = shot.dy / speed;
+    let nearest = speed * travelTime;
+    let target: Enemy | undefined;
+    for (const enemy of run.enemies) {
+      if (enemy.health <= 0) continue;
+      const dx = enemy.x - shot.x;
+      const dy = enemy.y - shot.y;
+      const along = dx * unitX + dy * unitY;
+      const side = dy * unitX - dx * unitY;
+      const overlap = (enemy.radius + 5) ** 2 - side * side;
+      if (overlap < 0) continue;
+      const extent = Math.sqrt(overlap);
+      const entry = Math.max(0, along - extent);
+      if (along + extent < 0 || entry > nearest || (target && entry === nearest)) continue;
+      nearest = entry;
+      target = enemy;
+    }
+    if (target) {
+      hit(target, shot.damage);
+      shot.time = 0;
+      continue;
+    }
     shot.x += shot.dx * travelTime;
     shot.y += shot.dy * travelTime;
-    const hitEnemy = run.enemies.find((enemy) => enemy.health > 0 && Math.hypot(enemy.x - shot.x, enemy.y - shot.y) <= enemy.radius + 5);
-    if (!hitEnemy) continue;
-    hit(hitEnemy, shot.damage);
-    shot.time = 0;
   }
   run.shots = run.shots.filter((shot) => shot.time > 0);
 }
