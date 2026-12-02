@@ -3,9 +3,9 @@ import captainSweepUrl from '../assets/pixellab/captain-sweep.png';
 import enemyHitUrl from '../assets/pixellab/enemy-hit.png';
 import meadowDetailsUrl from '../assets/pixellab/meadow-details.png';
 import meadowGroundUrl from '../assets/pixellab/meadow-ground.png';
-import { captainFacing, captainFrameSize, captainSlashFrames, captainSlashUrl, captainTurnaroundUrl } from './captain-art';
+import { captainFrameSize, captainSideFrame, captainSlashFrames, captainSlashUrl, captainTurnaroundUrl } from './captain-art';
 import { sailors } from './characters';
-import { enemyKinds } from './enemies';
+import { enemyKinds, type EnemyKind } from './enemies';
 import { fieldItemIds, fieldItems } from './field-items';
 import { volleyAngle } from './guardian';
 import { gloveAngle, jesterPatterns } from './jester';
@@ -14,7 +14,7 @@ import {
 } from './pixel-art';
 import { specialAttacks } from './special-attacks';
 import type { BattleView, Point } from './stages';
-import { enemyWindup, slashHalfAngle, thrustHalfWidth, updateMeadow, type Run } from './survival';
+import { enemyFlashDuration, enemyHitDuration, enemyWindup, slashHalfAngle, thrustHalfWidth, updateMeadow, type Run } from './survival';
 
 type Image = Phaser.GameObjects.Image;
 type Graphics = Phaser.GameObjects.Graphics;
@@ -25,6 +25,7 @@ const meadowMarkers = [
   [1320, 2900], [2590, 1705], [3000, 2350], [3530, 2150], [4230, 1720], [5280, 1000], [5100, 3380],
 ];
 const guardianColors = { 1: 0xffad79, 2: 0xd9a9ff, 3: 0xff758c };
+const enemyScales: Record<EnemyKind, number> = { wraith: 1, runner: 1, armored: 1, gunner: 1, boss: 2.35, jester: 2.35, guardian: 3 };
 const inkFrame = 'ink';
 
 export class BattleScene extends Phaser.Scene {
@@ -228,9 +229,10 @@ export class BattleScene extends Phaser.Scene {
       const texture = this.textures.addCanvas(`enemy-${kind}`, sheet)!;
       for (let frame = 0; frame < sheet.width / enemyFrame.width; frame += 1) {
         texture.add(frame, 0, frame * enemyFrame.width, 0, enemyFrame.width, enemyFrame.height);
+        texture.add(`flash-${frame}`, 0, frame * enemyFrame.width, enemyFrame.height, enemyFrame.width, enemyFrame.height);
       }
     }
-    this.captainArt = this.addCaptainDirections();
+    this.captainArt = this.addCaptainSide();
     for (const sailor of sailors) {
       if (sailor.id === 'captain' && this.captainArt) continue;
       const key = `sailor-${sailor.id}`;
@@ -242,26 +244,25 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  private addCaptainDirections() {
+  private addCaptainSide() {
     const key = 'captain-turnaround-source';
     if (!this.textures.exists(key)) return false;
 
     const source = this.textures.get(key).getSourceImage() as HTMLImageElement;
     const canvas = document.createElement('canvas');
-    canvas.width = source.width;
-    canvas.height = source.height;
+    const size = captainFrameSize;
+    canvas.width = canvas.height = size;
     const context = canvas.getContext('2d')!;
-    context.drawImage(source, 0, 0);
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+    context.drawImage(source, captainSideFrame * size, 0, size, size, 0, 0, size, size);
+    const pixels = context.getImageData(0, 0, size, size);
     const data = pixels.data;
     for (let index = 0; index < data.length; index += 4) {
       if (data[index] === 128 && data[index + 1] === 128 && data[index + 2] === 128) data[index + 3] = 0;
     }
     context.putImageData(pixels, 0, 0);
 
-    const size = captainFrameSize;
     const texture = this.textures.addCanvas('sailor-captain', canvas)!;
-    for (let frame = 0; frame < 8; frame += 1) texture.add(frame, 0, frame % 3 * size, Math.floor(frame / 3) * size, size, size);
+    texture.add(0, 0, 0, 0, size, size);
     return true;
   }
 
@@ -297,7 +298,7 @@ export class BattleScene extends Phaser.Scene {
       this.syncCaptain(run);
       return;
     }
-    this.player.setFlipX(Math.cos(player.direction) < 0);
+    this.player.setFlipX(player.facingLeft);
     if (!player.moving) {
       this.player.anims.stop();
       this.player.setFrame(0);
@@ -318,20 +319,21 @@ export class BattleScene extends Phaser.Scene {
     }
 
     const bounce = run.player.moving && Math.floor(run.elapsed * 12) % 2 ? 1 : 0;
-    this.player.setTexture('sailor-captain', captainFacing(run.player.direction)).setFlipX(false);
+    this.player.setTexture('sailor-captain', 0).setFlipX(run.player.facingLeft);
     this.player.setOrigin(.5, (36 + bounce) / captainFrameSize).setScale(1);
   }
 
   private syncActors(run: Run) {
     this.syncPlayer(run);
+    const reduced = this.reducedEffects();
 
     for (const [index, enemy] of run.enemies.entries()) {
       const step = Number(Math.sin(run.elapsed * 10 + enemy.id) > 0);
       const detached = enemy.kind === 'jester' && run.jester?.attack?.parts.length ? run.jester.attack.kind : undefined;
       const frame = step + (enemy.hitTime > 0 ? 2 : 0) + (detached === 'gloves' ? 4 : detached === 'boots' ? 8 : 0);
+      const flashing = !reduced && enemy.hitTime > enemyHitDuration - enemyFlashDuration;
       this.spriteAt(this.enemies, index, `enemy-${enemy.kind}`, 2)
-        .setFrame(frame).setPosition(enemy.x, enemy.y)
-        .setScale(enemy.kind === 'guardian' ? 3 : (enemy.kind === 'boss' || enemy.kind === 'jester') ? 2.35 : 1);
+        .setFrame(flashing ? `flash-${frame}` : frame).setPosition(enemy.x, enemy.y).setScale(enemyScales[enemy.kind]);
     }
     for (let index = run.enemies.length; index < this.enemies.length; index += 1) this.enemies[index].setVisible(false);
 
@@ -359,6 +361,13 @@ export class BattleScene extends Phaser.Scene {
       const fraction = effect.time / effect.duration;
       const alpha = 1 - fraction;
       const { x, y, radius, angle } = effect;
+      if (effect.kind === 'enemy-defeat') {
+        if (!reduced) {
+          this.spriteAt(this.effectSprites, spriteCount++, `enemy-${effect.enemyKind}`, 4)
+            .setFrame('flash-0').setPosition(x, y).setOrigin(.5).setRotation(0).setScale(enemyScales[effect.enemyKind]).setAlpha(alpha);
+        }
+        continue;
+      }
       if (effect.kind === 'enemy-impact') {
         if (impactArt) {
           this.spriteAt(this.effectSprites, spriteCount++, 'enemy-impact', 4)

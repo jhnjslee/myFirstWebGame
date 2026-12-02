@@ -4,6 +4,7 @@ const notes: Record<Cue, number[]> = {
   gem: [520], coin: [630, 840], level: [522, 659, 785], clear: [523, 659, 785, 1047], defeat: [350, 233],
 };
 let audio: AudioContext | undefined;
+let nextHitSoundAt = 0;
 
 export function enableSound() {
   if (!audio) {
@@ -29,4 +30,30 @@ export function playCue(cue: Cue) {
     oscillator.start(start);
     oscillator.stop(start + 0.14);
   });
+}
+
+export function playEnemyHits(hits: number) {
+  const context = audio;
+  if (hits <= 0 || context?.state !== 'running' || context.currentTime < nextHitSoundAt) return;
+
+  const count = hits >= 6 ? 3 : hits >= 2 ? 2 : 1;
+  const now = context.currentTime;
+  const spacing = .028;
+  const pitch = 405 + Math.random() * 95;
+  nextHitSoundAt = now + Math.max(.055, count * spacing);
+  for (let index = 0; index < count; index++) {
+    const start = now + index * spacing;
+    const frequency = pitch + index * 64;
+    const oscillator = context.createOscillator();
+    const volume = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.setValueAtTime(frequency, start);
+    oscillator.frequency.exponentialRampToValueAtTime(frequency * 1.65, start + .022);
+    volume.gain.setValueAtTime(.0001, start);
+    volume.gain.exponentialRampToValueAtTime(.065 / Math.sqrt(count), start + .005);
+    volume.gain.exponentialRampToValueAtTime(.0001, start + .056);
+    oscillator.connect(volume).connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + .06);
+  }
 }

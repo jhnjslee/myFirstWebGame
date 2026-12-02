@@ -14,13 +14,22 @@ const fieldItemDropRate = .05;
 const treasureInterval = 20;
 const treasureEquipmentChance = .12;
 export const enemyWindup = .48;
+export const enemyHitDuration = .13;
+export const enemyFlashDuration = .05;
+const knockbackDuration = .12;
+const maximumKnockback = 68;
+const weaponKnockback = { thrust: 5, slash: 9, wave: 14, anchor: 37, pistol: 8, pellet: 5 } as const;
 
-export type Enemy = Point & { id: number; kind: EnemyKind; health: number; maxHealth: number; speed: number; radius: number; hitTime: number; slowTime: number; shotTimer: number; shotAngle: number; detour: number };
+export type Enemy = Point & { id: number; kind: EnemyKind; health: number; maxHealth: number; speed: number; radius: number; hitTime: number; slowTime: number; shotTimer: number; shotAngle: number; detour: number; knockback?: Point & { time: number } };
+export type EnemyHit = (enemy: Enemy, damage: number, dx: number, dy: number, distance: number) => void;
 type Pickup = Point & ({ kind: 'gem' | 'coin' | 'treasure' } | { kind: 'equipment'; id: EquipmentId } | { kind: 'field'; id: FieldItemId });
 type Shot = Point & { dx: number; dy: number; time: number; damage: number };
 type PlayerShot = Shot & { kind: 'pistol' | 'pellet' };
 type HostileShot = Shot & { guardianPhase?: GuardianFight['phase'] };
-type Effect = Point & { kind: 'slash' | 'thrust' | 'muzzle' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'treasure' | 'hit' | 'enemy-impact' | FieldItemId; radius: number; angle: number; time: number; duration: number };
+type Effect = Point & { radius: number; angle: number; time: number; duration: number } & (
+  { kind: 'slash' | 'thrust' | 'muzzle' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'treasure' | 'hit' | 'enemy-impact' | FieldItemId }
+  | { kind: 'enemy-defeat'; enemyKind: EnemyKind }
+);
 type Phase = 'loading' | 'playing' | 'level-up' | 'treasure' | 'paused' | 'defeated' | 'survived' | 'retreated';
 
 export interface Upgrade {
@@ -51,13 +60,14 @@ export interface Run {
   practice: boolean;
   stats: Stats;
   weaponKind: WeaponKind;
-  player: Point & { health: number; direction: number; moving: boolean; hurtTime: number };
+  player: Point & { health: number; direction: number; moving: boolean; facingLeft: boolean; hurtTime: number };
   phase: Phase;
   elapsed: number;
   attackTimer: number;
   spawnTimer: number;
   nextTreasureAt: number;
   kills: number;
+  enemyHits: number;
   rewardCoins: number;
   collectedEquipment: EquipmentId[];
   excludedEquipment: Set<EquipmentId>;
@@ -92,8 +102,8 @@ export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats;
   const y = stage.height / 2;
   const run: Run = {
     sailor, stage, practice, stats: { ...stats }, weaponKind: weapon?.kind ?? 'sword',
-    player: { x, y: stage.kind === 'boss' ? y + 40 : y, health: stats.maxHealth, direction: stage.kind === 'boss' ? -Math.PI / 2 : 0, moving: false, hurtTime: 0 },
-    phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, nextTreasureAt: treasureInterval, kills: 0, rewardCoins: 0, xp: 0, level: 1,
+    player: { x, y: stage.kind === 'boss' ? y + 40 : y, health: stats.maxHealth, direction: stage.kind === 'boss' ? -Math.PI / 2 : 0, moving: false, facingLeft: false, hurtTime: 0 },
+    phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, nextTreasureAt: treasureInterval, kills: 0, enemyHits: 0, rewardCoins: 0, xp: 0, level: 1,
     collectedEquipment: [], excludedEquipment: new Set(ownedEquipment), magnetUntil: 0,
     choices: [], choiceSerial: 0, treasureChoices: 0, specials: [], specialShots: [], specialZones: [], specialArcs: [],
     passiveUpgrades: new Set(),
@@ -175,6 +185,7 @@ export function pickUpgrade(run: Run, upgradeId: string) {
 }
 
 export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point, aimDirection?: Point, view?: BattleView, autoAim = false) {
+  run.enemyHits = 0;
   if (run.phase !== 'playing') return;
   const remaining = !run.practice && run.stage.kind === 'survival' ? run.stage.duration - run.elapsed : Infinity;
   const dt = Math.max(0, Math.min(seconds, 0.045, remaining));
@@ -209,7 +220,7 @@ export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point,
   }
   stepWeapon(run, dt);
   moveShots(run, dt);
-  stepSpecials(run, dt, (enemy, damage) => hit(run, enemy, damage), (enemy, dx, dy) => pushEnemy(run, enemy, dx, dy));
+  stepSpecials(run, dt, (enemy, damage, dx, dy, distance) => hit(run, enemy, damage, dx, dy, distance));
   dropLoot(run);
   collectLoot(run, dt);
   if (run.practice || run.guardian?.enemy.health !== 0) offerChoice(run);
@@ -265,6 +276,7 @@ function movePlayer(run: Run, dt: number, input: Point) {
   player.moving = length > 0;
   if (!player.moving) return;
 
+  if (Math.abs(input.x) > .08) player.facingLeft = input.x < 0;
   player.direction = Math.atan2(input.y, input.x);
   const step = run.stats.speed * dt / Math.max(length, 1);
   moveOnMeadow(run.world, player, input.x * step, input.y * step, 13);
@@ -404,6 +416,8 @@ function moveEnemies(run: Run, dt: number) {
     enemy.hitTime = Math.max(0, enemy.hitTime - dt);
     enemy.slowTime = Math.max(0, enemy.slowTime - dt);
     if (guardian && guardian.transition > 0) continue;
+    const pushedSeconds = Math.min(dt, enemy.knockback?.time ?? 0);
+    if (pushedSeconds > 0) stepKnockback(run, enemy, pushedSeconds);
     const dx = player.x - enemy.x;
     const dy = player.y - enemy.y;
     const distance = Math.hypot(dx, dy);
@@ -421,7 +435,7 @@ function moveEnemies(run: Run, dt: number) {
     }
     if (guardian?.attack || (enemy.kind === 'jester' && run.jester?.attack) || (gunner && distance >= 125 && distance <= 218)) continue;
     const speed = enemy.speed * (enemy.slowTime > 0 ? .58 : 1) * (guardian ? 1 + (guardian.phase - 1) * .12 : 1);
-    const step = Math.min(distance - border, speed * dt);
+    const step = Math.min(distance - border, speed * (dt - .5 * pushedSeconds));
     const angle = Math.atan2(dy, dx) + (gunner && distance < 125 ? Math.PI : 0);
     const x = enemy.x;
     const y = enemy.y;
@@ -439,6 +453,17 @@ function moveEnemies(run: Run, dt: number) {
 function pushEnemy(run: Run, enemy: Enemy, dx: number, dy: number) {
   moveOnMeadow(run.world, enemy, dx, dy, enemy.radius);
   confine(enemy, run.stage, enemy.radius);
+}
+
+function stepKnockback(run: Run, enemy: Enemy, dt: number) {
+  const motion = enemy.knockback;
+  if (!motion) return;
+  const remaining = Math.max(0, motion.time - dt);
+  const fraction = (remaining / motion.time) ** 2;
+  pushEnemy(run, enemy, motion.x * (1 - fraction), motion.y * (1 - fraction));
+  enemy.knockback = remaining > 0
+    ? { x: motion.x * fraction, y: motion.y * fraction, time: remaining }
+    : undefined;
 }
 
 function hurtPlayer(run: Run, damage: number) {
@@ -482,22 +507,39 @@ function moveHostileShots(run: Run, dt: number) {
   });
 }
 
-function addEffect(run: Run, kind: Effect['kind'], point: Point, radius: number, angle: number, duration: number) {
+function addEffect(run: Run, kind: Exclude<Effect['kind'], 'enemy-defeat'>, point: Point, radius: number, angle: number, duration: number) {
   run.effects.push({ kind, x: point.x, y: point.y, radius, angle, duration, time: 0 });
 }
 
-function hit(run: Run, enemy: Enemy, damage: number) {
+function hit(run: Run, enemy: Enemy, damage: number, dx: number, dy: number, distance: number) {
+  if (enemy.health <= 0) return;
   const previousHealth = enemy.health;
-  const showImpact = enemy.hitTime === 0;
-  if (run.guardian?.enemy === enemy) {
-    if (damageGuardian(run.guardian, damage)) run.hostileShots.length = 0;
+  const guardian = run.guardian?.enemy === enemy ? run.guardian : undefined;
+  if (guardian) {
+    if (damageGuardian(guardian, damage)) {
+      run.hostileShots.length = 0;
+      enemy.knockback = undefined;
+    }
   } else {
     enemy.health -= damage;
-    enemy.hitTime = .13;
   }
-  if (showImpact && enemy.health < previousHealth) {
+  if (enemy.health >= previousHealth) return;
+  run.enemyHits++;
+  if (enemy.hitTime === 0 || enemy.health <= 0) {
+    enemy.hitTime = enemyHitDuration;
     addEffect(run, 'enemy-impact', enemy, clamp(enemy.radius * 2.25, 22, 52), 0, .17);
   }
+  if (enemy.health <= 0) {
+    run.effects.push({ kind: 'enemy-defeat', enemyKind: enemy.kind, x: enemy.x, y: enemy.y, radius: enemy.radius, angle: 0, time: 0, duration: enemyFlashDuration });
+    return;
+  }
+  if ((guardian?.transition ?? 0) > 0) return;
+  const length = Math.hypot(dx, dy);
+  const weight = enemyTraits[enemy.kind].knockback;
+  const x = (enemy.knockback?.x ?? 0) + (length > 0 ? dx / length : Math.cos(run.player.direction)) * distance * weight;
+  const y = (enemy.knockback?.y ?? 0) + (length > 0 ? dy / length : Math.sin(run.player.direction)) * distance * weight;
+  const cap = Math.max(1, Math.hypot(x, y) / (maximumKnockback * weight));
+  enemy.knockback = { x: x / cap, y: y / cap, time: knockbackDuration };
 }
 
 export const slashHalfAngle = 0.84;
@@ -531,16 +573,13 @@ function stepWeapon(run: Run, dt: number) {
     if (kind === 'thrust') {
       const along = dx * forwardX + dy * forwardY;
       const side = Math.abs(dy * forwardX - dx * forwardY);
-      if (along > 0 && along <= stats.range + enemy.radius && side <= thrustHalfWidth + enemy.radius) hit(run, enemy, damage);
+      if (along > 0 && along <= stats.range + enemy.radius && side <= thrustHalfWidth + enemy.radius) hit(run, enemy, damage, forwardX, forwardY, weaponKnockback.thrust);
       continue;
     }
     const distance = Math.hypot(dx, dy);
     if (distance > stats.range) continue;
     if (kind === 'slash' && Math.cos(Math.atan2(dy, dx) - angle) < Math.cos(slashHalfAngle)) continue;
-    hit(run, enemy, damage);
-    if (kind === 'anchor' && distance > 0) {
-      pushEnemy(run, enemy, dx / distance * 37, dy / distance * 37);
-    }
+    hit(run, enemy, damage, dx, dy, weaponKnockback[kind]);
   }
   addEffect(run, kind, origin, stats.range, angle, kind === 'thrust' ? .20 : .33);
 }
@@ -569,7 +608,7 @@ function moveShots(run: Run, dt: number) {
       target = enemy;
     }
     if (target) {
-      hit(run, target, shot.damage);
+      hit(run, target, shot.damage, unitX, unitY, weaponKnockback[shot.kind]);
       shot.time = 0;
       continue;
     }
@@ -632,8 +671,7 @@ function useFieldItem(run: Run, id: FieldItemId) {
       const dy = enemy.y - player.y;
       const distance = Math.hypot(dx, dy);
       if (distance > radius) continue;
-      hit(run, enemy, 42);
-      pushEnemy(run, enemy, dx / Math.max(1, distance) * 65, dy / Math.max(1, distance) * 65);
+      hit(run, enemy, 42, dx, dy, 65);
     }
     addEffect(run, id, player, radius, 0, .5);
   }

@@ -123,11 +123,17 @@ export function createSailorSheet(sailor: Sailor) {
 export function createEnemySheet(kind: EnemyKind) {
   const { width, height } = enemyFrame;
   const frames = kind === 'jester' ? 12 : 4;
-  const { canvas, ctx } = textureCanvas(width * frames, height);
+  const { canvas, ctx } = textureCanvas(width * frames, height * 2);
   for (let frame = 0; frame < frames; frame += 1) {
     const detached = frame >= 8 ? 'boots' : frame >= 4 ? 'gloves' : undefined;
     drawEnemy(ctx, width * (frame + 0.5), height / 2, frame % 2, frame % 4 >= 2, kind, detached);
   }
+  const silhouette = ctx.getImageData(0, 0, canvas.width, height);
+  for (let index = 0; index < silhouette.data.length; index += 4) {
+    if (silhouette.data[index + 3] === 255) silhouette.data.fill(255, index, index + 3);
+    else silhouette.data[index + 3] = 0;
+  }
+  ctx.putImageData(silhouette, 0, height);
   return canvas;
 }
 

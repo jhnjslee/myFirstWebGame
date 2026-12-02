@@ -82,7 +82,6 @@ export function damageGuardian(fight: GuardianFight, damage: number) {
 
   const floor = (3 - phase) * enemy.maxHealth / 3;
   enemy.health = Math.max(floor, enemy.health - damage);
-  enemy.hitTime = .13;
   if (enemy.health > floor) return false;
   fight.attack = undefined;
   if (phase < 3) {

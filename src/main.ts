@@ -8,7 +8,7 @@ import { guardianName } from './game/guardian';
 import { jesterName } from './game/jester';
 import { drawPortrait } from './game/pixel-art';
 import { buyEquipment, buyUpgrade, maxShopLevel, profileKey, readProfile, shopItems, shopPrice, startingLoadout, toggleEquipment, updateProfile, type Profile } from './game/profile';
-import { enableSound, playCue } from './game/sound';
+import { enableSound, playCue, playEnemyHits } from './game/sound';
 import { specialAttacks, specialLimit } from './game/special-attacks';
 import { bossStage, stages, stageUnlocked, survivalStages, type BattleView, type Point, type Stage } from './game/stages';
 import { advanceRun, createRun, pickUpgrade, practiceCommand, xpRequired, type Run } from './game/survival';
@@ -709,6 +709,7 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
   advanceRun(active, dt, inputVector(), aim, aimDirection.x || aimDirection.y ? aimDirection : undefined, view, autoAim);
   recordProgress(active);
   if (profile.settings.sound) {
+    playEnemyHits(active.enemyHits);
     if (active.phase === 'level-up' || active.phase === 'treasure') playCue('level');
     else if (active.phase === 'survived') playCue('clear');
     else if (active.phase === 'defeated') playCue('defeat');

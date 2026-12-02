@@ -4,13 +4,8 @@ export { default as captainTurnaroundUrl } from '../assets/captain/turnaround.pn
 export { default as captainSlashUrl } from '../assets/captain/slash.png';
 
 export const captainFrameSize = 48;
+export const captainSideFrame = 2;
 export const captainSlashFrames = [5, 6, 7, 8, 9, 11, 14, 16];
-const directions = [2, 1, 0, 7, 6, 5, 4, 3];
-
-export function captainFacing(angle: number) {
-  const sector = (Math.round(angle / (Math.PI / 4)) + directions.length) % directions.length;
-  return directions[sector];
-}
 
 function loadSheet(url: string) {
   const image = new Image();

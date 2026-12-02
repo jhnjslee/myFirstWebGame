@@ -1,11 +1,11 @@
 export const enemyTraits = {
-  wraith: { health: 19, speed: 57, radius: 13, damage: 0 },
-  runner: { health: 13, speed: 94, radius: 10, damage: -3 },
-  armored: { health: 48, speed: 40, radius: 17, damage: 7 },
-  gunner: { health: 34, speed: 68, radius: 14, damage: -2 },
-  boss: { health: 235, speed: 79, radius: 29, damage: 10 },
-  jester: { health: 235, speed: 84, radius: 29, damage: 7 },
-  guardian: { health: 720, speed: 96, radius: 37, damage: 13 },
+  wraith: { health: 19, speed: 57, radius: 13, damage: 0, knockback: 1 },
+  runner: { health: 13, speed: 94, radius: 10, damage: -3, knockback: 1 },
+  armored: { health: 48, speed: 40, radius: 17, damage: 7, knockback: .5 },
+  gunner: { health: 34, speed: 68, radius: 14, damage: -2, knockback: .9 },
+  boss: { health: 235, speed: 79, radius: 29, damage: 10, knockback: .24 },
+  jester: { health: 235, speed: 84, radius: 29, damage: 7, knockback: .24 },
+  guardian: { health: 720, speed: 96, radius: 37, damage: 13, knockback: .14 },
 } as const;
 
 export type EnemyKind = keyof typeof enemyTraits;

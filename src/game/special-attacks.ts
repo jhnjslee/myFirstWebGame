@@ -1,5 +1,5 @@
 import type { Point } from './stages';
-import type { Enemy, Run, Upgrade } from './survival';
+import type { Enemy, EnemyHit, Run, Upgrade } from './survival';
 
 export const specialLimit = 8;
 export const specialRankLimit = 3;
@@ -13,13 +13,16 @@ const attacks = {
   ink: { name: '먹물 함정', glyph: '◆', description: '발밑에 함정을 남겨 잠시 뒤 적을 둔화합니다.', trait: 'armor', color: 0x9a82e1, interval: 3.25, power: .95 },
   cannon: { name: '갑판 포격', glyph: '✹', description: '가까운 적의 위치에 표식을 남기고 범위를 포격합니다.', trait: 'damage', color: 0xffb579, interval: 3.45, power: 1.6 },
   lantern: { name: '유령 초롱', glyph: '✦', description: '푸른 불빛을 날려 가까운 적을 추적합니다.', trait: 'experience', color: 0xa3efd2, interval: 2.15, power: 1.22 },
-  salt: { name: '소금 파문', glyph: '◎', description: '원형 충격파로 가까운 적을 밀어냅니다.', trait: 'health', color: 0xf2e7b9, interval: 3.2, power: 1.07 },
+  salt: { name: '소금 파문', glyph: '◎', description: '원형 충격파로 가까운 적을 크게 밀어냅니다.', trait: 'health', color: 0xf2e7b9, interval: 3.2, power: 1.07 },
   oath: { name: '붉은 선서', glyph: '✚', description: '조준 방향을 기준으로 네 방향에 칼날을 펼칩니다.', trait: 'range', color: 0xf37289, interval: 3.1, power: .74 },
 } as const;
 
 export type SpecialId = keyof typeof attacks;
 export const specialAttacks = attacks;
 const attackIds = Object.keys(attacks) as SpecialId[];
+const knockback: Record<SpecialId, number> = {
+  petals: 6, tide: 14, hook: 16, compass: 5, chain: 4, ink: 3, cannon: 24, lantern: 7, salt: 58, oath: 9,
+};
 
 export interface SpecialSlot {
   id: SpecialId;
@@ -55,9 +58,6 @@ export interface SpecialArc {
   points: Point[];
   life: number;
 }
-
-type Damage = (enemy: Enemy, damage: number) => void;
-type Push = (enemy: Enemy, dx: number, dy: number) => void;
 
 export function specialChoices(run: Run, treasure: boolean) {
   const acquisitions: Upgrade[] = [];
@@ -103,7 +103,7 @@ function shoot(run: Run, id: SpecialId, angle: number, damage: number, mode: Spe
   run.specialShots.push({ id, x: run.player.x, y: run.player.y, mode, angle, speed, life, age: 0, damage, radius, remaining: hits, hitIds: new Set() });
 }
 
-function activate(run: Run, slot: SpecialSlot, hit: Damage) {
+function activate(run: Run, slot: SpecialSlot, hit: EnemyHit) {
   const { id, rank, evolved } = slot;
   const base = attacks[id];
   const size = 1 + (rank - 1) * .13 + (evolved ? .35 : 0);
@@ -138,7 +138,7 @@ function activate(run: Run, slot: SpecialSlot, hit: Damage) {
         const target = nearest(run.enemies, origin, (i === 0 ? 275 : 125) * size, struck);
         if (!target) break;
         struck.add(target.id);
-        hit(target, damage * (1 - i * .11));
+        hit(target, damage * (1 - i * .11), target.x - origin.x, target.y - origin.y, knockback[id]);
         points.push({ x: target.x, y: target.y });
         origin = target;
       }
@@ -192,7 +192,7 @@ function moveSpecialShot(run: Run, shot: SpecialShot, dt: number) {
   shot.y += Math.sin(shot.angle) * shot.speed * dt;
 }
 
-export function stepSpecials(run: Run, dt: number, hit: Damage, push: Push) {
+export function stepSpecials(run: Run, dt: number, hit: EnemyHit) {
   for (const slot of run.specials) {
     slot.timer -= dt;
     if (slot.timer > 0) continue;
@@ -209,7 +209,9 @@ export function stepSpecials(run: Run, dt: number, hit: Damage, push: Push) {
       if (enemy.health <= 0 || shot.hitIds.has(enemy.id)) continue;
       if ((enemy.x - shot.x) ** 2 + (enemy.y - shot.y) ** 2 > (shot.radius + enemy.radius) ** 2) continue;
       shot.hitIds.add(enemy.id);
-      hit(enemy, shot.damage);
+      const dx = shot.mode === 'orbit' ? enemy.x - run.player.x : Math.cos(shot.angle);
+      const dy = shot.mode === 'orbit' ? enemy.y - run.player.y : Math.sin(shot.angle);
+      hit(enemy, shot.damage, dx, dy, knockback[shot.id]);
       if (--shot.remaining <= 0) return false;
     }
     return true;
@@ -225,9 +227,8 @@ export function stepSpecials(run: Run, dt: number, hit: Damage, push: Push) {
         const dy = enemy.y - zone.y;
         const distance = Math.hypot(dx, dy);
         if (distance > zone.radius + enemy.radius) continue;
-        hit(enemy, zone.damage);
+        hit(enemy, zone.damage, dx, dy, knockback[zone.id]);
         if (zone.id === 'ink') enemy.slowTime = Math.max(enemy.slowTime, 2.2);
-        if (zone.id === 'salt' && distance > 0) push(enemy, dx / distance * 53, dy / distance * 53);
       }
     }
     return zone.age < zone.delay + .4;
