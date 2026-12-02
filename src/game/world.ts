@@ -1,4 +1,4 @@
-import type { BattleView, Point } from './stages';
+import type { BattleView, Biome, Point } from './stages';
 
 export const chunkSize = 432;
 export type Obstacle = Point & ({ kind: 'lake' | 'tree' | 'rock'; radius: number } | { kind: 'wall'; width: number; height: number });
@@ -12,13 +12,22 @@ export interface MeadowChunk {
 export interface MeadowWorld {
   seed: number;
   start: Point;
+  biome: Biome;
   chunks: Map<string, MeadowChunk>;
   revision: number;
   bounds?: { left: number; right: number; top: number; bottom: number };
 }
 
-export function createMeadow(seed: number, start: Point): MeadowWorld {
-  return { seed, start, chunks: new Map(), revision: 0 };
+const layouts = {
+  meadow: { water: .31, wall: .36, empty: .30, tree: .64, waterSize: 52 },
+  shore: { water: .52, wall: .10, empty: .49, tree: .04, waterSize: 60 },
+  woods: { water: .08, wall: .10, empty: .08, tree: .93, waterSize: 48 },
+  fen: { water: .75, wall: .00, empty: .35, tree: .55, waterSize: 66 },
+  ruins: { water: .04, wall: .78, empty: .18, tree: .21, waterSize: 50 },
+} satisfies Record<Biome, { water: number; wall: number; empty: number; tree: number; waterSize: number }>;
+
+export function createMeadow(seed: number, start: Point, biome: Biome = 'meadow'): MeadowWorld {
+  return { seed, start, biome, chunks: new Map(), revision: 0 };
 }
 
 function chunkKey(x: number, y: number) {
@@ -41,18 +50,19 @@ function buildChunk(world: MeadowWorld, cx: number, cy: number): MeadowChunk {
     if (Math.hypot(obstacle.x - world.start.x, obstacle.y - world.start.y) > 290 + extent) obstacles.push(obstacle);
   };
 
+  const layout = layouts[world.biome];
   const feature = random();
   const center = { x: x + 166 + random() * 100, y: y + 155 + random() * 122 };
-  if (feature < .31) place({ ...center, kind: 'lake', radius: 52 + random() * 38 });
-  else if (feature < .67) {
+  if (feature < layout.water) place({ ...center, kind: 'lake', radius: layout.waterSize + random() * 38 });
+  else if (feature < layout.water + layout.wall) {
     const vertical = random() < .5;
     const length = 96 + random() * 70;
     place({ ...center, kind: 'wall', width: vertical ? 34 : length, height: vertical ? length : 34 });
   }
   const offsets = [[91, 92], [337, 93], [96, 337], [337, 335]];
   for (const [dx, dy] of offsets) {
-    if (random() < .3) continue;
-    const kind = random() < .64 ? 'tree' : 'rock';
+    if (random() < layout.empty) continue;
+    const kind = random() < layout.tree ? 'tree' : 'rock';
     place({ x: x + dx + random() * 30 - 15, y: y + dy + random() * 30 - 15, kind, radius: kind === 'tree' ? 21 : 16 });
   }
   const flowers = Array.from({ length: 15 }, () => ({ x: x + random() * chunkSize, y: y + random() * chunkSize }));

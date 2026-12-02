@@ -4,6 +4,8 @@ export const enemyTraits = {
   armored: { health: 48, speed: 40, radius: 17, damage: 7 },
   gunner: { health: 34, speed: 68, radius: 14, damage: -2 },
   boss: { health: 235, speed: 79, radius: 29, damage: 10 },
+  jester: { health: 235, speed: 84, radius: 29, damage: 7 },
+  guardian: { health: 720, speed: 96, radius: 37, damage: 13 },
 } as const;
 
 export type EnemyKind = keyof typeof enemyTraits;

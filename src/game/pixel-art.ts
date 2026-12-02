@@ -122,9 +122,11 @@ export function createSailorSheet(sailor: Sailor) {
 
 export function createEnemySheet(kind: EnemyKind) {
   const { width, height } = enemyFrame;
-  const { canvas, ctx } = textureCanvas(width * 4, height);
-  for (let frame = 0; frame < 4; frame += 1) {
-    drawEnemy(ctx, width * (frame + 0.5), height / 2, frame % 2, frame >= 2, kind);
+  const frames = kind === 'jester' ? 12 : 4;
+  const { canvas, ctx } = textureCanvas(width * frames, height);
+  for (let frame = 0; frame < frames; frame += 1) {
+    const detached = frame >= 8 ? 'boots' : frame >= 4 ? 'gloves' : undefined;
+    drawEnemy(ctx, width * (frame + 0.5), height / 2, frame % 2, frame % 4 >= 2, kind, detached);
   }
   return canvas;
 }
@@ -184,27 +186,61 @@ function drawEquipmentChest(ctx: Context) {
   block(ctx, '#fff0aa', 11, 11, 2, 2);
 }
 
-export function createMeadowTile() {
+const groundColors = {
+  meadow: ['#344b35', '#3f573980', '#263d2b', '#496145', '#607350', '#ae9c6e'],
+  shore: ['#554637', '#8f78544e', '#423a31', '#766450', '#957a57', '#c3a97e'],
+  woods: ['#232e2a', '#405c4780', '#1d2825', '#355240', '#4a6749', '#a88f72'],
+  fen: ['#293b37', '#5b655360', '#23312d', '#405c4a', '#657757', '#99ab74'],
+  ruins: ['#414048', '#63606c66', '#313139', '#595965', '#77727b', '#b19683'],
+} as const;
+
+export function createGroundTile(terrain: keyof typeof groundColors | 'vault', meadowArt?: { ground: HTMLImageElement; details?: HTMLImageElement }) {
   const tile = document.createElement('canvas');
-  tile.width = tile.height = 340;
+  const imported = terrain === 'meadow' ? meadowArt : undefined;
+  tile.width = imported?.ground.width ?? 340;
+  tile.height = imported?.ground.height ?? 340;
   const grass = tile.getContext('2d')!;
-  block(grass, '#344b35', 0, 0, tile.width, tile.height);
+  if (terrain === 'vault') {
+    block(grass, '#221f2d', 0, 0, tile.width, tile.height);
+    for (let row = 0; row < 8; row++) {
+      for (let column = -1; column < 5; column++) {
+        const x = column * 85 + (row % 2) * 42;
+        const y = Math.floor(row * 42.5);
+        block(grass, (row + column + 3) % 3 === 0 ? '#322d3c' : '#2b2836', x + 1, y + 1, 82, 40);
+        block(grass, '#403747', x + 1, y + 1, 82, 1);
+      }
+    }
+    return tile;
+  }
+  const [base, streak, shadowColor, grassColor, tip, flower] = groundColors[terrain];
+  block(grass, base, 0, 0, tile.width, tile.height);
   let seed = 16;
   const random = () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
     return seed / 2 ** 32;
   };
-  for (let i = 0; i < 230; i += 1) {
+  grass.globalAlpha = imported ? .60 : 1;
+  const density = Math.round(230 * tile.width * tile.height / (340 * 340));
+  for (let i = 0; i < density; i += 1) {
     const x = Math.floor(random() * tile.width);
     const y = Math.floor(random() * tile.height);
     if (i % 4 === 0) {
-      block(grass, '#3f573980', x, y, 8 + random() * 16, 2);
+      block(grass, streak, x, y, 8 + random() * 16, 2);
       continue;
     }
-    block(grass, '#263d2b', x, y, 6, 2);
-    block(grass, '#496145', x + 1, y - 4, 2, 4);
-    block(grass, '#607350', x + 4, y - 6, 2, 5);
-    if (i % 11 === 0) block(grass, '#ae9c6e', x + 4, y - 7, 2, 2);
+    block(grass, shadowColor, x, y, 6, 2);
+    block(grass, grassColor, x + 1, y - 4, 2, 4);
+    block(grass, tip, x + 4, y - 6, 2, 5);
+    if (i % 11 === 0) block(grass, flower, x + 4, y - 7, 2, 2);
+  }
+  if (imported) {
+    grass.imageSmoothingEnabled = false;
+    grass.globalAlpha = .72;
+    grass.drawImage(imported.ground, 0, 0);
+    if (imported.details) {
+      grass.globalAlpha = .50;
+      grass.drawImage(imported.details, 0, 0, tile.width, tile.height);
+    }
   }
   return tile;
 }
@@ -224,7 +260,55 @@ export function createMarkerTexture() {
   return canvas;
 }
 
-function drawEnemy(ctx: Context, x: number, y: number, step: number, hit: boolean, kind: EnemyKind) {
+function drawEnemy(ctx: Context, x: number, y: number, step: number, hit: boolean, kind: EnemyKind, detached?: 'gloves' | 'boots') {
+  if (kind === 'jester') {
+    const cloth = '#4b3a61';
+    const green = '#416856';
+    const gold = '#dfb36b';
+    shadow(ctx, x, y + 11, 14, 4);
+    block(ctx, '#221b2d', x - 10, y - 6, 20, 18);
+    block(ctx, green, x - 9, y - 1, 9, 12);
+    block(ctx, cloth, x, y - 1, 9, 12);
+    block(ctx, gold, x - 6, y + 2, 12, 2);
+    block(ctx, gold, x - 2, y + 6, 4, 3);
+    block(ctx, '#242237', x - 9, y - 10, 18, 11);
+    block(ctx, hit ? '#fff2dc' : '#e0cbb5', x - 6, y - 9, 12, 9);
+    block(ctx, '#322338', x - 5, y - 7, 10, 2);
+    block(ctx, '#8a4a61', x - 3, y - 3, 6, 2);
+    block(ctx, cloth, x - 12, y - 11, 13, 4);
+    block(ctx, green, x - 1, y - 15, 10, 6);
+    block(ctx, cloth, x - 12, y - 12, 5, 4);
+    block(ctx, gold, x - 14, y - 8, 3, 3);
+    block(ctx, gold, x + 8, y - 15, 3, 3);
+    if (detached !== 'gloves') {
+      block(ctx, '#e1ccb9', x - 14, y + 1, 5, 5);
+      block(ctx, '#e1ccb9', x + 9, y + 1, 5, 5);
+    }
+    if (detached !== 'boots') {
+      block(ctx, cloth, x - 8, y + 9 + step, 6, 4);
+      block(ctx, green, x + 2, y + 10 - step, 6, 4);
+    }
+    return;
+  }
+  if (kind === 'guardian') {
+    const armor = hit ? '#ffe8e1' : '#a4a0b8';
+    shadow(ctx, x, y + 11, 15, 4);
+    block(ctx, '#211626', x - 13, y - 8, 26, 21);
+    block(ctx, '#582940', x - 12, y - 4, 24, 16);
+    block(ctx, '#7c3b54', x - 9, y - 7, 18, 17);
+    block(ctx, armor, x - 14, y - 6, 7, 6);
+    block(ctx, armor, x + 7, y - 6, 7, 6);
+    block(ctx, '#c28a7d', x - 9, y - 14, 3, 8);
+    block(ctx, '#c28a7d', x + 6, y - 14, 3, 8);
+    block(ctx, armor, x - 6, y - 10, 12, 11);
+    block(ctx, '#342638', x - 5, y - 7, 10, 3);
+    block(ctx, '#ff987f', x - 5, y - 6, 3, 1);
+    block(ctx, '#ff987f', x + 2, y - 6, 3, 1);
+    block(ctx, '#ffc59b', x - 2, y + 3, 4, 4);
+    block(ctx, '#493c53', x - 8, y + 9 + step, 6, 4);
+    block(ctx, '#493c53', x + 2, y + 10 - step, 6, 4);
+    return;
+  }
   if (kind === 'gunner' || kind === 'boss') {
     const boss = kind === 'boss';
     const coat = boss ? '#7f3844' : '#3a5276';

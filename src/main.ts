@@ -4,16 +4,21 @@ import { captainFrameSize, playCaptainRoar } from './game/captain-art';
 import { sailors } from './game/characters';
 import type { BattleScene } from './game/battle-scene';
 import { equipmentSlots, findEquipment, type EquipmentId } from './game/equipment';
+import { guardianName } from './game/guardian';
+import { jesterName } from './game/jester';
 import { drawPortrait } from './game/pixel-art';
 import { buyEquipment, buyUpgrade, maxShopLevel, profileKey, readProfile, shopItems, shopPrice, startingLoadout, toggleEquipment, updateProfile, type Profile } from './game/profile';
 import { enableSound, playCue } from './game/sound';
 import { specialAttacks, specialLimit } from './game/special-attacks';
-import { stages, type BattleView, type Point, type Stage } from './game/stages';
-import { advanceRun, createRun, pickUpgrade, xpRequired, type Run } from './game/survival';
+import { bossStage, stages, stageUnlocked, survivalStages, type BattleView, type Point, type Stage } from './game/stages';
+import { advanceRun, createRun, pickUpgrade, practiceCommand, xpRequired, type Run } from './game/survival';
 import { handleMenuKey, menuControls, menuEntry, replaceMenuList } from './menu-input';
+import { mountShip } from './ship-ui';
 
 const screens = [...document.querySelectorAll<HTMLElement>('[data-screen]')];
 const wallet = document.querySelector<HTMLElement>('#wallet')!;
+const shipCanvas = document.querySelector<HTMLCanvasElement>('#ship-deck')!;
+const stagesTitle = document.querySelector<HTMLElement>('#stages-title')!;
 const stageList = document.querySelector<HTMLElement>('#stage-list')!;
 const shopList = document.querySelector<HTMLElement>('#shop-list')!;
 const shopStatus = document.querySelector<HTMLElement>('#shop-status')!;
@@ -33,6 +38,7 @@ const lobbyStage = document.querySelector<HTMLElement>('#lobby-stage')!;
 const crew = document.querySelector<HTMLElement>('#crew')!;
 const details = document.querySelector<HTMLElement>('#sailor-details')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start')!;
+const startLabel = document.querySelector<HTMLElement>('#start-label')!;
 const startError = document.querySelector<HTMLElement>('#start-error')!;
 const arenaHost = document.querySelector<HTMLElement>('#arena')!;
 const combatHud = document.querySelector<HTMLElement>('#combat-hud')!;
@@ -44,12 +50,24 @@ const hudTime = document.querySelector<HTMLElement>('#hud-time')!;
 const hudItem = document.querySelector<HTMLElement>('#hud-item')!;
 const hpMeter = document.querySelector<HTMLProgressElement>('#health-meter')!;
 const xpMeter = document.querySelector<HTMLProgressElement>('#xp-meter')!;
+const bossHud = document.querySelector<HTMLElement>('#boss-hud')!;
+const bossName = document.querySelector<HTMLElement>('#boss-name')!;
+const bossPhase = document.querySelector<HTMLElement>('#boss-phase')!;
+const bossPattern = document.querySelector<HTMLElement>('#boss-pattern')!;
+const bossMeters = [...bossHud.querySelectorAll('progress')];
+const practicePanel = document.querySelector<HTMLElement>('#practice-panel')!;
+const practiceToggle = document.querySelector<HTMLButtonElement>('#practice-toggle')!;
+const practiceTools = document.querySelector<HTMLElement>('#practice-tools')!;
+const practiceStatus = document.querySelector<HTMLElement>('#practice-status')!;
+const practiceVault = document.querySelector<HTMLButtonElement>('[data-practice="vault"]')!;
+bossName.textContent = guardianName;
 
 let selected = sailors[0];
 let selectedStage = stages[0];
 let profile = readProfile();
 let autoAim = profile.settings.autoAim;
 let page = 'home';
+let practiceMode = false;
 let run: Run | undefined;
 let battle: BattleScene | undefined;
 let battleRequest: Promise<BattleScene> | undefined;
@@ -61,11 +79,20 @@ let lastPhase = '';
 let pointer: { id: number; x: number; y: number; dx: number; dy: number; dragged: boolean } | undefined;
 let pointerAim: Point | undefined;
 const keys = new Set<string>();
+const ship = mountShip(shipCanvas, document.querySelector<HTMLButtonElement>('#ship-interact')!, inputVector, (destination) => {
+  if (destination === 'practice' || destination === 'stages') {
+    practiceMode = destination === 'practice';
+    showPage('stages');
+  } else {
+    showPage(destination);
+  }
+});
+ship.show();
 
 equipmentSlot.innerHTML = equipmentSlots.map((slot) => `<option value="${slot.id}">${slot.label}</option>`).join('');
 
 function showPage(next: string, returning = false) {
-  if (next === 'home' && run && (run.phase === 'playing' || run.phase === 'paused')) {
+  if (next === 'home' && run && !run.practice && (run.phase === 'playing' || run.phase === 'paused')) {
     run.phase = 'retreated';
     recordProgress(run);
     renderPhase(run);
@@ -74,6 +101,7 @@ function showPage(next: string, returning = false) {
   const screen = screens.find((entry) => entry.dataset.screen === next);
   if (!screen) return;
   const previous = page;
+  if (previous === 'home' && next !== 'home') ship.hide();
   const keyboard = document.activeElement?.matches(':focus-visible');
   page = next;
   document.body.dataset.page = next;
@@ -85,12 +113,19 @@ function showPage(next: string, returning = false) {
     clearInput();
   }
   if (next === 'lobby') {
-    lobbyStage.textContent = `${stageLabel(selectedStage)} · ${selectedStage.duration}초 생존`;
+    lobbyStage.textContent = practiceMode ? `훈련 · ${stageLabel(selectedStage)}` : `${stageLabel(selectedStage)} · ${stageObjective(selectedStage)}`;
+    startLabel.textContent = practiceMode ? '훈련 시작' : selectedStage.kind === 'boss' ? '문 안으로' : '전투 시작';
   }
   if (next === 'shop') shopStatus.textContent = '';
   if (next === 'equipment') equipmentStatus.textContent = '';
   refreshProfile();
   window.scrollTo(0, 0);
+  if (next === 'home') {
+    practiceMode = false;
+    ship.show();
+    shipCanvas.focus({ preventScroll: true });
+    return;
+  }
   if (next !== 'game') {
     const returnTarget = returning ? menuControls(screen).find((control) => control.dataset.page === previous) : undefined;
     (returnTarget ?? menuEntry(screen) ?? screen.querySelector('h1'))?.focus({ preventScroll: !keyboard });
@@ -101,14 +136,28 @@ function stageLabel(stage: Stage) {
   return `${stage.number}탄 · ${stage.name}`;
 }
 
+function stageObjective(stage: Stage) {
+  return stage.kind === 'boss' ? '심해의 문지기 처치' : `${stage.duration}초 생존`;
+}
+
 function renderStages() {
+  stagesTitle.textContent = practiceMode ? '훈련 전장 선택' : '스테이지 선택';
   const markup = stages.map((stage) => {
-    const cleared = profile.clearedStages.includes(stage.id);
-    return `<article class="stage-card">
-      <span><strong>${stageLabel(stage)}</strong><small>${stage.description}</small>
-        <span class="stage-extra"><small>${stage.duration}초 생존 · 클리어 보상 ${stage.clearReward}코인${cleared ? ' · 클리어 완료' : ''}</small>
+    const cleared = !practiceMode && profile.clearedStages.includes(stage.id);
+    const unlocked = practiceMode || stageUnlocked(stage, profile.clearedStages);
+    const gate = stage.kind === 'boss';
+    const gateProgress = gate && survivalStages.filter((entry) => profile.clearedStages.includes(entry.id)).length;
+    const title = gate && !practiceMode ? (unlocked ? '열린 석문' : '봉인된 석문') : stageLabel(stage);
+    const description = gate && !practiceMode ? (unlocked ? '장미 문장이 드러난 문 안으로 들어갑니다.' : `1~5탄 클리어 · ${gateProgress}/5`) : stage.description;
+    const details = practiceMode ? (gate ? `${guardianName} 소환 가능` : '일반 몬스터와 중간 보스 소환 가능')
+      : unlocked ? `${stageObjective(stage)} · 클리어 보상 ${stage.clearReward}코인${cleared ? ' · 클리어 완료' : ''}`
+      : gate ? '' : `${stage.number - 1}탄까지 클리어하면 열립니다.`;
+    return `<article class="stage-card${gate ? ' boss-gate' : ''}" data-unlocked="${unlocked}">
+      <span><strong>${title}</strong><small>${description}</small>
+        ${details ? `<span class="stage-extra"><small>${details}</small>
         ${cleared ? `<button type="button" id="ending-${stage.id}" class="secondary" data-ending="${stage.id}">엔딩 다시 보기</button>` : ''}</span>
-      </span><button type="button" id="stage-${stage.id}" class="primary" data-stage="${stage.id}">선원 선택</button>
+        ` : ''}
+      </span><button type="button" id="stage-${stage.id}" class="primary" data-stage="${stage.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? (gate && !practiceMode ? '문 열기' : '선원 선택') : '잠김'}</button>
     </article>`;
   }).join('');
   replaceMenuList(stageList, markup);
@@ -205,6 +254,7 @@ function switchShop(view: string) {
 }
 
 function recordProgress(active: Run) {
+  if (active.practice) return;
   const earned = active.rewardCoins - recordedCoins;
   const cleared = active.phase === 'survived' && !recordedClear;
   const ended = active.phase === 'survived' || active.phase === 'defeated' || active.phase === 'retreated';
@@ -287,8 +337,12 @@ refreshProfile();
 
 async function startRun() {
   profile = readProfile();
+  if (!practiceMode && !stageUnlocked(selectedStage, profile.clearedStages)) {
+    showPage('stages');
+    return;
+  }
   if (profile.settings.sound) enableSound();
-  const active = createRun(selected, selectedStage, startingLoadout(selected, profile), Math.random, profile.ownedEquipment);
+  const active = createRun(selected, selectedStage, startingLoadout(selected, profile), Math.random, profile.ownedEquipment, practiceMode);
   active.phase = 'loading';
   run = active;
   recordedCoins = 0;
@@ -297,6 +351,11 @@ async function startRun() {
   pointerAim = undefined;
   lastHud = '';
   lastPhase = '';
+  practicePanel.hidden = !active.practice;
+  practiceTools.hidden = false;
+  practiceToggle.setAttribute('aria-expanded', 'true');
+  practiceStatus.textContent = '';
+  practiceVault.hidden = active.stage.kind === 'boss';
   startError.hidden = true;
   clearInput();
   showPage('game');
@@ -330,23 +389,37 @@ function timeLabel(seconds: number) {
 }
 
 function renderHud(active: Run) {
-  const time = timeLabel(active.stage.duration - active.elapsed);
+  const remaining = !active.practice && active.stage.kind === 'survival' ? active.stage.duration - active.elapsed : undefined;
+  const time = timeLabel(remaining ?? active.elapsed);
+  const fight = active.guardian;
+  const pattern = fight && (fight.transition > 0 ? '페이즈 전환' : fight.attack?.pattern.name ?? '');
   const health = Math.ceil(active.player.health);
   const { stats, xp, level } = active;
   const notice = active.itemNotice && active.elapsed < active.itemNotice.until ? active.itemNotice.text : '';
   if (hudItem.textContent !== notice) hudItem.textContent = notice;
-  const view = `${time}:${health}:${stats.maxHealth}:${xp}:${level}`;
+  const view = `${time}:${health}:${stats.maxHealth}:${xp}:${level}:${fight?.phase}:${fight?.enemy.health}:${pattern}`;
   if (view === lastHud) return;
   lastHud = view;
 
   const required = xpRequired(level);
   hudTime.textContent = time;
-  hudTime.setAttribute('aria-label', `남은 시간 ${time}`);
+  hudTime.setAttribute('aria-label', `${remaining === undefined ? '경과 시간' : '남은 시간'} ${time}`);
   hpMeter.max = stats.maxHealth;
   hpMeter.value = health;
   xpMeter.max = required;
   xpMeter.value = xp;
   xpMeter.setAttribute('aria-label', `레벨 ${level} 경험치`);
+  bossHud.hidden = !fight;
+  if (fight) {
+    const phaseLabel = `페이즈 ${fight.phase}/3`;
+    if (bossPhase.textContent !== phaseLabel) bossPhase.textContent = phaseLabel;
+    bossPattern.textContent = pattern ?? '';
+    for (const [index, meter] of bossMeters.entries()) {
+      meter.max = fight.enemy.maxHealth / 3;
+      meter.value = Math.max(0, fight.enemy.health - (2 - index) * meter.max);
+      meter.dataset.active = String(fight.phase === index + 1);
+    }
+  }
 }
 
 function renderPhase(active: Run) {
@@ -387,18 +460,21 @@ function renderPhase(active: Run) {
     overlay.innerHTML = `<div class="overlay-panel">
       <h2 id="overlay-title" class="overlay-title">일시정지</h2>
       <p class="overlay-subtitle">특수공격 ${active.specials.length}/${specialLimit}${active.specials.length ? `<br />${active.specials.map(({ id, rank, evolved }) => `${specialAttacks[id].name} ${evolved ? '진화' : `Lv. ${rank}`}`).join(' · ')}` : ''}</p>
-      <div class="overlay-actions"><button class="primary" type="button" data-action="resume">계속하기</button><button class="secondary" type="button" data-page="home">전투 종료</button></div>
+      <div class="overlay-actions"><button class="primary" type="button" data-action="resume">계속하기</button><button class="secondary" type="button" data-page="home">${active.practice ? '갑판으로' : '전투 종료'}</button></div>
     </div>`;
   } else {
     const cleared = active.phase === 'survived';
     const celebrating = cleared && active.sailor.id === 'captain';
-    const title = cleared ? `${active.stage.number}탄 클리어` : '전투 종료';
+    const title = active.practice ? '훈련 종료' : cleared ? (active.stage.kind === 'boss' ? '심해의 문지기 격파' : `${active.stage.number}탄 클리어`) : '전투 종료';
+    const miniBossName = active.stage.kind === 'survival' && active.stage.miniBoss === 'jester' ? jesterName : '중간 보스';
+    const gateOpened = cleared && active.stage.number === 5 && survivalStages.slice(0, -1).every((stage) => profile.clearedStages.includes(stage.id));
     overlay.innerHTML = `<div class="overlay-panel">
       ${celebrating ? `<canvas class="victory-sprite" width="${captainFrameSize}" height="${captainFrameSize}" aria-hidden="true"></canvas>` : ''}
       <h2 id="overlay-title" class="overlay-title">${title}</h2>
-      <p class="overlay-subtitle">생존 ${timeLabel(active.elapsed)} · Lv. ${active.level} · 처치 ${active.kills}<br />지갑에 코인 ${active.rewardCoins}개 획득${cleared ? ` · 클리어 보상 ${active.stage.clearReward}개 포함` : ''}${active.boss === 'defeated' ? '<br />중간 보스 처치' : ''}</p>
-      <div class="result-equipment" id="result-equipment" role="status">${active.collectedEquipment.length ? '<p>장비 상자를 여는 중…</p>' : equipmentResultMarkup([])}</div>
-      <div class="overlay-actions">${cleared ? '<button class="primary" type="button" data-action="ending">엔딩 보기</button>' : '<button class="primary" type="button" data-action="retry">다시 도전</button>'}<button class="secondary" type="button" data-page="equipment">장비 보관함</button><button class="secondary" type="button" data-page="shop">상점으로</button><button class="secondary" type="button" data-page="home">홈으로</button></div>
+      <p class="overlay-subtitle">생존 ${timeLabel(active.elapsed)} · Lv. ${active.level} · 처치 ${active.kills}${active.practice ? '<br />훈련 보상은 이번 전투에만 적용됩니다.' : `<br />지갑에 코인 ${active.rewardCoins}개 획득${cleared ? ` · 클리어 보상 ${active.stage.clearReward}개 포함` : ''}`}${active.boss === 'defeated' ? `<br />${miniBossName} 처치` : ''}</p>
+      ${gateOpened ? '<p class="overlay-subtitle">스테이지 선택에서 석문이 열렸습니다.</p>' : ''}
+      ${active.practice ? '' : `<div class="result-equipment" id="result-equipment" role="status">${active.collectedEquipment.length ? '<p>장비 상자를 여는 중…</p>' : equipmentResultMarkup([])}</div>`}
+      <div class="overlay-actions">${cleared ? '<button class="primary" type="button" data-action="ending">엔딩 보기</button>' : '<button class="primary" type="button" data-action="retry">다시 도전</button>'}<button class="secondary" type="button" data-page="stages">스테이지 선택</button><button class="secondary" type="button" data-page="equipment">장비 보관함</button><button class="secondary" type="button" data-page="shop">상점으로</button><button class="secondary" type="button" data-page="home">홈으로</button></div>
     </div>`;
     const victory = overlay.querySelector('canvas');
     if (victory) playCaptainRoar(victory, !profile.settings.reducedEffects && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -419,8 +495,15 @@ function togglePause() {
   renderPhase(run);
 }
 
+function togglePracticeTools() {
+  if (!run?.practice || run.phase !== 'playing') return;
+  practiceTools.hidden = !practiceTools.hidden;
+  practiceToggle.setAttribute('aria-expanded', String(!practiceTools.hidden));
+}
+
 startButton.addEventListener('click', startRun);
 pauseButton.addEventListener('click', togglePause);
+practiceToggle.addEventListener('click', togglePracticeTools);
 autoAimButton.addEventListener('click', (event) => {
   toggleAutoAim();
   if (event.detail > 0) arenaHost.focus({ preventScroll: true });
@@ -428,13 +511,23 @@ autoAimButton.addEventListener('click', (event) => {
 document.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest('button');
   if (!button || button.disabled) return;
+  if (button.dataset.practice && run?.practice && run.phase === 'playing') {
+    if (button.dataset.practice === 'vault') {
+      selectedStage = bossStage;
+      void startRun();
+    } else {
+      const notice = practiceCommand(run, button.dataset.practice);
+      if (notice) practiceStatus.textContent = notice;
+    }
+    return;
+  }
   if (button.dataset.page) showPage(button.dataset.page, button.hasAttribute('data-menu-back'));
   if (button.dataset.buy) void purchase(button.dataset.buy);
   if (button.dataset.buyEquipment) void purchaseEquipment(button.dataset.buyEquipment);
   if (button.dataset.equip) void changeEquipment(button.dataset.equip);
   if (button.dataset.shopView) switchShop(button.dataset.shopView);
   const stage = stages.find((candidate) => candidate.id === button.dataset.stage);
-  if (stage) {
+  if (stage && (practiceMode || stageUnlocked(stage, readProfile().clearedStages))) {
     selectedStage = stage;
     showPage('lobby');
   }
@@ -492,6 +585,16 @@ window.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
 
   if (!run) {
+    if (page === 'home') {
+      if (movement.has(event.code)) {
+        event.preventDefault();
+        keys.add(event.code);
+      } else if (event.code === 'Space' || event.code === 'KeyE') {
+        event.preventDefault();
+        if (!event.repeat) ship.interact();
+      }
+      return;
+    }
     const screen = screens.find((entry) => entry.dataset.screen === page);
     if (!screen) return;
     if (event.code === 'Escape' && !event.repeat) {
@@ -534,6 +637,9 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'KeyF' && !event.repeat) {
     event.preventDefault();
     toggleAutoAim();
+  } else if (event.code === 'KeyP' && !event.repeat && run.practice) {
+    event.preventDefault();
+    togglePracticeTools();
   } else if (movement.has(event.code) || aimKeys.has(event.code)) {
     event.preventDefault();
     if (aimKeys.has(event.code)) pointerAim = undefined;
@@ -548,6 +654,7 @@ document.addEventListener('visibilitychange', () => {
 
 function clearInput() {
   keys.clear();
+  ship.resetInput();
   if (pointer && arenaHost.hasPointerCapture(pointer.id)) arenaHost.releasePointerCapture(pointer.id);
   pointer = undefined;
 }

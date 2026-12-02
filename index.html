@@ -13,32 +13,19 @@
     </header>
 
     <main id="pages" class="page">
-      <section id="home" class="title-screen" aria-labelledby="home-title" data-screen="home">
-        <div class="title-content">
-          <img class="title-emblem" src="/CrimsonRose-Crew-logo.png" width="1254" height="1254" alt="" />
-          <h1 id="home-title" tabindex="-1">붉은장미해적단</h1>
-          <nav class="title-menu" aria-label="메인 메뉴" data-menu-entry>
-            <span class="sign-hangings" aria-hidden="true"></span>
-            <button type="button" class="title-button title-start" data-page="mode">게임 시작</button>
-            <button type="button" class="title-button" data-page="shop">상점</button>
-            <button type="button" class="title-button" data-page="equipment">장비</button>
-            <button type="button" class="title-button" data-page="settings">설정</button>
-            <button type="button" class="title-button" data-page="credits">제작자</button>
-          </nav>
-          <p class="keyboard-hint title-guide">방향키로 이동 · 스페이스바로 선택</p>
-        </div>
-      </section>
-
-      <section id="mode" class="menu-page" aria-labelledby="mode-title" data-screen="mode" hidden>
-        <div class="menu-page-heading"><h1 id="mode-title" tabindex="-1">플레이 모드 선택</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
-        <div class="mode-list" data-menu-entry>
-          <button type="button" class="menu-item" data-page="stages"><span class="menu-icon" aria-hidden="true">✷</span><span><strong>싱글 플레이</strong><small>선원 한 명으로 생존에 도전하세요.</small></span></button>
-          <button type="button" class="menu-item" disabled><span class="menu-icon" aria-hidden="true">⋈</span><span><strong>멀티 플레이</strong><small>준비 중</small></span></button>
+      <section id="home" class="ship-home" aria-labelledby="home-title" data-screen="home">
+        <h1 id="home-title">붉은장미해적단</h1>
+        <div class="ship-map">
+          <canvas id="ship-deck" width="680" height="570" tabindex="0" aria-describedby="ship-guide" aria-label="해적선 갑판. 복도 양옆에 항해실, 훈련실, 무기고, 보급실, 선장실과 항해 일지가 있습니다."></canvas>
+          <div class="ship-controls">
+            <p id="ship-guide"><span class="keyboard-hint">방향키·WASD 이동 · E·스페이스 상호작용</span><span class="touch-hint">방을 탭해 이동 · 화면을 끌어 조작</span></p>
+            <button type="button" id="ship-interact" class="primary" aria-keyshortcuts="E Space" disabled>방 안의 표식으로 이동</button>
+          </div>
         </div>
       </section>
 
       <section id="stages" class="menu-page" aria-labelledby="stages-title" data-screen="stages" hidden>
-        <div class="menu-page-heading"><h1 id="stages-title" tabindex="-1">스테이지 선택</h1><button type="button" class="secondary" data-page="mode" data-menu-back>모드 선택</button></div>
+        <div class="menu-page-heading"><h1 id="stages-title" tabindex="-1">스테이지 선택</h1><button type="button" class="secondary" data-page="home" data-menu-back>갑판으로</button></div>
         <div id="stage-list" class="stage-list" data-menu-entry></div>
       </section>
 
@@ -113,7 +100,7 @@
           <p id="lobby-stage" class="lobby-stage"></p>
           <div id="crew" class="crew" role="group" aria-label="선원 목록" data-menu-entry></div>
           <section id="sailor-details" class="sailor-details" aria-label="선원 상세" aria-live="polite"></section>
-          <button type="button" id="start" class="primary start-button"><span aria-hidden="true">✷</span> 전투 시작</button>
+          <button type="button" id="start" class="primary start-button"><span aria-hidden="true">✷</span> <span id="start-label">전투 시작</span></button>
           <p id="start-error" class="lobby-stage" role="alert" hidden></p>
         </div>
       </section>
@@ -126,6 +113,26 @@
             <strong id="hud-time" aria-label="남은 시간">01:30</strong>
             <button type="button" id="pause" class="secondary pause-button" aria-keyshortcuts="Escape" aria-label="일시정지"><span class="pause-mark" aria-hidden="true"></span></button>
           </header>
+          <section id="boss-hud" class="boss-hud" aria-label="보스 체력" hidden>
+            <div class="boss-hud-heading"><strong id="boss-name"></strong><span id="boss-phase" role="status"></span></div>
+            <div class="boss-bars">
+              <progress max="1" value="1" aria-label="1페이즈 체력"></progress>
+              <progress max="1" value="1" aria-label="2페이즈 체력"></progress>
+              <progress max="1" value="1" aria-label="3페이즈 체력"></progress>
+            </div>
+            <p id="boss-pattern" class="boss-pattern"></p>
+          </section>
+          <aside id="practice-panel" class="practice-panel" aria-label="훈련 도구" hidden>
+            <button type="button" id="practice-toggle" aria-expanded="true" aria-controls="practice-tools" aria-keyshortcuts="P">훈련 도구</button>
+            <div id="practice-tools">
+              <button type="button" data-practice="enemies">몬스터 추가</button>
+              <button type="button" data-practice="boss">보스 소환</button>
+              <button type="button" data-practice="heal">체력 회복</button>
+              <button type="button" data-practice="treasure">상자 배치</button>
+              <button type="button" data-practice="vault">숨은 보스 전장</button>
+              <p id="practice-status" role="status"></p>
+            </div>
+          </aside>
           <div class="meters">
             <progress id="health-meter" class="health" value="1" max="1" aria-label="체력"></progress>
             <progress id="xp-meter" class="experience" value="0" max="15" aria-label="레벨 1 경험치"></progress>
