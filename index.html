@@ -113,15 +113,6 @@
             <strong id="hud-time" aria-label="남은 시간">01:30</strong>
             <button type="button" id="pause" class="secondary pause-button" aria-keyshortcuts="Escape" aria-label="일시정지"><span class="pause-mark" aria-hidden="true"></span></button>
           </header>
-          <section id="boss-hud" class="boss-hud" aria-label="보스 체력" hidden>
-            <div class="boss-hud-heading"><strong id="boss-name"></strong><span id="boss-phase" role="status"></span></div>
-            <div class="boss-bars">
-              <progress max="1" value="1" aria-label="1페이즈 체력"></progress>
-              <progress max="1" value="1" aria-label="2페이즈 체력"></progress>
-              <progress max="1" value="1" aria-label="3페이즈 체력"></progress>
-            </div>
-            <p id="boss-pattern" class="boss-pattern"></p>
-          </section>
           <aside id="practice-panel" class="practice-panel" aria-label="훈련 도구" hidden>
             <button type="button" id="practice-toggle" aria-expanded="true" aria-controls="practice-tools" aria-keyshortcuts="P">훈련 도구</button>
             <div id="practice-tools">
@@ -133,9 +124,12 @@
               <p id="practice-status" role="status"></p>
             </div>
           </aside>
-          <div class="meters">
-            <progress id="health-meter" class="health" value="1" max="1" aria-label="체력"></progress>
-            <progress id="xp-meter" class="experience" value="0" max="15" aria-label="레벨 1 경험치"></progress>
+          <progress id="xp-meter" class="experience-meter" value="0" max="15" aria-label="레벨 1 경험치"></progress>
+          <div class="visually-hidden">
+            <progress id="health-meter" value="1" max="1" aria-label="체력"></progress>
+            <progress id="mana-meter" value="100" max="100" aria-label="기력"></progress>
+            <progress id="boss-health-meter" value="1" max="1" aria-label="보스 체력" hidden></progress>
+            <span id="boss-phase" role="status"></span>
           </div>
           <div id="hud-item" class="visually-hidden" role="status" aria-atomic="true"></div>
         </div>

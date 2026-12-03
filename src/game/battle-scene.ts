@@ -7,14 +7,16 @@ import { captainFrameSize, captainSideFrame, captainSlashFrames, captainSlashUrl
 import { sailors } from './characters';
 import { enemyKinds, type EnemyKind } from './enemies';
 import { fieldItemIds, fieldItems } from './field-items';
+import { guardCaptainPatterns, guardDashHalfWidth, guardSweepHalfAngle } from './guard-captain';
+import { guardAttacksKey, guardBodyScale, guardEffectFrame, guardFlashKey, guardMotionKey, guardPose, loadGuardCaptainArt } from './guard-captain-art';
 import { volleyAngle } from './guardian';
 import { gloveAngle, jesterPatterns } from './jester';
 import {
   createEnemySheet, createGroundTile, createMarkerTexture, createPickupTexture, createSailorSheet, enemyFrame, sailorFrame,
 } from './pixel-art';
 import { specialAttacks } from './special-attacks';
-import type { BattleView, Point } from './stages';
-import { enemyFlashDuration, enemyHitDuration, enemyWindup, slashHalfAngle, thrustHalfWidth, updateMeadow, type Run } from './survival';
+import { clamp, type BattleView, type Point, type Stage } from './stages';
+import { activeBoss, enemyFlashDuration, enemyHitDuration, enemyWindup, playerMaxMana, slashHalfAngle, thrustHalfWidth, updateMeadow, type Run } from './survival';
 
 type Image = Phaser.GameObjects.Image;
 type Graphics = Phaser.GameObjects.Graphics;
@@ -25,13 +27,19 @@ const meadowMarkers = [
   [1320, 2900], [2590, 1705], [3000, 2350], [3530, 2150], [4230, 1720], [5280, 1000], [5100, 3380],
 ];
 const guardianColors = { 1: 0xffad79, 2: 0xd9a9ff, 3: 0xff758c };
-const enemyScales: Record<EnemyKind, number> = { wraith: 1, runner: 1, armored: 1, gunner: 1, boss: 2.35, jester: 2.35, guardian: 3 };
+const guardCaptainHealthColors = [0xffae67, 0xf26776];
+const guardianHealthColors = Object.values(guardianColors);
+const miniBossHealthColors = [0xf17682];
+const healthPerCell = 10;
+const lowHealthRatio = .30;
+const enemyScales: Record<EnemyKind, number> = { wraith: 1, runner: 1, armored: 1, gunner: 1, boss: 2.35, jester: 2.35, 'guard-captain': 2.55, guardian: 3 };
 const inkFrame = 'ink';
 
 export class BattleScene extends Phaser.Scene {
   private run?: Run;
   private ready = false;
   private captainArt = false;
+  private guardArt?: Promise<void>;
   private ground!: Phaser.GameObjects.TileSprite;
   private landmarks!: (Graphics | Image)[];
   private border!: Graphics;
@@ -40,6 +48,7 @@ export class BattleScene extends Phaser.Scene {
   private player!: Phaser.GameObjects.Sprite;
   private playerRing!: Phaser.GameObjects.Ellipse;
   private effects!: Graphics;
+  private actorMeters!: Graphics;
   private minimap!: Graphics;
   private readonly enemies: Image[] = [];
   private readonly pickups: Image[] = [];
@@ -68,6 +77,7 @@ export class BattleScene extends Phaser.Scene {
     this.playerRing = this.add.ellipse(0, 0, 36, 16).setDepth(4);
     this.player = this.add.sprite(0, 0, `sailor-${sailors[0].id}`, 0).setScale(1.13).setDepth(5);
     this.effects = this.add.graphics().setDepth(3);
+    this.actorMeters = this.add.graphics().setDepth(6);
     this.minimap = this.add.graphics().setScrollFactor(0).setDepth(10);
     this.cameras.main.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, this.syncCamera, this);
     this.scale.on(Phaser.Scale.Events.RESIZE, this.resizeView, this);
@@ -90,6 +100,15 @@ export class BattleScene extends Phaser.Scene {
     this.scale.getParentBounds();
     this.scale.refresh();
     this.resetView(run);
+  }
+
+  async prepareStage(stage: Stage) {
+    if (stage.kind !== 'survival' || stage.miniBoss !== 'guard-captain') return;
+    this.guardArt ??= loadGuardCaptainArt(this.textures).catch((error: unknown) => {
+      this.guardArt = undefined;
+      console.warn('Could not load the guard captain art.', error);
+    });
+    await this.guardArt;
   }
 
   worldAim(pointer: Point): Point | undefined {
@@ -325,15 +344,27 @@ export class BattleScene extends Phaser.Scene {
 
   private syncActors(run: Run) {
     this.syncPlayer(run);
+    this.drawActorMeters(run);
     const reduced = this.reducedEffects();
 
     for (const [index, enemy] of run.enemies.entries()) {
+      const flashing = !reduced && enemy.hitTime > enemyHitDuration - enemyFlashDuration;
+      if (enemy.kind === 'guard-captain' && this.textures.exists(guardMotionKey)) {
+        const attack = run.guardCaptain?.attack;
+        const heading = attack ? Math.cos(attack.angle) : run.player.x - enemy.x;
+        const moving = Math.hypot(enemy.x - run.player.x, enemy.y - run.player.y) > enemy.radius + 13;
+        const pose = guardPose(attack, run.elapsed, moving);
+        this.spriteAt(this.enemies, index, flashing ? guardFlashKey : guardMotionKey, 2)
+          .setFrame(pose.frame).setPosition(enemy.x, enemy.y + 13).setOrigin(pose.originX, pose.originY)
+          .setFlipX(heading < 0).setScale(guardBodyScale);
+        continue;
+      }
       const step = Number(Math.sin(run.elapsed * 10 + enemy.id) > 0);
       const detached = enemy.kind === 'jester' && run.jester?.attack?.parts.length ? run.jester.attack.kind : undefined;
       const frame = step + (enemy.hitTime > 0 ? 2 : 0) + (detached === 'gloves' ? 4 : detached === 'boots' ? 8 : 0);
-      const flashing = !reduced && enemy.hitTime > enemyHitDuration - enemyFlashDuration;
       this.spriteAt(this.enemies, index, `enemy-${enemy.kind}`, 2)
-        .setFrame(flashing ? `flash-${frame}` : frame).setPosition(enemy.x, enemy.y).setScale(enemyScales[enemy.kind]);
+        .setFrame(flashing ? `flash-${frame}` : frame).setPosition(enemy.x, enemy.y)
+        .setOrigin(.5).setFlipX(false).setScale(enemyScales[enemy.kind]);
     }
     for (let index = run.enemies.length; index < this.enemies.length; index += 1) this.enemies[index].setVisible(false);
 
@@ -344,6 +375,45 @@ export class BattleScene extends Phaser.Scene {
       image.setPosition(pickup.x, pickup.y + bob);
     }
     for (let index = run.pickups.length; index < this.pickups.length; index += 1) this.pickups[index].setVisible(false);
+  }
+
+  private drawActorMeters(run: Run) {
+    const { player, stats } = run;
+    const g = this.actorMeters.clear();
+    const width = 54;
+    const x = Math.round(player.x - width / 2);
+    const y = Math.round(player.y + 18);
+    const cells = Math.ceil(stats.maxHealth / healthPerCell);
+    const pitch = width * healthPerCell / stats.maxHealth;
+    const gap = Math.min(1, pitch * .28);
+    const color = player.health <= stats.maxHealth * lowHealthRatio ? 0xff5368 : 0x86e2ae;
+    g.fillStyle(0x121419, .95).fillRect(x - 1, y - 1, width + 2, 13);
+    for (let index = 0; index < cells; index++) {
+      const start = index * healthPerCell;
+      const capacity = Math.min(healthPerCell, stats.maxHealth - start);
+      const fraction = clamp((player.health - start) / capacity, 0, 1);
+      const left = x + index * pitch;
+      const span = (pitch - gap) * capacity / healthPerCell;
+      g.fillStyle(0x3d4145).fillRect(left, y, span, 5);
+      if (fraction > 0) g.fillStyle(color).fillRect(left, y, span * fraction, 5);
+    }
+    g.fillStyle(0x504332).fillRect(x, y + 7, width - gap, 3);
+    g.fillStyle(0xffd464).fillRect(x, y + 7, (width - gap) * clamp(player.mana / playerMaxMana, 0, 1), 3);
+
+    const boss = activeBoss(run);
+    if (!boss) return;
+    const colors = boss.kind === 'guardian' ? guardianHealthColors
+      : boss.kind === 'guard-captain' ? guardCaptainHealthColors : miniBossHealthColors;
+    const layerHealth = boss.maxHealth / colors.length;
+    const remainingLayers = Math.min(colors.length, boss.health / layerHealth);
+    const layer = colors.length - Math.ceil(remainingLayers);
+    const fraction = remainingLayers - (colors.length - 1 - layer);
+    const barWidth = boss.kind === 'guardian' ? 96 : 76;
+    const left = Math.round(boss.x - barWidth / 2);
+    const top = Math.round(boss.y - (boss.kind === 'guard-captain' || boss.kind === 'guardian' ? 72 : 48));
+    g.fillStyle(0x1d1723).fillRect(left - 2, top - 2, barWidth + 4, 11);
+    g.fillStyle(colors[layer + 1] ?? 0x533944).fillRect(left, top, barWidth, 7);
+    g.fillStyle(colors[layer]).fillRect(left, top, barWidth * fraction, 7);
   }
 
   private drawEffects(run: Run) {
@@ -363,8 +433,14 @@ export class BattleScene extends Phaser.Scene {
       const { x, y, radius, angle } = effect;
       if (effect.kind === 'enemy-defeat') {
         if (!reduced) {
-          this.spriteAt(this.effectSprites, spriteCount++, `enemy-${effect.enemyKind}`, 4)
-            .setFrame('flash-0').setPosition(x, y).setOrigin(.5).setRotation(0).setScale(enemyScales[effect.enemyKind]).setAlpha(alpha);
+          if (effect.enemyKind === 'guard-captain' && this.textures.exists(guardFlashKey)) {
+            const pose = guardPose(undefined, 0, false);
+            this.spriteAt(this.effectSprites, spriteCount++, guardFlashKey, 4)
+              .setFrame(pose.frame).setPosition(x, y + 13).setOrigin(pose.originX, pose.originY).setRotation(0).setScale(guardBodyScale).setAlpha(alpha);
+          } else {
+            this.spriteAt(this.effectSprites, spriteCount++, `enemy-${effect.enemyKind}`, 4)
+              .setFrame('flash-0').setPosition(x, y).setOrigin(.5).setRotation(0).setScale(enemyScales[effect.enemyKind]).setAlpha(alpha);
+          }
         }
         continue;
       }
@@ -419,6 +495,7 @@ export class BattleScene extends Phaser.Scene {
       graphics.lineStyle(attack ? 5 : 2, color, alpha).strokeCircle(x, y, size);
       if (attack && !reduced) graphics.fillStyle(color, alpha * .15).fillCircle(x, y, size);
     }
+    spriteCount = this.drawGuardCaptain(run, spriteCount, reduced);
     for (let index = spriteCount; index < this.effectSprites.length; index++) this.effectSprites[index].setVisible(false);
     for (const shot of run.shots) {
       const pistol = shot.kind === 'pistol';
@@ -462,10 +539,6 @@ export class BattleScene extends Phaser.Scene {
     }
     for (const enemy of run.enemies) {
       const boss = enemy.kind === 'boss';
-      if (boss || enemy.kind === 'jester') {
-        graphics.fillStyle(0x1d1723).fillRect(enemy.x - 38, enemy.y - 48, 76, 8);
-        graphics.fillStyle(0xe96e78).fillRect(enemy.x - 37, enemy.y - 47, 74 * enemy.health / enemy.maxHealth, 6);
-      }
       if ((boss || enemy.kind === 'gunner') && enemy.shotTimer <= enemyWindup) {
         const reach = boss ? 91 : 60;
         graphics.lineStyle(2, 0xffab7e, .77)
@@ -480,6 +553,59 @@ export class BattleScene extends Phaser.Scene {
     }
     this.drawJester(run);
     this.drawGuardian(run);
+  }
+
+  private drawGuardCaptain(run: Run, spriteIndex: number, reduced: boolean) {
+    const fight = run.guardCaptain;
+    const attack = fight?.attack;
+    if (!fight || !attack) return spriteIndex;
+    const { x, y } = attack.origin;
+    const { kind, distance, angle, age } = attack;
+    const { windup, active } = guardCaptainPatterns[kind];
+    const warning = age < windup;
+    const progress = warning ? age / windup : (age - windup) / active;
+    const g = this.effects;
+
+    if (warning) {
+      const color = kind === 'rally' ? 0xffcc7c : 0xff8c65;
+      g.fillStyle(color, .13 + .25 * progress).lineStyle(2, color, .92);
+      if (kind === 'sweep') {
+        g.beginPath().moveTo(x, y).arc(x, y, distance, angle - guardSweepHalfAngle, angle + guardSweepHalfAngle)
+          .closePath().fillPath().strokePath();
+      } else if (kind === 'dash') {
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+        const endX = x + dx * distance;
+        const endY = y + dy * distance;
+        const sideX = -dy * guardDashHalfWidth;
+        const sideY = dx * guardDashHalfWidth;
+        g.beginPath().moveTo(x + sideX, y + sideY).lineTo(endX + sideX, endY + sideY)
+          .lineTo(endX - sideX, endY - sideY).lineTo(x - sideX, y - sideY).closePath().fillPath().strokePath();
+        g.lineBetween(x, y, endX, endY);
+      } else if (kind === 'slam') {
+        g.fillCircle(x, y, distance).strokeCircle(x, y, distance);
+      } else {
+        for (const point of attack.summons) g.fillCircle(point.x, point.y, 17).strokeCircle(point.x, point.y, 17);
+        g.strokeCircle(x, y, 36);
+      }
+      return spriteIndex;
+    }
+
+    const alpha = 1 - progress * .72;
+    if (reduced || !this.textures.exists(guardAttacksKey)) {
+      g.lineStyle(3, 0xffcf93, alpha);
+      if (kind === 'sweep') g.beginPath().arc(x, y, distance, angle - guardSweepHalfAngle, angle + guardSweepHalfAngle).strokePath();
+      else if (kind === 'dash') g.lineBetween(x, y, fight.enemy.x, fight.enemy.y);
+      else g.strokeCircle(x, y, kind === 'slam' ? distance : 36 + progress * 35);
+      return spriteIndex;
+    }
+
+    const sprite = this.spriteAt(this.effectSprites, spriteIndex, guardAttacksKey, 4)
+      .setFrame(guardEffectFrame(kind, progress)).setAlpha(alpha);
+    if (kind === 'dash') sprite.setPosition(fight.enemy.x, fight.enemy.y).setOrigin(.74, .5).setRotation(angle).setScale(.53);
+    else if (kind === 'sweep') sprite.setPosition(x, y).setOrigin(.10, .5).setRotation(angle).setScale(distance / 213);
+    else sprite.setPosition(x, y + 8).setOrigin(.5, .84).setRotation(0).setScale(kind === 'slam' ? distance / 137 : .62);
+    return spriteIndex + 1;
   }
 
   private drawJester(run: Run) {
@@ -589,8 +715,8 @@ export class BattleScene extends Phaser.Scene {
     for (const chest of run.pickups) {
       if (chest.kind === 'treasure' && onRadar(chest)) map.strokeRect(x + (chest.x - left) * scale - 2, y + (chest.y - top) * scale - 2, 4, 4);
     }
-    const boss = run.guardian?.enemy ?? run.jester?.enemy ?? (run.boss === 'active' && run.enemies.find((enemy) => enemy.kind === 'boss'));
-    if (boss && boss.health > 0 && onRadar(boss)) map.fillStyle(0xff827e).fillCircle(x + (boss.x - left) * scale, y + (boss.y - top) * scale, 3);
+    const boss = activeBoss(run);
+    if (boss && onRadar(boss)) map.fillStyle(0xff827e).fillCircle(x + (boss.x - left) * scale, y + (boss.y - top) * scale, 3);
     map.fillStyle(0xffeed6).fillCircle(x + (run.player.x - left) * scale, y + (run.player.y - top) * scale, 2.8);
   }
 }

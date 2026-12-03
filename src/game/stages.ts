@@ -1,4 +1,5 @@
 import type { FieldItemId } from './field-items';
+import type { MiniBossKind } from './enemies';
 
 export interface Point {
   x: number;
@@ -24,7 +25,7 @@ interface StageInfo {
   ending: { title: string; text: string };
 }
 
-type SurvivalStage = StageInfo & { kind: 'survival'; biome: Biome; duration: number; bossAt: number; miniBoss: 'boss' | 'jester' };
+type SurvivalStage = StageInfo & { kind: 'survival'; biome: Biome; duration: number; bossAt: number; miniBoss: MiniBossKind };
 type BossStage = StageInfo & { kind: 'boss' };
 export type Stage = SurvivalStage | BossStage;
 
@@ -62,7 +63,7 @@ export const survivalStages: readonly SurvivalStage[] = [
     ending: { title: '늪에 남겨진 등불', text: '선원들은 꺼져 가는 등불을 지나 무너진 요새에 닿았다.' },
   },
   {
-    ...route, id: 'ruins', number: 5, name: '무너진 망루', biome: 'ruins', clearReward: 18,
+    ...route, id: 'ruins', number: 5, name: '무너진 망루', biome: 'ruins', clearReward: 18, miniBoss: 'guard-captain',
     description: '낡은 돌벽 사이로 몰려오는 망령을 따돌리세요.',
     ending: { title: '다섯 항로의 봉인', text: '마지막 망령이 쓰러지자 망루 아래 석문에 장미 문장이 떠올랐다.' },
   },

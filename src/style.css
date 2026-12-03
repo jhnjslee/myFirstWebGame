@@ -243,30 +243,16 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 .auto-aim[aria-pressed="true"] strong { color: #8fecb7; }
 .pause-button { justify-self: end; padding-inline: .55rem; }
 .pause-mark { display: block; width: 12px; height: 14px; border-inline: 4px solid currentColor; }
-.boss-hud { position: absolute; top: calc(var(--hud-top) + 3.05rem); left: 50%; transform: translateX(-50%); width: min(34rem, calc(100% - var(--hud-right) - var(--hud-left))); }
-.boss-hud-heading { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; color: #ffe4ce; font-size: .86rem; text-shadow: 0 1px 4px #140d18; }
-.boss-hud-heading span { color: #f2c09f; font-size: .76rem; }
-.boss-bars { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; margin: .28rem 0 0; }
-.boss-bars progress { appearance: none; width: 100%; height: .53rem; border: 1px solid #77575b; border-radius: 2px; background: #211923; color: #975366; }
-.boss-bars progress[data-active="true"] { border-color: #eea384; color: #f17e80; }
-.boss-bars progress::-webkit-progress-bar { background: #211923; }
-.boss-bars progress::-webkit-progress-value { background: currentColor; }
-.boss-bars progress::-moz-progress-bar { background: currentColor; }
-.boss-pattern { margin: .27rem 0 0; min-height: 1em; color: #ffcbaf; text-align: center; font-size: .78rem; text-shadow: 0 1px 4px #100815; }
 .practice-panel { position: absolute; top: calc(var(--hud-top) + 7rem); left: var(--hud-left); width: min(8.25rem, 30vw); max-height: calc(100dvh - var(--hud-top) - 9rem); overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
 .practice-panel button { display: block; width: 100%; min-height: 40px; padding: .36rem .5rem; text-align: left; color: #ffe3b2; border: 0; border-bottom: 1px solid #74614e; background: #211b1bf2; font-size: .78rem; line-height: 1.25; }
 .practice-panel button:hover, .practice-panel button:focus-visible { color: #ffedc3; background: #4d3a2b; outline-offset: -2px; }
 .practice-panel > button { border-top: 1px solid #ba8f66; color: #f7cc90; font-weight: 800; }
 #practice-status { margin: 0; padding: .35rem .5rem; background: #211b1bf2; color: #ddc2a2; font-size: .72rem; }
 #practice-status:empty { display: none; }
-.meters { position: absolute; right: var(--hud-right); bottom: var(--hud-bottom); left: var(--hud-left); display: grid; gap: .22rem; }
-.meters progress { display: block; width: 100%; height: .53rem; appearance: none; border: 1px solid #c2a8799c; border-radius: 2px; background: #151b16; }
-.meters progress.experience { height: .36rem; }
-.meters progress::-webkit-progress-bar { background: #151b16; }
-.meters progress::-webkit-progress-value { background: var(--fill); }
-.meters progress::-moz-progress-bar { background: var(--fill); }
-.health { --fill: #e67876; }
-.experience { --fill: #78ddb7; }
+.experience-meter { position: absolute; right: var(--hud-right); bottom: var(--hud-bottom); left: var(--hud-left); display: block; width: calc(100% - var(--hud-right) - var(--hud-left)); height: .36rem; appearance: none; border: 1px solid #c2a8799c; border-radius: 2px; background: #151b16; }
+.experience-meter::-webkit-progress-bar { background: #151b16; }
+.experience-meter::-webkit-progress-value { background: #78ddb7; }
+.experience-meter::-moz-progress-bar { background: #78ddb7; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .overlay { position: absolute; z-index: 2; inset: 0; display: grid; align-items: center; align-items: safe center; justify-items: center; padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left)); overflow: auto; overscroll-behavior: contain; background: #160e0cbb; }

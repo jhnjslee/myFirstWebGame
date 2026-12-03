@@ -3,7 +3,9 @@ import { equipmentResultMarkup, equipmentSetsMarkup, equipmentShopMarkup, equipp
 import { captainFrameSize, playCaptainRoar } from './game/captain-art';
 import { sailors } from './game/characters';
 import type { BattleScene } from './game/battle-scene';
+import { isMiniBoss } from './game/enemies';
 import { equipmentSlots, findEquipment, type EquipmentId } from './game/equipment';
+import { guardCaptainName } from './game/guard-captain';
 import { guardianName } from './game/guardian';
 import { jesterName } from './game/jester';
 import { drawPortrait } from './game/pixel-art';
@@ -11,7 +13,7 @@ import { buyEquipment, buyUpgrade, maxShopLevel, profileKey, readProfile, shopIt
 import { enableSound, playCue, playEnemyHits } from './game/sound';
 import { specialAttacks, specialLimit } from './game/special-attacks';
 import { bossStage, stages, stageUnlocked, survivalStages, type BattleView, type Point, type Stage } from './game/stages';
-import { advanceRun, createRun, pickUpgrade, practiceCommand, xpRequired, type Run } from './game/survival';
+import { activeBoss, advanceRun, createRun, pickUpgrade, playerMaxMana, practiceCommand, xpRequired, type Run } from './game/survival';
 import { handleMenuKey, menuControls, menuEntry, replaceMenuList } from './menu-input';
 import { mountShip } from './ship-ui';
 
@@ -49,18 +51,16 @@ const autoAimLabel = autoAimButton.querySelector('strong')!;
 const hudTime = document.querySelector<HTMLElement>('#hud-time')!;
 const hudItem = document.querySelector<HTMLElement>('#hud-item')!;
 const hpMeter = document.querySelector<HTMLProgressElement>('#health-meter')!;
+const manaMeter = document.querySelector<HTMLProgressElement>('#mana-meter')!;
 const xpMeter = document.querySelector<HTMLProgressElement>('#xp-meter')!;
-const bossHud = document.querySelector<HTMLElement>('#boss-hud')!;
-const bossName = document.querySelector<HTMLElement>('#boss-name')!;
+const bossHealthMeter = document.querySelector<HTMLProgressElement>('#boss-health-meter')!;
 const bossPhase = document.querySelector<HTMLElement>('#boss-phase')!;
-const bossPattern = document.querySelector<HTMLElement>('#boss-pattern')!;
-const bossMeters = [...bossHud.querySelectorAll('progress')];
 const practicePanel = document.querySelector<HTMLElement>('#practice-panel')!;
 const practiceToggle = document.querySelector<HTMLButtonElement>('#practice-toggle')!;
 const practiceTools = document.querySelector<HTMLElement>('#practice-tools')!;
 const practiceStatus = document.querySelector<HTMLElement>('#practice-status')!;
 const practiceVault = document.querySelector<HTMLButtonElement>('[data-practice="vault"]')!;
-bossName.textContent = guardianName;
+manaMeter.max = playerMaxMana;
 
 let selected = sailors[0];
 let selectedStage = stages[0];
@@ -140,6 +140,8 @@ function stageObjective(stage: Stage) {
   return stage.kind === 'boss' ? '심해의 문지기 처치' : `${stage.duration}초 생존`;
 }
 
+const miniBossNames = { boss: '중간 보스', jester: jesterName, 'guard-captain': guardCaptainName };
+
 function renderStages() {
   stagesTitle.textContent = practiceMode ? '훈련 전장 선택' : '스테이지 선택';
   const markup = stages.map((stage) => {
@@ -149,7 +151,7 @@ function renderStages() {
     const gateProgress = gate && survivalStages.filter((entry) => profile.clearedStages.includes(entry.id)).length;
     const title = gate && !practiceMode ? (unlocked ? '열린 석문' : '봉인된 석문') : stageLabel(stage);
     const description = gate && !practiceMode ? (unlocked ? '장미 문장이 드러난 문 안으로 들어갑니다.' : `1~5탄 클리어 · ${gateProgress}/5`) : stage.description;
-    const details = practiceMode ? (gate ? `${guardianName} 소환 가능` : '일반 몬스터와 중간 보스 소환 가능')
+    const details = practiceMode ? (gate ? `${guardianName} 소환 가능` : `일반 몬스터와 ${miniBossNames[stage.miniBoss]} 소환 가능`)
       : unlocked ? `${stageObjective(stage)} · 클리어 보상 ${stage.clearReward}코인${cleared ? ' · 클리어 완료' : ''}`
       : gate ? '' : `${stage.number - 1}탄까지 클리어하면 열립니다.`;
     return `<article class="stage-card${gate ? ' boss-gate' : ''}" data-unlocked="${unlocked}">
@@ -367,6 +369,7 @@ async function startRun() {
     battle ??= await (battleRequest ??= import('./game/battle-scene').then(({ mountBattle }) => (
       mountBattle(arenaHost, stepBattle, () => profile.settings.reducedEffects)
     )));
+    if (run === active) await battle.prepareStage(active.stage);
     if (run === active) {
       active.phase = 'playing';
       battle.setRun(active);
@@ -392,12 +395,13 @@ function renderHud(active: Run) {
   const remaining = !active.practice && active.stage.kind === 'survival' ? active.stage.duration - active.elapsed : undefined;
   const time = timeLabel(remaining ?? active.elapsed);
   const fight = active.guardian;
-  const pattern = fight && (fight.transition > 0 ? '페이즈 전환' : fight.attack?.pattern.name ?? '');
+  const boss = activeBoss(active);
   const health = Math.ceil(active.player.health);
+  const { mana } = active.player;
   const { stats, xp, level } = active;
   const notice = active.itemNotice && active.elapsed < active.itemNotice.until ? active.itemNotice.text : '';
   if (hudItem.textContent !== notice) hudItem.textContent = notice;
-  const view = `${time}:${health}:${stats.maxHealth}:${xp}:${level}:${fight?.phase}:${fight?.enemy.health}:${pattern}`;
+  const view = `${time}:${health}:${stats.maxHealth}:${mana}:${xp}:${level}:${boss?.kind}:${boss?.health}:${fight?.phase}`;
   if (view === lastHud) return;
   lastHud = view;
 
@@ -406,20 +410,19 @@ function renderHud(active: Run) {
   hudTime.setAttribute('aria-label', `${remaining === undefined ? '경과 시간' : '남은 시간'} ${time}`);
   hpMeter.max = stats.maxHealth;
   hpMeter.value = health;
+  manaMeter.value = mana;
   xpMeter.max = required;
   xpMeter.value = xp;
   xpMeter.setAttribute('aria-label', `레벨 ${level} 경험치`);
-  bossHud.hidden = !fight;
-  if (fight) {
-    const phaseLabel = `페이즈 ${fight.phase}/3`;
-    if (bossPhase.textContent !== phaseLabel) bossPhase.textContent = phaseLabel;
-    bossPattern.textContent = pattern ?? '';
-    for (const [index, meter] of bossMeters.entries()) {
-      meter.max = fight.enemy.maxHealth / 3;
-      meter.value = Math.max(0, fight.enemy.health - (2 - index) * meter.max);
-      meter.dataset.active = String(fight.phase === index + 1);
-    }
+  bossHealthMeter.hidden = !boss;
+  if (boss) {
+    const name = isMiniBoss(boss.kind) ? miniBossNames[boss.kind] : guardianName;
+    bossHealthMeter.max = boss.maxHealth;
+    bossHealthMeter.value = boss.health;
+    bossHealthMeter.setAttribute('aria-label', `${name} 체력`);
   }
+  const phaseLabel = boss && fight ? `${guardianName} 페이즈 ${fight.phase}/3` : '';
+  if (bossPhase.textContent !== phaseLabel) bossPhase.textContent = phaseLabel;
 }
 
 function renderPhase(active: Run) {
@@ -466,7 +469,7 @@ function renderPhase(active: Run) {
     const cleared = active.phase === 'survived';
     const celebrating = cleared && active.sailor.id === 'captain';
     const title = active.practice ? '훈련 종료' : cleared ? (active.stage.kind === 'boss' ? '심해의 문지기 격파' : `${active.stage.number}탄 클리어`) : '전투 종료';
-    const miniBossName = active.stage.kind === 'survival' && active.stage.miniBoss === 'jester' ? jesterName : '중간 보스';
+    const miniBossName = active.stage.kind === 'survival' ? miniBossNames[active.stage.miniBoss] : '중간 보스';
     const gateOpened = cleared && active.stage.number === 5 && survivalStages.slice(0, -1).every((stage) => profile.clearedStages.includes(stage.id));
     overlay.innerHTML = `<div class="overlay-panel">
       ${celebrating ? `<canvas class="victory-sprite" width="${captainFrameSize}" height="${captainFrameSize}" aria-hidden="true"></canvas>` : ''}

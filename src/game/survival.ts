@@ -1,8 +1,9 @@
 import type { Sailor, Stats } from './characters';
-import { enemyTraits, enemyWave, type EnemyKind } from './enemies';
+import { enemyTraits, enemyWave, isMiniBoss, type EnemyKind } from './enemies';
 import { rollChestEquipment, rollEquipmentDrop, type EquipmentId, type WeaponAttack, type WeaponKind } from './equipment';
 import { fieldItemIds, fieldItems, type FieldItemId } from './field-items';
 import { createGuardianFight, damageGuardian, stepGuardian, type GuardianFight } from './guardian';
+import { createGuardCaptainFight, guardCaptainName, stepGuardCaptain, type GuardCaptainFight } from './guard-captain';
 import { createJesterFight, stepJester, type JesterFight } from './jester';
 import { specialChoices, stepSpecials, type SpecialArc, type SpecialShot, type SpecialSlot, type SpecialZone } from './special-attacks';
 import { clamp, type BattleView, type Point, type Stage } from './stages';
@@ -16,6 +17,7 @@ const treasureEquipmentChance = .12;
 export const enemyWindup = .48;
 export const enemyHitDuration = .13;
 export const enemyFlashDuration = .05;
+export const playerMaxMana = 100;
 const knockbackDuration = .12;
 const maximumKnockback = 68;
 const weaponKnockback = { thrust: 5, slash: 9, wave: 14, anchor: 37, pistol: 8, pellet: 5 } as const;
@@ -60,7 +62,7 @@ export interface Run {
   practice: boolean;
   stats: Stats;
   weaponKind: WeaponKind;
-  player: Point & { health: number; direction: number; moving: boolean; facingLeft: boolean; hurtTime: number };
+  player: Point & { health: number; mana: number; direction: number; moving: boolean; facingLeft: boolean; hurtTime: number };
   phase: Phase;
   elapsed: number;
   attackTimer: number;
@@ -86,6 +88,7 @@ export interface Run {
   world?: MeadowWorld;
   boss?: 'pending' | 'active' | 'defeated';
   guardian?: GuardianFight;
+  guardCaptain?: GuardCaptainFight;
   jester?: JesterFight;
   enemies: Enemy[];
   pickups: Pickup[];
@@ -102,7 +105,7 @@ export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats;
   const y = stage.height / 2;
   const run: Run = {
     sailor, stage, practice, stats: { ...stats }, weaponKind: weapon?.kind ?? 'sword',
-    player: { x, y: stage.kind === 'boss' ? y + 40 : y, health: stats.maxHealth, direction: stage.kind === 'boss' ? -Math.PI / 2 : 0, moving: false, facingLeft: false, hurtTime: 0 },
+    player: { x, y: stage.kind === 'boss' ? y + 40 : y, health: stats.maxHealth, mana: playerMaxMana, direction: stage.kind === 'boss' ? -Math.PI / 2 : 0, moving: false, facingLeft: false, hurtTime: 0 },
     phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, nextTreasureAt: treasureInterval, kills: 0, enemyHits: 0, rewardCoins: 0, xp: 0, level: 1,
     collectedEquipment: [], excludedEquipment: new Set(ownedEquipment), magnetUntil: 0,
     choices: [], choiceSerial: 0, treasureChoices: 0, specials: [], specialShots: [], specialZones: [], specialArcs: [],
@@ -127,6 +130,11 @@ export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats;
 
 export function xpRequired(level: number) {
   return 15 + (level - 1) * 9;
+}
+
+export function activeBoss(run: Run) {
+  const boss = run.guardian?.enemy ?? (run.boss === 'active' ? run.enemies.find((enemy) => isMiniBoss(enemy.kind)) : undefined);
+  return boss && boss.health > 0 ? boss : undefined;
 }
 
 export function actualDamage(run: Run) {
@@ -199,6 +207,11 @@ export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point,
       spawnTreasure(run, view);
     }
     if (run.jester) stepJester(run.jester, run.player, dt, (damage) => hurtPlayer(run, damage));
+    if (run.guardCaptain) stepGuardCaptain(run.guardCaptain, run.player, dt, {
+      blocked: (point, radius) => blocked(run.world, point.x, point.y, radius),
+      hurt: (damage) => hurtPlayer(run, damage),
+      summon: (point, kind) => addEnemy(run, point.x, point.y, kind),
+    });
   } else {
     stepGuardian(run, dt, ({ x, y, kind }) => addEnemy(run, x, y, kind));
   }
@@ -264,7 +277,7 @@ export function updateMeadow(run: Run, view?: BattleView) {
   const height = view && view.height > 0 ? view.height : 600;
   const { x, y } = run.player;
   if (!syncMeadow(world, { x: x - width / 2, y: y - height / 2, width, height })) return;
-  run.enemies = run.enemies.filter((enemy) => enemy.kind === 'boss' || enemy.kind === 'jester' || inMeadow(world, enemy));
+  run.enemies = run.enemies.filter((enemy) => isMiniBoss(enemy.kind) || inMeadow(world, enemy));
   run.pickups = run.pickups.filter((pickup) => inMeadow(world, pickup));
   run.hostileShots = run.hostileShots.filter((shot) => inMeadow(world, shot));
 }
@@ -370,6 +383,7 @@ function spawnBoss(run: Run, view?: BattleView) {
   if (!spawn) return false;
   const enemy = addEnemy(run, spawn.x, spawn.y, kind);
   if (kind === 'jester') run.jester = createJesterFight(enemy);
+  if (kind === 'guard-captain') run.guardCaptain = createGuardCaptainFight(enemy);
   run.boss = 'active';
   return true;
 }
@@ -392,7 +406,10 @@ export function practiceCommand(run: Run, command: string) {
   }
   if (command === 'boss') {
     if (run.boss === 'active' || (run.guardian?.enemy.health ?? 0) > 0) return '보스가 이미 전장에 있습니다.';
-    if (run.stage.kind === 'survival') return spawnBoss(run) ? '중간 보스 소환' : '소환할 공간이 없습니다.';
+    if (run.stage.kind === 'survival') {
+      if (!spawnBoss(run)) return '소환할 공간이 없습니다.';
+      return run.stage.miniBoss === 'guard-captain' ? `${guardCaptainName} 소환` : '중간 보스 소환';
+    }
     const position = nearbyOpenGround(run, 144, enemyTraits.guardian.radius, -Math.PI / 2);
     if (!position) return '소환할 공간이 없습니다.';
     run.guardian = createGuardianFight(addEnemy(run, position.x, position.y, 'guardian'));
@@ -415,7 +432,8 @@ function moveEnemies(run: Run, dt: number) {
     const guardian = enemy.kind === 'guardian' ? run.guardian : undefined;
     enemy.hitTime = Math.max(0, enemy.hitTime - dt);
     enemy.slowTime = Math.max(0, enemy.slowTime - dt);
-    if (guardian && guardian.transition > 0) continue;
+    const guardCaptain = enemy.kind === 'guard-captain';
+    if ((guardian && guardian.transition > 0) || (guardCaptain && run.guardCaptain?.attack)) continue;
     const pushedSeconds = Math.min(dt, enemy.knockback?.time ?? 0);
     if (pushedSeconds > 0) stepKnockback(run, enemy, pushedSeconds);
     const dx = player.x - enemy.x;
@@ -429,6 +447,7 @@ function moveEnemies(run: Run, dt: number) {
       else enemy.shotTimer = Math.max(enemy.shotTimer, enemyWindup + dt);
     }
     if (distance <= border) {
+      if (guardCaptain) continue;
       const damage = 11 + enemyTraits[enemy.kind].damage + (guardian ? (guardian.phase - 1) * 3 : Math.floor(Math.min(run.elapsed, 90) / 25) * 2);
       if (hurtPlayer(run, damage)) pushEnemy(run, enemy, -dx / (distance || 1) * 20, -dy / (distance || 1) * 20);
       continue;
@@ -533,7 +552,7 @@ function hit(run: Run, enemy: Enemy, damage: number, dx: number, dy: number, dis
     run.effects.push({ kind: 'enemy-defeat', enemyKind: enemy.kind, x: enemy.x, y: enemy.y, radius: enemy.radius, angle: 0, time: 0, duration: enemyFlashDuration });
     return;
   }
-  if ((guardian?.transition ?? 0) > 0) return;
+  if ((guardian?.transition ?? 0) > 0 || (run.guardCaptain?.enemy === enemy && run.guardCaptain.attack)) return;
   const length = Math.hypot(dx, dy);
   const weight = enemyTraits[enemy.kind].knockback;
   const x = (enemy.knockback?.x ?? 0) + (length > 0 ? dx / length : Math.cos(run.player.direction)) * distance * weight;
@@ -623,9 +642,10 @@ function dropLoot(run: Run) {
     if (enemy.health > 0) return true;
     run.kills += 1;
     if (enemy.kind === 'guardian') return false;
-    if (enemy.kind === 'boss' || enemy.kind === 'jester') {
+    if (isMiniBoss(enemy.kind)) {
       run.boss = 'defeated';
       if (enemy.kind === 'jester') run.jester = undefined;
+      if (enemy.kind === 'guard-captain') run.guardCaptain = undefined;
       const chest = openGround(run.world, enemy, 14) ?? run.player;
       run.pickups.push({ x: chest.x, y: chest.y, kind: 'treasure' });
     }
