@@ -103,7 +103,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   async prepareStage(stage: Stage) {
-    if (stage.kind !== 'survival' || stage.miniBoss !== 'guard-captain') return;
+    if (stage.kind !== 'survival' || stage.finalBoss !== 'guard-captain') return;
     this.guardArt ??= loadGuardCaptainArt(this.textures).catch((error: unknown) => {
       this.guardArt = undefined;
       console.warn('Could not load the guard captain art.', error);

@@ -11,10 +11,10 @@ export const enemyTraits = {
 
 export type EnemyKind = keyof typeof enemyTraits;
 export const enemyKinds = Object.keys(enemyTraits) as EnemyKind[];
-export type MiniBossKind = 'boss' | 'jester' | 'guard-captain';
+export type MiniBossKind = 'boss' | 'jester';
 
 export function isMiniBoss(kind: EnemyKind): kind is MiniBossKind {
-  return kind === 'boss' || kind === 'jester' || kind === 'guard-captain';
+  return kind === 'boss' || kind === 'jester';
 }
 
 const waves: readonly { from: number; interval: number; group: number; kinds: readonly EnemyKind[] }[] = [

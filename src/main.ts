@@ -60,6 +60,7 @@ const practiceToggle = document.querySelector<HTMLButtonElement>('#practice-togg
 const practiceTools = document.querySelector<HTMLElement>('#practice-tools')!;
 const practiceStatus = document.querySelector<HTMLElement>('#practice-status')!;
 const practiceVault = document.querySelector<HTMLButtonElement>('[data-practice="vault"]')!;
+const practiceMiniBoss = document.querySelector<HTMLButtonElement>('[data-practice="mini-boss"]')!;
 manaMeter.max = playerMaxMana;
 
 let selected = sailors[0];
@@ -137,10 +138,11 @@ function stageLabel(stage: Stage) {
 }
 
 function stageObjective(stage: Stage) {
-  return stage.kind === 'boss' ? '심해의 문지기 처치' : `${stage.duration}초 생존`;
+  if (stage.kind === 'boss') return `${guardianName} 처치`;
+  return `${stage.duration}초 생존${stage.finalBoss ? ` 후 ${guardCaptainName} 격파` : ''}`;
 }
 
-const miniBossNames = { boss: '중간 보스', jester: jesterName, 'guard-captain': guardCaptainName };
+const miniBossNames = { boss: '중간 보스', jester: jesterName };
 
 function renderStages() {
   stagesTitle.textContent = practiceMode ? '훈련 전장 선택' : '스테이지 선택';
@@ -151,7 +153,8 @@ function renderStages() {
     const gateProgress = gate && survivalStages.filter((entry) => profile.clearedStages.includes(entry.id)).length;
     const title = gate && !practiceMode ? (unlocked ? '열린 석문' : '봉인된 석문') : stageLabel(stage);
     const description = gate && !practiceMode ? (unlocked ? '장미 문장이 드러난 문 안으로 들어갑니다.' : `1~5탄 클리어 · ${gateProgress}/5`) : stage.description;
-    const details = practiceMode ? (gate ? `${guardianName} 소환 가능` : `일반 몬스터와 ${miniBossNames[stage.miniBoss]} 소환 가능`)
+    const details = practiceMode ? (gate ? `${guardianName} 소환 가능`
+      : `일반 몬스터와 ${miniBossNames[stage.miniBoss]}${stage.finalBoss ? `·${guardCaptainName}` : ''} 소환 가능`)
       : unlocked ? `${stageObjective(stage)} · 클리어 보상 ${stage.clearReward}코인${cleared ? ' · 클리어 완료' : ''}`
       : gate ? '' : `${stage.number - 1}탄까지 클리어하면 열립니다.`;
     return `<article class="stage-card${gate ? ' boss-gate' : ''}" data-unlocked="${unlocked}">
@@ -358,6 +361,7 @@ async function startRun() {
   practiceToggle.setAttribute('aria-expanded', 'true');
   practiceStatus.textContent = '';
   practiceVault.hidden = active.stage.kind === 'boss';
+  practiceMiniBoss.hidden = active.stage.kind !== 'survival' || !active.stage.finalBoss;
   startError.hidden = true;
   clearInput();
   showPage('game');
@@ -392,8 +396,10 @@ function timeLabel(seconds: number) {
 }
 
 function renderHud(active: Run) {
-  const remaining = !active.practice && active.stage.kind === 'survival' ? active.stage.duration - active.elapsed : undefined;
-  const time = timeLabel(remaining ?? active.elapsed);
+  const { stage } = active;
+  const remaining = !active.practice && stage.kind === 'survival' ? stage.duration - active.elapsed : undefined;
+  const finale = stage.kind === 'survival' && stage.finalBoss && remaining !== undefined && remaining <= 0;
+  const time = finale ? 'BOSS' : timeLabel(remaining ?? active.elapsed);
   const fight = active.guardian;
   const boss = activeBoss(active);
   const health = Math.ceil(active.player.health);
@@ -407,7 +413,7 @@ function renderHud(active: Run) {
 
   const required = xpRequired(level);
   hudTime.textContent = time;
-  hudTime.setAttribute('aria-label', `${remaining === undefined ? '경과 시간' : '남은 시간'} ${time}`);
+  hudTime.setAttribute('aria-label', finale ? `${guardCaptainName} 전투` : `${remaining === undefined ? '경과 시간' : '남은 시간'} ${time}`);
   hpMeter.max = stats.maxHealth;
   hpMeter.value = health;
   manaMeter.value = mana;
@@ -416,7 +422,7 @@ function renderHud(active: Run) {
   xpMeter.setAttribute('aria-label', `레벨 ${level} 경험치`);
   bossHealthMeter.hidden = !boss;
   if (boss) {
-    const name = isMiniBoss(boss.kind) ? miniBossNames[boss.kind] : guardianName;
+    const name = isMiniBoss(boss.kind) ? miniBossNames[boss.kind] : boss.kind === 'guard-captain' ? guardCaptainName : guardianName;
     bossHealthMeter.max = boss.maxHealth;
     bossHealthMeter.value = boss.health;
     bossHealthMeter.setAttribute('aria-label', `${name} 체력`);
@@ -474,7 +480,7 @@ function renderPhase(active: Run) {
     overlay.innerHTML = `<div class="overlay-panel">
       ${celebrating ? `<canvas class="victory-sprite" width="${captainFrameSize}" height="${captainFrameSize}" aria-hidden="true"></canvas>` : ''}
       <h2 id="overlay-title" class="overlay-title">${title}</h2>
-      <p class="overlay-subtitle">생존 ${timeLabel(active.elapsed)} · Lv. ${active.level} · 처치 ${active.kills}${active.practice ? '<br />훈련 보상은 이번 전투에만 적용됩니다.' : `<br />지갑에 코인 ${active.rewardCoins}개 획득${cleared ? ` · 클리어 보상 ${active.stage.clearReward}개 포함` : ''}`}${active.boss === 'defeated' ? `<br />${miniBossName} 처치` : ''}</p>
+      <p class="overlay-subtitle">생존 ${timeLabel(active.elapsed)} · Lv. ${active.level} · 처치 ${active.kills}${active.practice ? '<br />훈련 보상은 이번 전투에만 적용됩니다.' : `<br />지갑에 코인 ${active.rewardCoins}개 획득${cleared ? ` · 클리어 보상 ${active.stage.clearReward}개 포함` : ''}`}${active.boss === 'defeated' ? `<br />${miniBossName} 처치` : ''}${active.finalBoss === 'defeated' ? `<br />${guardCaptainName} 격파` : ''}</p>
       ${gateOpened ? '<p class="overlay-subtitle">스테이지 선택에서 석문이 열렸습니다.</p>' : ''}
       ${active.practice ? '' : `<div class="result-equipment" id="result-equipment" role="status">${active.collectedEquipment.length ? '<p>장비 상자를 여는 중…</p>' : equipmentResultMarkup([])}</div>`}
       <div class="overlay-actions">${cleared ? '<button class="primary" type="button" data-action="ending">엔딩 보기</button>' : '<button class="primary" type="button" data-action="retry">다시 도전</button>'}<button class="secondary" type="button" data-page="stages">스테이지 선택</button><button class="secondary" type="button" data-page="equipment">장비 보관함</button><button class="secondary" type="button" data-page="shop">상점으로</button><button class="secondary" type="button" data-page="home">홈으로</button></div>

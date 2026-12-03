@@ -25,7 +25,14 @@ interface StageInfo {
   ending: { title: string; text: string };
 }
 
-type SurvivalStage = StageInfo & { kind: 'survival'; biome: Biome; duration: number; bossAt: number; miniBoss: MiniBossKind };
+type SurvivalStage = StageInfo & {
+  kind: 'survival';
+  biome: Biome;
+  duration: number;
+  bossAt: number;
+  miniBoss: MiniBossKind;
+  finalBoss?: 'guard-captain';
+};
 type BossStage = StageInfo & { kind: 'boss' };
 export type Stage = SurvivalStage | BossStage;
 
@@ -40,11 +47,11 @@ const route = {
 
 export const survivalStages: readonly SurvivalStage[] = [
   {
-    ...route, id: 'meadow', number: 1, name: '안개 너머의 초원', biome: 'meadow', clearReward: 10, miniBoss: 'jester',
-    description: '군도에 도착한 선원들이 처음 밟은 땅. 몰려드는 망령을 피하며 새벽까지 버티세요.',
+    ...route, id: 'meadow', number: 1, name: '안개 너머의 초원', biome: 'meadow', clearReward: 10, miniBoss: 'jester', finalBoss: 'guard-captain',
+    description: '망령을 피하며 새벽까지 버티고, 초원을 지키는 경비대장을 쓰러뜨리세요.',
     ending: {
       title: '초원에 새벽이 왔다',
-      text: '길 잃은 망령들이 새벽 안개 속으로 사라졌다. 선원들은 언덕 위에 붉은 장미 깃발을 꽂고, 여기서 살아 돌아온 첫 항해를 기록했다.',
+      text: '경비대장이 쓰러지자 새벽 안개가 걷혔다. 선원들은 언덕 위에 붉은 장미 깃발을 꽂고 첫 항해를 기록했다.',
     },
   },
   {
@@ -63,7 +70,7 @@ export const survivalStages: readonly SurvivalStage[] = [
     ending: { title: '늪에 남겨진 등불', text: '선원들은 꺼져 가는 등불을 지나 무너진 요새에 닿았다.' },
   },
   {
-    ...route, id: 'ruins', number: 5, name: '무너진 망루', biome: 'ruins', clearReward: 18, miniBoss: 'guard-captain',
+    ...route, id: 'ruins', number: 5, name: '무너진 망루', biome: 'ruins', clearReward: 18,
     description: '낡은 돌벽 사이로 몰려오는 망령을 따돌리세요.',
     ending: { title: '다섯 항로의 봉인', text: '마지막 망령이 쓰러지자 망루 아래 석문에 장미 문장이 떠올랐다.' },
   },

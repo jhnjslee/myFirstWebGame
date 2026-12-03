@@ -87,6 +87,7 @@ export interface Run {
   passiveUpgrades: Set<string>;
   world?: MeadowWorld;
   boss?: 'pending' | 'active' | 'defeated';
+  finalBoss?: 'active' | 'defeated';
   guardian?: GuardianFight;
   guardCaptain?: GuardCaptainFight;
   jester?: JesterFight;
@@ -133,7 +134,7 @@ export function xpRequired(level: number) {
 }
 
 export function activeBoss(run: Run) {
-  const boss = run.guardian?.enemy ?? (run.boss === 'active' ? run.enemies.find((enemy) => isMiniBoss(enemy.kind)) : undefined);
+  const boss = run.guardian?.enemy ?? run.guardCaptain?.enemy ?? (run.boss === 'active' ? run.enemies.find((enemy) => isMiniBoss(enemy.kind)) : undefined);
   return boss && boss.health > 0 ? boss : undefined;
 }
 
@@ -195,16 +196,22 @@ export function pickUpgrade(run: Run, upgradeId: string) {
 export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point, aimDirection?: Point, view?: BattleView, autoAim = false) {
   run.enemyHits = 0;
   if (run.phase !== 'playing') return;
-  const remaining = !run.practice && run.stage.kind === 'survival' ? run.stage.duration - run.elapsed : Infinity;
+  const { stage } = run;
+  const timed = !run.practice && stage.kind === 'survival' && run.elapsed < stage.duration;
+  const remaining = timed ? stage.duration - run.elapsed : Infinity;
   const dt = Math.max(0, Math.min(seconds, 0.045, remaining));
   run.elapsed += dt;
   movePlayer(run, dt, input);
   updateMeadow(run, view);
-  if (run.stage.kind === 'survival') {
+  if (stage.kind === 'survival') {
     if (!run.practice) {
-      spawnWave(run, dt, view);
-      spawnBoss(run, view);
-      spawnTreasure(run, view);
+      if (stage.finalBoss && run.elapsed >= stage.duration) {
+        if (!run.finalBoss) spawnFinalBoss(run, stage.finalBoss, view);
+      } else {
+        spawnWave(run, dt, view);
+        spawnMiniBoss(run, view);
+        spawnTreasure(run, view);
+      }
     }
     if (run.jester) stepJester(run.jester, run.player, dt, (damage) => hurtPlayer(run, damage));
     if (run.guardCaptain) stepGuardCaptain(run.guardCaptain, run.player, dt, {
@@ -236,7 +243,7 @@ export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point,
   stepSpecials(run, dt, (enemy, damage, dx, dy, distance) => hit(run, enemy, damage, dx, dy, distance));
   dropLoot(run);
   collectLoot(run, dt);
-  if (run.practice || run.guardian?.enemy.health !== 0) offerChoice(run);
+  if (run.practice || (run.guardian?.enemy.health !== 0 && run.finalBoss !== 'defeated')) offerChoice(run);
   finishStage(run);
 }
 
@@ -259,7 +266,10 @@ function nearestVisibleEnemy(run: Run, view?: BattleView) {
 
 function finishStage(run: Run) {
   if (run.phase !== 'playing' || run.practice) return;
-  if (run.stage.kind === 'survival' ? run.elapsed < run.stage.duration : run.guardian?.enemy.health !== 0) return;
+  const { stage } = run;
+  const cleared = stage.kind === 'boss' ? run.guardian?.enemy.health === 0
+    : run.elapsed >= stage.duration && (!stage.finalBoss || run.finalBoss === 'defeated');
+  if (!cleared) return;
   run.phase = 'survived';
   run.rewardCoins += run.stage.clearReward;
 }
@@ -277,7 +287,7 @@ export function updateMeadow(run: Run, view?: BattleView) {
   const height = view && view.height > 0 ? view.height : 600;
   const { x, y } = run.player;
   if (!syncMeadow(world, { x: x - width / 2, y: y - height / 2, width, height })) return;
-  run.enemies = run.enemies.filter((enemy) => isMiniBoss(enemy.kind) || inMeadow(world, enemy));
+  run.enemies = run.enemies.filter((enemy) => isMiniBoss(enemy.kind) || enemy.kind === 'guard-captain' || inMeadow(world, enemy));
   run.pickups = run.pickups.filter((pickup) => inMeadow(world, pickup));
   run.hostileShots = run.hostileShots.filter((shot) => inMeadow(world, shot));
 }
@@ -374,17 +384,34 @@ function nearbyOpenGround(run: Run, distance: number, radius: number, rotation =
   }
 }
 
-function spawnBoss(run: Run, view?: BattleView) {
+function bossSpawnPoint(run: Run, kind: EnemyKind, view?: BattleView) {
+  const range = view && view.width > 0 && view.height > 0 ? clamp(Math.min(view.width, view.height) * .42, 118, 235) : run.practice ? 142 : 215;
+  return nearbyOpenGround(run, range, enemyTraits[kind].radius, run.practice ? -Math.PI / 2 : undefined);
+}
+
+function spawnMiniBoss(run: Run, view?: BattleView) {
   if (run.stage.kind !== 'survival' || run.boss === 'active') return false;
   if (!run.practice && (run.boss !== 'pending' || run.elapsed < run.stage.bossAt)) return false;
-  const range = view && view.width > 0 && view.height > 0 ? clamp(Math.min(view.width, view.height) * .42, 118, 235) : run.practice ? 142 : 215;
   const kind = run.stage.miniBoss;
-  const spawn = nearbyOpenGround(run, range, enemyTraits[kind].radius, run.practice ? -Math.PI / 2 : undefined);
+  const spawn = bossSpawnPoint(run, kind, view);
   if (!spawn) return false;
   const enemy = addEnemy(run, spawn.x, spawn.y, kind);
   if (kind === 'jester') run.jester = createJesterFight(enemy);
-  if (kind === 'guard-captain') run.guardCaptain = createGuardCaptainFight(enemy);
   run.boss = 'active';
+  return true;
+}
+
+function spawnFinalBoss(run: Run, kind: 'guard-captain', view?: BattleView) {
+  const spawn = bossSpawnPoint(run, kind, view);
+  if (!spawn) return false;
+  if (!run.practice) {
+    run.enemies.length = 0;
+    run.hostileShots.length = 0;
+    run.jester = undefined;
+    if (run.boss !== 'defeated') run.boss = undefined;
+  }
+  run.guardCaptain = createGuardCaptainFight(addEnemy(run, spawn.x, spawn.y, kind));
+  run.finalBoss = 'active';
   return true;
 }
 
@@ -404,11 +431,13 @@ export function practiceCommand(run: Run, command: string) {
     }
     return spawned ? `몬스터 ${spawned}마리 소환` : '소환할 공간이 없습니다.';
   }
-  if (command === 'boss') {
-    if (run.boss === 'active' || (run.guardian?.enemy.health ?? 0) > 0) return '보스가 이미 전장에 있습니다.';
+  if (command === 'boss' || command === 'mini-boss') {
+    if (activeBoss(run)) return '보스가 이미 전장에 있습니다.';
     if (run.stage.kind === 'survival') {
-      if (!spawnBoss(run)) return '소환할 공간이 없습니다.';
-      return run.stage.miniBoss === 'guard-captain' ? `${guardCaptainName} 소환` : '중간 보스 소환';
+      if (command === 'boss' && run.stage.finalBoss) {
+        return spawnFinalBoss(run, run.stage.finalBoss) ? `${guardCaptainName} 소환` : '소환할 공간이 없습니다.';
+      }
+      return spawnMiniBoss(run) ? '중간 보스 소환' : '소환할 공간이 없습니다.';
     }
     const position = nearbyOpenGround(run, 144, enemyTraits.guardian.radius, -Math.PI / 2);
     if (!position) return '소환할 공간이 없습니다.';
@@ -642,10 +671,15 @@ function dropLoot(run: Run) {
     if (enemy.health > 0) return true;
     run.kills += 1;
     if (enemy.kind === 'guardian') return false;
-    if (isMiniBoss(enemy.kind)) {
+    if (enemy.kind === 'guard-captain') {
+      run.finalBoss = 'defeated';
+      run.guardCaptain = undefined;
+      if (!run.practice) return false;
+    } else if (isMiniBoss(enemy.kind)) {
       run.boss = 'defeated';
       if (enemy.kind === 'jester') run.jester = undefined;
-      if (enemy.kind === 'guard-captain') run.guardCaptain = undefined;
+    }
+    if (isMiniBoss(enemy.kind) || enemy.kind === 'guard-captain') {
       const chest = openGround(run.world, enemy, 14) ?? run.player;
       run.pickups.push({ x: chest.x, y: chest.y, kind: 'treasure' });
     }
