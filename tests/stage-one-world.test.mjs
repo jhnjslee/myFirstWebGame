@@ -1,0 +1,203 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { createServer } from 'vite';
+
+const vite = await createServer({
+  configFile: false,
+  server: { middlewareMode: true, hmr: false, ws: false },
+});
+after(() => vite.close());
+const load = (module) => vite.ssrLoadModule(`/src/game/${module}.ts`);
+const { stageOneStart, stageOneSize, stageOneSeed, stageOneRegions, bridges, worldCaches, authoredProps, fortArena } = await load('stage-one/layout');
+const { WorldManager } = await load('stage-one/world-manager');
+const { chunkAt, chunksIn } = await load('stage-one/chunk-manager');
+const { generateChunk, tileMask } = await load('stage-one/chunk-generator');
+const { autoTile, groundAt, edges } = await load('stage-one/auto-tile');
+const { regionAt } = await load('stage-one/biomes');
+const { createRun, advanceRun, updateMeadow, pickUpgrade } = await load('survival');
+const { survivalStages, stageUnlocked } = await load('stages');
+const { sailors } = await load('characters');
+const { moveOnMeadow } = await load('world');
+
+const viewAt = ({ x, y }, width = 900, height = 600) => ({ x: x - width / 2, y: y - height / 2, width, height });
+const idle = { x: 0, y: 0 };
+const fixture = (practice = false, stage = survivalStages[0]) =>
+  createRun(sailors[0], stage, { stats: { ...sailors[0].stats } }, () => .52, [], practice);
+
+test('prepares only nearby chunks and unloads deterministic data', async () => {
+  const world = new WorldManager();
+  try {
+    assert.equal(stageOneSize, 32768);
+    world.update(stageOneStart, 0);
+    assert.equal(world.chunks.active.size, 9);
+    assert.equal(world.chunks.wanted.size, 25);
+    const view = viewAt(stageOneStart);
+    world.prime(view);
+    assert.ok(chunksIn(view).length < world.chunks.active.size);
+    const startChunk = chunkAt(stageOneStart);
+    const first = world.chunks.ensure(startChunk);
+    world.update({ x: 60, y: 60 }, 1);
+    assert.equal(world.chunks.active.size, 4);
+    assert.equal(world.chunks.wanted.size, 9);
+    assert.ok(!world.chunks.loaded.has(first.key));
+    await delay(15);
+    assert.ok(world.chunks.loaded.size <= 2);
+    assert.ok([...world.chunks.loaded.values()].every((chunk) => chunk.x >= 0 && chunk.y >= 0));
+    world.update(stageOneStart, 2);
+    const returned = world.chunks.ensure(startChunk);
+    assert.deepEqual(returned.ground, first.ground);
+    assert.deepEqual(returned.banks, first.banks);
+    assert.deepEqual(returned.spawns, first.spawns);
+    assert.deepEqual(returned.props, first.props);
+    assert.notEqual(returned, first);
+  } finally { world.chunks.dispose(); }
+});
+
+test('eight-way masks and global ground samples agree at chunk seams', () => {
+  for (const { center } of Object.values(stageOneRegions)) {
+    const { x, y } = chunkAt(center);
+    for (const cell of [{ x, y }, { x: x - 1, y }, { x, y: y - 1 }]) {
+      const chunk = generateChunk(cell.x, cell.y, stageOneSeed);
+      const tileX = cell.x * 32;
+      const tileY = cell.y * 32;
+      for (let offset = 0; offset < 32; offset++) {
+        for (const [tx, ty] of [[offset, 0], [offset, 31], [0, offset], [31, offset]]) {
+          const worldX = tileX + tx;
+          const worldY = tileY + ty;
+          const kind = groundAt(worldX, worldY, stageOneSeed);
+          const cell = chunk.ground[ty * 32 + tx];
+          assert.equal(cell & 3, kind);
+          assert.equal(tileMask(cell), autoTile((x, y) => groundAt(x, y, stageOneSeed), worldX, worldY, kind));
+        }
+      }
+    }
+  }
+  assert.equal(autoTile((x, y) => Number(x !== 1 || y !== -1), 0, 0, 1), 255 ^ edges.ne);
+  assert.equal(autoTile((x, y) => Number(x !== 0 && y !== 0), 0, 0, 1), 0);
+});
+
+test('regions, bridge, water and tree footprints', () => {
+  const world = new WorldManager();
+  try {
+    for (const [id, { center }] of Object.entries(stageOneRegions)) assert.equal(regionAt(center.x, center.y), id);
+    const bridge = bridges[0];
+    world.update(bridge, 0);
+    world.prime(viewAt(bridge));
+    const left = { x: bridge.x - 100, y: bridge.y };
+    moveOnMeadow({ stageOne: world }, left, 200, 0, 13);
+    assert.ok(Math.abs(left.x - bridge.x - 100) < .0001, `bridge crossing ended at ${left.x - bridge.x}`);
+    assert.ok(world.collision.blocked(bridge.x, bridge.y + 70, 13));
+    assert.ok(world.collision.blocked(1, 1, 13));
+    const tree = authoredProps.find(({ art }) => art === 'oak_large');
+    assert.ok(world.collision.blocked(tree.x, tree.y - 6, 8));
+    assert.ok(!world.collision.blocked(tree.x, tree.y - 35, 8));
+  } finally { world.chunks.dispose(); }
+});
+
+test('authored chest and destroyed object keep their state after unloading', () => {
+  const run = fixture(true);
+  const map = run.world.stageOne;
+  try {
+    const chest = worldCaches[0];
+    const crate = authoredProps.find(({ art }) => art === 'crate');
+    assert.ok(map.state.hitProp(crate, 100));
+    assert.ok(!map.state.hitProp(crate, 100));
+    Object.assign(run.player, chest);
+    updateMeadow(run, viewAt(chest));
+    const pickup = run.pickups.find(({ worldId }) => worldId === chest.id);
+    assert.ok(pickup);
+    Object.assign(run.player, { x: pickup.x, y: pickup.y });
+    advanceRun(run, .02, idle, undefined, undefined, viewAt(run.player));
+    assert.equal(run.phase, 'treasure');
+    assert.ok(map.state.opened.has(chest.id));
+    pickUpgrade(run, run.choices[0].id);
+    const away = { x: 840, y: 900 };
+    Object.assign(run.player, away);
+    updateMeadow(run, viewAt(away));
+    assert.ok(![...map.chunks.loaded.values()].some((chunk) => chunk.props.some(({ id }) => id === crate.id)));
+    Object.assign(run.player, chest);
+    updateMeadow(run, viewAt(chest));
+    map.prime(viewAt(crate, 1300, 1300));
+    assert.ok(!run.pickups.some(({ worldId }) => worldId === chest.id));
+    assert.ok(map.state.rewards.has(chest.id));
+    assert.ok(!map.collision.propsNear(crate.x, crate.y - 6, 12).has(crate));
+    assert.ok([...map.collision.propsNear(crate.x, crate.y - 6, 12)].every(({ id }) => id !== crate.id));
+    assert.ok(map.state.discovered.has('ruins'));
+  } finally { map.chunks.dispose(); }
+});
+
+test('the final captain waits at the fort and stage progression remains intact', () => {
+  const run = fixture();
+  const map = run.world.stageOne;
+  try {
+    run.elapsed = 89.99;
+    run.enemies = [];
+    advanceRun(run, .025, idle, undefined, undefined, viewAt(run.player));
+    assert.equal(run.finalBoss, undefined);
+    assert.equal(run.phase, 'playing');
+    Object.assign(run.player, fortArena);
+    updateMeadow(run, viewAt(fortArena));
+    map.prime(viewAt(fortArena));
+    advanceRun(run, .025, idle, undefined, undefined, viewAt(fortArena));
+    assert.equal(run.finalBoss, 'active');
+    advanceRun(run, .025, idle, undefined, undefined, viewAt(fortArena));
+    assert.equal(run.enemies.filter(({ kind }) => kind === 'guard-captain').length, 1);
+    run.guardCaptain.enemy.health = 0;
+    advanceRun(run, .025, idle, undefined, undefined, viewAt(fortArena));
+    assert.equal(run.phase, 'survived');
+    assert.ok(map.state.defeatedBosses.has('guard-captain'));
+    assert.ok(map.state.events.has('fort-defense'));
+    assert.ok(stageUnlocked(survivalStages[1], [run.stage.id]));
+  } finally { map.chunks.dispose(); }
+  assert.equal(fixture(true, survivalStages[1]).world.stageOne, undefined);
+});
+
+test('all eight regions are reachable from the meadow using player-sized collision', () => {
+  const world = new WorldManager();
+  const bounds = viewAt({ x: stageOneStart.x + 150, y: stageOneStart.y - 350 }, 3200, 2750);
+  for (const { x, y } of chunksIn(bounds, 110)) {
+    const chunk = generateChunk(x, y, stageOneSeed);
+    world.chunks.loaded.set(chunk.key, chunk);
+  }
+  try {
+    const frontier = [stageOneStart];
+    const visited = new Set();
+    const reached = new Set();
+    for (let index = 0; index < frontier.length; index++) {
+      const point = frontier[index];
+      const region = regionAt(point.x, point.y);
+      const center = stageOneRegions[region].center;
+      if (Math.hypot(point.x - center.x, point.y - center.y) < 150) reached.add(region);
+      if (reached.size === 8) break;
+      for (const [dx, dy] of [[24, 0], [-24, 0], [0, 24], [0, -24]]) {
+        const x = point.x + dx;
+        const y = point.y + dy;
+        if (x < bounds.x || y < bounds.y || x >= bounds.x + bounds.width || y >= bounds.y + bounds.height) continue;
+        const key = `${x},${y}`;
+        if (visited.has(key) || world.collision.blocked(x, y, 13)) continue;
+        visited.add(key);
+        frontier.push({ x, y });
+      }
+    }
+    assert.deepEqual([...reached].sort(), Object.keys(stageOneRegions).sort());
+  } finally { world.chunks.dispose(); }
+});
+
+test('normal waves use seeded spawns beyond the camera', () => {
+  const run = fixture();
+  const map = run.world.stageOne;
+  try {
+    const view = viewAt(run.player);
+    const center = chunkAt(run.player);
+    for (let y = center.y - 1; y <= center.y + 1; y++) for (let x = center.x - 1; x <= center.x + 1; x++) map.chunks.ensure({ x, y });
+    run.enemies = [];
+    run.spawnTimer = 0;
+    advanceRun(run, .02, idle, undefined, undefined, view);
+    assert.ok(run.enemies.length > 0);
+    for (const enemy of run.enemies) {
+      assert.ok(enemy.x < view.x || enemy.x > view.x + view.width || enemy.y < view.y || enemy.y > view.y + view.height);
+      assert.ok(map.active(enemy));
+    }
+  } finally { map.chunks.dispose(); }
+});

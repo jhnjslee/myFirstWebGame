@@ -243,6 +243,8 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 .auto-aim[aria-pressed="true"] strong { color: #8fecb7; }
 .pause-button { justify-self: end; padding-inline: .55rem; }
 .pause-mark { display: block; width: 12px; height: 14px; border-inline: 4px solid currentColor; }
+.stage-region { position: absolute; top: calc(var(--hud-top) + 3.1rem); left: 50%; transform: translateX(-50%); margin: 0; max-width: 75%; padding: .25rem .55rem; background: #15201ad9; color: #f7e5b7; font-size: clamp(.66rem, 2.8vw, .84rem); text-align: center; }
+.stage-metrics { position: absolute; right: var(--hud-right); top: calc(var(--hud-top) + 5.2rem); margin: 0; padding: .42rem .58rem; background: #121b18ed; color: #d8e6c5; font: .68rem/1.52 ui-monospace, monospace; }
 .practice-panel { position: absolute; top: calc(var(--hud-top) + 7rem); left: var(--hud-left); width: min(8.25rem, 30vw); max-height: calc(100dvh - var(--hud-top) - 9rem); overflow: auto; overscroll-behavior: contain; pointer-events: auto; }
 .practice-panel button { display: block; width: 100%; min-height: 40px; padding: .36rem .5rem; text-align: left; color: #ffe3b2; border: 0; border-bottom: 1px solid #74614e; background: #211b1bf2; font-size: .78rem; line-height: 1.25; }
 .practice-panel button:hover, .practice-panel button:focus-visible { color: #ffedc3; background: #4d3a2b; outline-offset: -2px; }

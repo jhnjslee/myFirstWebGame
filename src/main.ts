@@ -12,6 +12,7 @@ import { drawPortrait } from './game/pixel-art';
 import { buyEquipment, buyUpgrade, maxShopLevel, profileKey, readProfile, shopItems, shopPrice, startingLoadout, toggleEquipment, updateProfile, type Profile } from './game/profile';
 import { enableSound, playCue, playEnemyHits } from './game/sound';
 import { specialAttacks, specialLimit } from './game/special-attacks';
+import { stageOneRegions } from './game/stage-one/layout';
 import { bossStage, stages, stageUnlocked, survivalStages, type BattleView, type Point, type Stage } from './game/stages';
 import { activeBoss, advanceRun, createRun, pickUpgrade, playerMaxMana, practiceCommand, xpRequired, type Run } from './game/survival';
 import { handleMenuKey, menuControls, menuEntry, replaceMenuList } from './menu-input';
@@ -50,6 +51,9 @@ const autoAimButton = document.querySelector<HTMLButtonElement>('#auto-aim')!;
 const autoAimLabel = autoAimButton.querySelector('strong')!;
 const hudTime = document.querySelector<HTMLElement>('#hud-time')!;
 const hudItem = document.querySelector<HTMLElement>('#hud-item')!;
+const stageRegion = document.querySelector<HTMLElement>('#stage-region')!;
+const stageMetrics = document.querySelector<HTMLElement>('#stage-metrics')!;
+const practiceMetrics = document.querySelector<HTMLButtonElement>('#practice-metrics')!;
 const hpMeter = document.querySelector<HTMLProgressElement>('#health-meter')!;
 const manaMeter = document.querySelector<HTMLProgressElement>('#mana-meter')!;
 const xpMeter = document.querySelector<HTMLProgressElement>('#xp-meter')!;
@@ -61,6 +65,8 @@ const practiceTools = document.querySelector<HTMLElement>('#practice-tools')!;
 const practiceStatus = document.querySelector<HTMLElement>('#practice-status')!;
 const practiceVault = document.querySelector<HTMLButtonElement>('[data-practice="vault"]')!;
 const practiceMiniBoss = document.querySelector<HTMLButtonElement>('[data-practice="mini-boss"]')!;
+const practiceHealthButton = document.querySelector<HTMLButtonElement>('[data-practice="unlimited-health"]')!;
+const practiceHealthLabel = practiceHealthButton.querySelector('strong')!;
 manaMeter.max = playerMaxMana;
 
 let selected = sailors[0];
@@ -71,6 +77,7 @@ let page = 'home';
 let practiceMode = false;
 let run: Run | undefined;
 let battle: BattleScene | undefined;
+let nextMetricsAt = 0;
 let battleRequest: Promise<BattleScene> | undefined;
 let recordedCoins = 0;
 let recordedClear = false;
@@ -362,6 +369,11 @@ async function startRun() {
   practiceStatus.textContent = '';
   practiceVault.hidden = active.stage.kind === 'boss';
   practiceMiniBoss.hidden = active.stage.kind !== 'survival' || !active.stage.finalBoss;
+  practiceMetrics.hidden = !active.world?.stageOne;
+  practiceMetrics.setAttribute('aria-pressed', 'false');
+  stageMetrics.hidden = true;
+  stageMetrics.textContent = '';
+  renderPracticeHealth(active);
   startError.hidden = true;
   clearInput();
   showPage('game');
@@ -399,7 +411,13 @@ function renderHud(active: Run) {
   const { stage } = active;
   const remaining = !active.practice && stage.kind === 'survival' ? stage.duration - active.elapsed : undefined;
   const finale = stage.kind === 'survival' && stage.finalBoss && remaining !== undefined && remaining <= 0;
-  const time = finale ? 'BOSS' : timeLabel(remaining ?? active.elapsed);
+  const world = active.world?.stageOne;
+  const toFort = Boolean(world && finale && !active.finalBoss);
+  const time = toFort ? '요새' : finale ? 'BOSS' : timeLabel(remaining ?? active.elapsed);
+  const location = world && active.phase !== 'loading' && active.elapsed - world.discoveredAt < 2.65 ? stageOneRegions[world.region].name : '';
+  const regionLabel = toFort ? '미니맵의 표식을 따라 왕실 해군 요새로 이동' : location;
+  stageRegion.hidden = !regionLabel;
+  if (stageRegion.textContent !== regionLabel) stageRegion.textContent = regionLabel;
   const fight = active.guardian;
   const boss = activeBoss(active);
   const health = Math.ceil(active.player.health);
@@ -413,7 +431,7 @@ function renderHud(active: Run) {
 
   const required = xpRequired(level);
   hudTime.textContent = time;
-  hudTime.setAttribute('aria-label', finale ? `${guardCaptainName} 전투` : `${remaining === undefined ? '경과 시간' : '남은 시간'} ${time}`);
+  hudTime.setAttribute('aria-label', toFort ? '왕실 해군 요새로 이동' : finale ? `${guardCaptainName} 전투` : `${remaining === undefined ? '경과 시간' : '남은 시간'} ${time}`);
   hpMeter.max = stats.maxHealth;
   hpMeter.value = health;
   manaMeter.value = mana;
@@ -510,6 +528,35 @@ function togglePracticeTools() {
   practiceToggle.setAttribute('aria-expanded', String(!practiceTools.hidden));
 }
 
+function renderPracticeHealth(active: Run) {
+  practiceHealthButton.setAttribute('aria-pressed', String(active.unlimitedHealth));
+  practiceHealthLabel.textContent = active.unlimitedHealth ? 'ON' : 'OFF';
+}
+
+function renderStageMetrics() {
+  if (stageMetrics.hidden || performance.now() < nextMetricsAt) return;
+  nextMetricsAt = performance.now() + 500;
+  const metrics = battle?.stageOneMetrics();
+  if (!metrics) return;
+  const ms = (value: number) => value.toFixed(1);
+  stageMetrics.textContent = [
+    `${Math.round(metrics.fps)} FPS · ${ms(metrics.averageMs)} ms · P95 ${ms(metrics.p95Ms)} ms`,
+    `전투·화면 갱신 ${ms(metrics.updateMs)} ms`,
+    `활성 ${metrics.active} · 로드 ${metrics.loaded}/${metrics.prefetch} · 화면 ${metrics.visible}`,
+    `적 ${metrics.activeEnemies}/${metrics.enemies} · 소품 ${metrics.props} · 캐릭터·전리품 ${metrics.renderActors}`,
+    `생성 ${ms(metrics.buildMs)} ms · 타일 합성 ${ms(metrics.rasterMs)} ms`,
+    `타일 캐시 ${metrics.textureMiB} MiB · JS 힙 ${metrics.heapMiB === undefined ? '—' : `${Math.round(metrics.heapMiB)} MiB`}`,
+  ].join('\n');
+}
+
+function toggleStageMetrics() {
+  if (!run?.world?.stageOne) return;
+  stageMetrics.hidden = !stageMetrics.hidden;
+  practiceMetrics.setAttribute('aria-pressed', String(!stageMetrics.hidden));
+  nextMetricsAt = 0;
+  renderStageMetrics();
+}
+
 startButton.addEventListener('click', startRun);
 pauseButton.addEventListener('click', togglePause);
 practiceToggle.addEventListener('click', togglePracticeTools);
@@ -521,12 +568,15 @@ document.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest('button');
   if (!button || button.disabled) return;
   if (button.dataset.practice && run?.practice && run.phase === 'playing') {
-    if (button.dataset.practice === 'vault') {
+    if (button === practiceMetrics) {
+      toggleStageMetrics();
+    } else if (button.dataset.practice === 'vault') {
       selectedStage = bossStage;
       void startRun();
     } else {
       const notice = practiceCommand(run, button.dataset.practice);
       if (notice) practiceStatus.textContent = notice;
+      if (button === practiceHealthButton) renderPracticeHealth(run);
     }
     return;
   }
@@ -649,6 +699,9 @@ window.addEventListener('keydown', (event) => {
   } else if (event.code === 'KeyP' && !event.repeat && run.practice) {
     event.preventDefault();
     togglePracticeTools();
+  } else if (event.code === 'F3' && !event.repeat && run.world?.stageOne) {
+    event.preventDefault();
+    toggleStageMetrics();
   } else if (movement.has(event.code) || aimKeys.has(event.code)) {
     event.preventDefault();
     if (aimKeys.has(event.code)) pointerAim = undefined;
@@ -726,5 +779,6 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
     else if (active.xp > previousXp) playCue('gem');
   }
   renderHud(active);
+  renderStageMetrics();
   renderPhase(active);
 }

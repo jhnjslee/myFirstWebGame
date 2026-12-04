@@ -1,11 +1,37 @@
 import posesUrl from '../assets/captain/poses.png';
 import roarUrl from '../assets/captain/roar.png';
+import northUrl from '../assets/captain/walk/north.png';
+import northwestUrl from '../assets/captain/walk/northwest.png';
+import southUrl from '../assets/captain/walk/south.png';
+import southwestUrl from '../assets/captain/walk/southwest.png';
+import westUrl from '../assets/captain/walk/west.png';
 export { default as captainTurnaroundUrl } from '../assets/captain/turnaround.png';
 export { default as captainSlashUrl } from '../assets/captain/slash.png';
 
 export const captainFrameSize = 48;
 export const captainSideFrame = 2;
 export const captainSlashFrames = [5, 6, 7, 8, 9, 11, 14, 16];
+export const captainWalkSheets = {
+  'captain-north': northUrl, 'captain-south': southUrl, 'captain-west': westUrl,
+  'captain-northwest': northwestUrl, 'captain-southwest': southwestUrl,
+};
+
+const walkPoses = [
+  { key: 'captain-west', flip: true, foot: 44 },
+  { key: 'captain-southwest', flip: true, foot: 44 },
+  { key: 'captain-south', flip: false, foot: 41 },
+  { key: 'captain-southwest', flip: false, foot: 44 },
+  { key: 'captain-west', flip: false, foot: 44 },
+  { key: 'captain-northwest', flip: false, foot: 44 },
+  { key: 'captain-north', flip: false, foot: 44 },
+  { key: 'captain-northwest', flip: true, foot: 44 },
+] as const;
+
+export function captainWalkPose(angle: number, moving: boolean, seconds: number) {
+  const sector = Math.round(angle / (Math.PI / 4));
+  const pose = walkPoses[(sector + walkPoses.length) % walkPoses.length];
+  return { ...pose, frame: moving ? Math.floor(seconds * 18) % 17 : 0 };
+}
 
 function loadSheet(url: string) {
   const image = new Image();

@@ -1,5 +1,6 @@
 import type { FieldItemId } from './field-items';
 import type { MiniBossKind } from './enemies';
+import { fromStart, stageOneSize } from './stage-one/layout';
 
 export interface Point {
   x: number;
@@ -48,7 +49,9 @@ const route = {
 export const survivalStages: readonly SurvivalStage[] = [
   {
     ...route, id: 'meadow', number: 1, name: '안개 너머의 초원', biome: 'meadow', clearReward: 10, miniBoss: 'jester', finalBoss: 'guard-captain',
-    description: '망령을 피하며 새벽까지 버티고, 초원을 지키는 경비대장을 쓰러뜨리세요.',
+    width: stageOneSize, height: stageOneSize,
+    supplies: [{ ...fromStart(105, -140), id: 'ration' }, { ...fromStart(-124, 205), id: 'compass' }, { ...fromStart(160, 271), id: 'powder' }],
+    description: '안개 너머의 초원을 지나 왕실 해군 요새의 경비대장을 쓰러뜨리세요.',
     ending: {
       title: '초원에 새벽이 왔다',
       text: '경비대장이 쓰러지자 새벽 안개가 걷혔다. 선원들은 언덕 위에 붉은 장미 깃발을 꽂고 첫 항해를 기록했다.',

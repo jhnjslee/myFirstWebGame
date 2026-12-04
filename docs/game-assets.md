@@ -16,6 +16,14 @@
 
 > Use case: stylized-concept. Original antique timber texture for a pixel-art pirate game interface. Straight-on orthographic close view of six tightly joined horizontal planks from an old ship's dark walnut deck, filling every pixel to all four edges. Rich tobacco-brown and muted aged copper, subtle grain that runs horizontally, rubbed raised edges at seams, a few blackened knots, saltwear and small irregular cracks. The grain and seams are crisp hand-placed pixel-art clusters, sophisticated and naturalistic rather than cartoon. Flat indirect warm light, dark overall with low midtone contrast for cream lettering overlaid later. Keep planks continuous across the entire width. This is just a rectangular wood material plate with no scenery beyond the planks, no item frames, no letters, no symbols, no labels, no logo, no watermark.
 
+## 해적선 갑판 배경 시안
+
+`docs/design-reference/ship-interior-concept.png`는 갑판 메뉴의 기존 카드형 방 그림을 교체하기 위해 OpenAI ImageGen으로 만든 배경이다. 현재는 Canvas 2D 위에 선원, 방 이름과 상호작용 표시를 겹친다. 이미지에는 글자나 메뉴 동작이 포함되지 않는다.
+
+- 출처: OpenAI ImageGen, 2026-12-04 생성. 프로젝트의 갑판 스크린샷을 배치 참고 이미지로 사용했다.
+- 용도: 갑판 메뉴 배경 시제품. 항해실·훈련실·무기고·보급실·선장실·항해 일지 소품과 통로가 있는 탑다운 선박 내부.
+- 관리: AI 생성 시안이며, 게임 내 실제 크기에서 선원과 방 표시가 읽히는지 확인한 뒤 필요하면 픽셀 아트 리소스로 교체한다.
+
 ## 픽셀 에셋 전달 규격
 
 전투 스프라이트는 **투명 배경의 원본 크기 `.png`**를 기본으로 한다. 애니메이션은 동일한 크기의 프레임을 왼쪽부터 순서대로 붙인 PNG 한 장으로 받으면 된다. 프레임 사이 간격이나 바깥 여백이 있다면 각각 픽셀 단위로 적는다. 캐릭터의 발 위치는 프레임마다 같은 기준에 맞추고, 색과 실루엣은 원본 픽셀 크기에서 확인한다.
@@ -38,7 +46,8 @@
 | 파일 | 적용 위치 |
 | --- | --- |
 | `poses.png` (캐릭터 디자인) | 첫 프레임의 얼굴과 상반신을 선원 선택 화면의 초상화에 사용한다. |
-| `turnaround.png` (캐릭터 360도) | 전투에서는 오른쪽을 바라보는 자세 한 장을 좌우 반전해 쓴다. 수직 이동 중에는 마지막 좌우 자세를 유지하고, 걷는 동안 1px씩 위아래로 움직인다. 회색 배경 `#808080`은 로드 시 투명 처리한다. |
+| [walk](../src/assets/captain/walk/) (이동) | 사용자가 제공한 상·하·좌·좌상·좌하의 48×48px 17프레임 시트를 사용한다. 오른쪽 세 방향은 대응하는 왼쪽 시트를 좌우 반전한다. 조준과 독립적으로 이동 방향을 고르고, 멈추면 마지막 이동 방향의 첫 프레임을 보여준다. |
+| `turnaround.png` (캐릭터 360도) | 이동 시트를 불러오지 못했을 때 대체 자세로 쓴다. 회색 배경 `#808080`은 로드 시 투명 처리한다. |
 | `slash.png` (캐릭터 베기 모션) | 좌우로 베는 순간에 5–16번 프레임 중 타격과 후속 자세에 해당하는 8장을 골라 재생한다. 실제 공격 범위는 전투 이펙트로 표시한다. |
 | `roar.png` (캐릭터 함성 모션) | 스테이지 클리어 결과에서 17프레임을 한 차례 재생한다. 전투 효과 줄이기 또는 모션 감소를 사용하면 마지막 프레임을 표시한다. |
 
@@ -48,12 +57,20 @@
 
 | 게임 파일 | 제공 파일 | 적용 위치 |
 | --- | --- | --- |
-| `meadow-ground.png` | `배경/배경1.png` | 1탄 초원의 반복 바닥 질감 |
-| `meadow-details.png` | `배경/배경1-1.png` | 초원 바닥 위의 풀과 꽃 디테일 |
+| `meadow-ground.png` | `배경/배경1.png` | 초원 리뉴얼 이전의 보존 원본 |
+| `meadow-details.png` | `배경/배경1-1.png` | 초원 리뉴얼 이전의 보존 원본 |
 | `captain-sweep.png` | `이정훈/검격/`의 검격 PNG | 이정훈의 기본 검격. 낱장 이미지의 투명 여백을 프레임에서 줄이고 조준 방향과 현재 범위에 맞춰 그린다. |
 | `enemy-hit.png` | `몬스터/피격.png` | 피해를 받은 적과 쓰러지는 적의 위치에 나타나는 짧은 타격 불꽃 |
 
 적의 흰 피격 실루엣은 전투용 픽셀 스프라이트에서 생성한다. 전투 효과 줄이기 설정에서는 검격의 얇은 범위 표시와 적의 색이 있는 피격 프레임을 사용한다. 피격음은 프로젝트의 [음향 코드](../src/game/sound.ts)에서 Web Audio로 직접 합성하며, 한꺼번에 여러 번 맞으면 짧은 팝 소리 2~3개로 묶는다.
+
+### 1탄 초원 지형과 소품
+
+사용자가 적용용으로 제공한 `crimson_rose_foggy_meadow.zip`의 타일·소품·아틀라스를 [1탄 전장 에셋 폴더](../src/assets/stages/meadow/world/)에 보관한다. `meadow_assets`에서 전달받은 장식과 구조물 시트의 일부도 함께 사용한다. 별도 이용 조건은 전달받지 않았다. 출처, 실제 사용하는 프레임, 규격과 후속 제작 항목은 [월드 구현 기록](stage-01-world.md#실제-에셋)과 [에셋 요청서](ASSET_REQUESTS.md)에 기록한다.
+
+### 1탄 잡역병과 훈련병
+
+사용자가 제공한 `RRP-Charcter/1탄몬스터`의 PNG 원본 두 장을 [1탄 몬스터 에셋](../src/assets/stages/meadow/enemies/)에 보관한다. 각 보드에서 대기, 걷기와 공격의 8방향 프레임과 쓰러진 자세를 잘라 사용한다. 설명, 테두리, 프레임 바깥의 배경색은 게임에서 제거한다. 별도 이용 조건은 전달받지 않았다.
 
 ### 경비대장
 
@@ -61,7 +78,7 @@
 
 | 게임 파일 | 적용 위치 |
 | --- | --- |
-| [motion.png](../src/assets/guard-captain/motion.png) | 옆모습 걷기 4프레임과 공격 자세 7프레임을 좌우 반전해 사용한다. |
+| [motion.png](../src/assets/guard-captain/motion.png) | 정면·후면·측면·대각선의 걷기 4프레임과 공격 자세 7프레임을 사용한다. 추적 방향과 공격 예고 방향에 맞춰 자세를 선택한다. |
 | [attacks.png](../src/assets/guard-captain/attacks.png) | 참격 궤적, 돌진, 내려찍기, 집결의 발동 효과를 표시한다. |
 
 ## 직접 둘러볼 곳

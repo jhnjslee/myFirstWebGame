@@ -1,4 +1,5 @@
 import type { EnemyKind } from './enemies';
+import type { NavyKind } from './navy-enemies';
 import type { Point } from './stages';
 import type { Enemy } from './survival';
 
@@ -15,7 +16,7 @@ const enragedTempo = 1.28;
 const rotation = ['sweep', 'dash', 'slam'] as const;
 
 type Pattern = keyof typeof guardCaptainPatterns;
-type Reinforcement = Point & { kind: 'armored' | 'runner' };
+type Reinforcement = Point & { kind: NavyKind };
 export interface GuardCaptainAttack {
   kind: Pattern;
   origin: Point;
@@ -79,7 +80,7 @@ function beginAttack(fight: GuardCaptainFight, player: Point, arena: GuardCaptai
       const x = origin.x + Math.cos(heading) * distance;
       const y = origin.y + Math.sin(heading) * distance;
       if (Math.hypot(player.x - x, player.y - y) < 44 || arena.blocked({ x, y }, 18)) continue;
-      summons.push({ x, y, kind: summons.length % 2 ? 'runner' : 'armored' });
+      summons.push({ x, y, kind: summons.length % 2 ? 'conscript' : 'recruit' });
     }
   } else {
     fight.nextPattern = (fight.nextPattern + 1) % rotation.length;

@@ -1,4 +1,5 @@
 import type { BattleView, Biome, Point } from './stages';
+import { WorldManager } from './stage-one/world-manager';
 
 export const chunkSize = 432;
 export type Obstacle = Point & ({ kind: 'lake' | 'tree' | 'rock'; radius: number } | { kind: 'wall'; width: number; height: number });
@@ -16,6 +17,7 @@ export interface MeadowWorld {
   chunks: Map<string, MeadowChunk>;
   revision: number;
   bounds?: { left: number; right: number; top: number; bottom: number };
+  stageOne?: WorldManager;
 }
 
 const layouts = {
@@ -27,7 +29,8 @@ const layouts = {
 } satisfies Record<Biome, { water: number; wall: number; empty: number; tree: number; waterSize: number }>;
 
 export function createMeadow(seed: number, start: Point, biome: Biome = 'meadow'): MeadowWorld {
-  return { seed, start, biome, chunks: new Map(), revision: 0 };
+  const stageOne = biome === 'meadow' ? new WorldManager() : undefined;
+  return { seed, start, biome, chunks: new Map(), revision: 0, stageOne };
 }
 
 function chunkKey(x: number, y: number) {
@@ -47,7 +50,8 @@ function buildChunk(world: MeadowWorld, cx: number, cy: number): MeadowChunk {
   const obstacles: Obstacle[] = [];
   const place = (obstacle: Obstacle) => {
     const extent = obstacle.kind === 'wall' ? Math.hypot(obstacle.width, obstacle.height) / 2 : obstacle.radius;
-    if (Math.hypot(obstacle.x - world.start.x, obstacle.y - world.start.y) > 290 + extent) obstacles.push(obstacle);
+    if (Math.hypot(obstacle.x - world.start.x, obstacle.y - world.start.y) <= 290 + extent) return;
+    obstacles.push(obstacle);
   };
 
   const layout = layouts[world.biome];
@@ -94,6 +98,7 @@ export function syncMeadow(world: MeadowWorld, view: BattleView) {
 }
 
 export function inMeadow(world: MeadowWorld, point: Point) {
+  if (world.stageOne) return world.stageOne.active(point);
   const bounds = world.bounds;
   if (!bounds) return true;
   const x = Math.floor(point.x / chunkSize);
@@ -103,6 +108,7 @@ export function inMeadow(world: MeadowWorld, point: Point) {
 
 export function blocked(world: MeadowWorld | undefined, x: number, y: number, radius: number) {
   if (!world) return false;
+  if (world.stageOne) return world.stageOne.collision.blocked(x, y, radius);
   const minX = Math.floor((x - radius) / chunkSize);
   const maxX = Math.floor((x + radius) / chunkSize);
   const minY = Math.floor((y - radius) / chunkSize);

@@ -113,6 +113,8 @@
             <strong id="hud-time" aria-label="남은 시간">01:30</strong>
             <button type="button" id="pause" class="secondary pause-button" aria-keyshortcuts="Escape" aria-label="일시정지"><span class="pause-mark" aria-hidden="true"></span></button>
           </header>
+          <p id="stage-region" class="stage-region" hidden></p>
+          <pre id="stage-metrics" class="stage-metrics" aria-label="전장 성능 지표" hidden></pre>
           <aside id="practice-panel" class="practice-panel" aria-label="훈련 도구" hidden>
             <button type="button" id="practice-toggle" aria-expanded="true" aria-controls="practice-tools" aria-keyshortcuts="P">훈련 도구</button>
             <div id="practice-tools">
@@ -120,7 +122,9 @@
               <button type="button" data-practice="boss">보스 소환</button>
               <button type="button" data-practice="mini-boss" hidden>광대 소환</button>
               <button type="button" data-practice="heal">체력 회복</button>
+              <button type="button" data-practice="unlimited-health" aria-pressed="false">무한 체력 <strong aria-hidden="true">OFF</strong></button>
               <button type="button" data-practice="treasure">상자 배치</button>
+              <button type="button" id="practice-metrics" data-practice="metrics" aria-controls="stage-metrics" aria-keyshortcuts="F3" aria-pressed="false">성능 지표</button>
               <button type="button" data-practice="vault">숨은 보스 전장</button>
               <p id="practice-status" role="status"></p>
             </div>

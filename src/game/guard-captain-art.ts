@@ -4,7 +4,8 @@ import motionUrl from '../assets/guard-captain/motion.png';
 import { guardCaptainPatterns, type GuardCaptainAttack } from './guard-captain';
 
 type Region = readonly [left: number, top: number, right: number, bottom: number];
-type Pose = { region: Region; footX: number; footY: number };
+type Pose = readonly [left: number, right: number, footX: number];
+type MotionRow = { top: number; bottom: number; footY: number; walk: readonly Pose[]; attack: readonly Pose[] };
 
 export const guardMotionKey = 'guard-captain-motion';
 export const guardFlashKey = 'guard-captain-flash';
@@ -12,22 +13,42 @@ export const guardAttacksKey = 'guard-captain-attacks';
 export const guardBodyScale = .72;
 
 const motion = {
-  walk: [
-    { region: [113, 246, 206, 362], footX: 152, footY: 355 },
-    { region: [222, 246, 316, 362], footX: 263, footY: 354 },
-    { region: [329, 246, 425, 362], footX: 371, footY: 354 },
-    { region: [435, 246, 533, 362], footX: 477, footY: 355 },
-  ],
-  attack: [
-    { region: [716, 249, 817, 364], footX: 759, footY: 358 },
-    { region: [861, 249, 962, 364], footX: 902, footY: 358 },
-    { region: [1014, 249, 1136, 364], footX: 1057, footY: 357 },
-    { region: [1170, 249, 1333, 364], footX: 1216, footY: 356 },
-    { region: [1340, 249, 1474, 364], footX: 1393, footY: 358 },
-    { region: [1493, 249, 1617, 364], footX: 1543, footY: 357 },
-    { region: [1637, 249, 1738, 364], footX: 1680, footY: 356 },
-  ],
-} satisfies Record<string, readonly Pose[]>;
+  north: {
+    top: 0, bottom: 118, footY: 110,
+    walk: [[105, 201, 156], [211, 305, 261], [312, 411, 361], [415, 507, 463]],
+    attack: [[708, 820, 760], [859, 965, 905], [1009, 1139, 1051], [1169, 1320, 1224],
+      [1334, 1459, 1392], [1489, 1613, 1544], [1624, 1721, 1676]],
+  },
+  northeast: {
+    top: 124, bottom: 244, footY: 233,
+    walk: [[105, 206, 153], [213, 309, 260], [315, 411, 362], [415, 512, 464]],
+    attack: [[710, 828, 762], [862, 977, 908], [1013, 1137, 1060], [1170, 1321, 1222],
+      [1334, 1468, 1386], [1490, 1617, 1537], [1626, 1728, 1678]],
+  },
+  east: {
+    top: 246, bottom: 364, footY: 357,
+    walk: [[113, 206, 152], [222, 316, 263], [329, 425, 371], [435, 533, 477]],
+    attack: [[716, 817, 759], [861, 962, 902], [1014, 1136, 1057], [1170, 1333, 1216],
+      [1340, 1474, 1393], [1493, 1617, 1543], [1637, 1738, 1680]],
+  },
+  southeast: {
+    top: 365, bottom: 477, footY: 466,
+    walk: [[104, 204, 145], [212, 311, 253], [319, 417, 359], [426, 525, 467]],
+    attack: [[700, 812, 749], [848, 972, 901], [1001, 1126, 1050], [1158, 1319, 1200],
+      [1329, 1456, 1372], [1480, 1610, 1528], [1630, 1734, 1673]],
+  },
+  south: {
+    top: 478, bottom: 586, footY: 577,
+    walk: [[91, 204, 149], [206, 314, 258], [315, 423, 361], [424, 528, 468]],
+    attack: [[693, 809, 752], [862, 978, 916], [992, 1150, 1057], [1147, 1337, 1222],
+      [1337, 1453, 1390], [1480, 1611, 1540], [1619, 1737, 1677]],
+  },
+} satisfies Record<string, MotionRow>;
+
+const guardDirections = [
+  ['east', false], ['southeast', false], ['south', false], ['southeast', true],
+  ['east', true], ['northeast', true], ['north', false], ['northeast', false],
+] as const;
 
 const effects = {
   sweep: [
@@ -60,9 +81,12 @@ function frameIndex(progress: number, length: number) {
   return Math.min(length - 1, Math.max(0, Math.floor(progress * length)));
 }
 
-export function guardPose(attack: GuardCaptainAttack | undefined, elapsed: number, moving: boolean) {
-  let group: keyof typeof motion = 'walk';
-  let index = moving ? Math.floor(elapsed * 9) % motion.walk.length : 0;
+export function guardPose(attack: GuardCaptainAttack | undefined, elapsed: number, moving: boolean, heading = Math.PI / 2) {
+  const sector = Math.round((attack?.angle ?? heading) / (Math.PI / 4));
+  const [name, flip] = guardDirections[(sector + guardDirections.length) % guardDirections.length];
+  const row = motion[name];
+  let group: 'walk' | 'attack' = 'walk';
+  let index = moving ? Math.floor(elapsed * 9) % row.walk.length : 0;
   if (attack) {
     group = 'attack';
     const { windup, active } = guardCaptainPatterns[attack.kind];
@@ -71,8 +95,9 @@ export function guardPose(attack: GuardCaptainAttack | undefined, elapsed: numbe
     const progress = preparation ? attack.age / windup : (attack.age - windup) / active;
     index = frames[frameIndex(progress, frames.length)];
   }
-  const { region: [left, top, right, bottom], footX, footY } = motion[group][index];
-  return { frame: `${group}-${index}`, originX: (footX - left) / (right - left), originY: (footY - top) / (bottom - top) };
+  const [left, right, footX] = row[group][index];
+  const originX = (footX - left) / (right - left);
+  return { frame: `${name}-${group}-${index}`, flip, originX: flip ? 1 - originX : originX, originY: (row.footY - row.top) / (row.bottom - row.top) };
 }
 
 export function guardEffectFrame(kind: GuardCaptainAttack['kind'], progress: number) {
@@ -103,10 +128,14 @@ export async function loadGuardCaptainArt(textures: Phaser.Textures.TextureManag
 
   const actor = textures.addImage(guardMotionKey, motionSource)!;
   const flash = textures.addCanvas(guardFlashKey, silhouette)!;
-  for (const group of ['walk', 'attack'] as const) {
-    for (const [index, pose] of motion[group].entries()) {
-      addRegion(actor, `${group}-${index}`, pose.region);
-      addRegion(flash, `${group}-${index}`, pose.region);
+  for (const [name, row] of Object.entries(motion)) {
+    for (const group of ['walk', 'attack'] as const) {
+      for (const [index, [left, right]] of row[group].entries()) {
+        const key = `${name}-${group}-${index}`;
+        const region = [left, row.top, right, row.bottom] as const;
+        addRegion(actor, key, region);
+        addRegion(flash, key, region);
+      }
     }
   }
   const attack = textures.addImage(guardAttacksKey, effectSource)!;

@@ -1,0 +1,386 @@
+{
+  "tileSize": 32,
+  "objects": {
+    "oak_large": {
+      "file": "assets/objects/oak_large.png",
+      "width": 68,
+      "height": 75,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -17,
+        "y": -14,
+        "w": 34,
+        "h": 14
+      },
+      "reviewRequired": true
+    },
+    "oak_small": {
+      "file": "assets/objects/oak_small.png",
+      "width": 51,
+      "height": 58,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -13,
+        "y": -10,
+        "w": 26,
+        "h": 10
+      },
+      "reviewRequired": true
+    },
+    "pine_a": {
+      "file": "assets/objects/pine_a.png",
+      "width": 42,
+      "height": 64,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -10,
+        "y": -12,
+        "w": 21,
+        "h": 12
+      },
+      "reviewRequired": true
+    },
+    "pine_b": {
+      "file": "assets/objects/pine_b.png",
+      "width": 43,
+      "height": 64,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -11,
+        "y": -12,
+        "w": 22,
+        "h": 12
+      },
+      "reviewRequired": true
+    },
+    "dead_tree": {
+      "file": "assets/objects/dead_tree.png",
+      "width": 55,
+      "height": 64,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -14,
+        "y": -12,
+        "w": 28,
+        "h": 12
+      },
+      "reviewRequired": true
+    },
+    "stump": {
+      "file": "assets/objects/stump.png",
+      "width": 20,
+      "height": 23,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -5,
+        "y": -4,
+        "w": 10,
+        "h": 4
+      },
+      "reviewRequired": true
+    },
+    "rock_a": {
+      "file": "assets/objects/rock_a.png",
+      "width": 39,
+      "height": 32,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -10,
+        "y": -6,
+        "w": 20,
+        "h": 6
+      },
+      "reviewRequired": true
+    },
+    "rock_b": {
+      "file": "assets/objects/rock_b.png",
+      "width": 43,
+      "height": 41,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -11,
+        "y": -7,
+        "w": 22,
+        "h": 7
+      },
+      "reviewRequired": true
+    },
+    "rock_c": {
+      "file": "assets/objects/rock_c.png",
+      "width": 28,
+      "height": 29,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -7,
+        "y": -5,
+        "w": 14,
+        "h": 5
+      },
+      "reviewRequired": true
+    },
+    "arch": {
+      "file": "assets/objects/arch.png",
+      "width": 42,
+      "height": 39,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -10,
+        "y": -7,
+        "w": 21,
+        "h": 7
+      },
+      "reviewRequired": true
+    },
+    "wall": {
+      "file": "assets/objects/wall.png",
+      "width": 55,
+      "height": 29,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -14,
+        "y": -5,
+        "w": 28,
+        "h": 5
+      },
+      "reviewRequired": true
+    },
+    "fence": {
+      "file": "assets/objects/fence.png",
+      "width": 68,
+      "height": 28,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -17,
+        "y": -5,
+        "w": 34,
+        "h": 5
+      },
+      "reviewRequired": true
+    },
+    "navy_flag": {
+      "file": "assets/objects/navy_flag.png",
+      "width": 24,
+      "height": 47,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": null,
+      "reviewRequired": true
+    },
+    "navy_flag_small": {
+      "file": "assets/objects/navy_flag_small.png",
+      "width": 24,
+      "height": 40,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": null,
+      "reviewRequired": true
+    },
+    "pillar": {
+      "file": "assets/objects/pillar.png",
+      "width": 23,
+      "height": 44,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -6,
+        "y": -8,
+        "w": 12,
+        "h": 8
+      },
+      "reviewRequired": true
+    },
+    "torch": {
+      "file": "assets/objects/torch.png",
+      "width": 21,
+      "height": 48,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": null,
+      "reviewRequired": true
+    },
+    "watchtower": {
+      "file": "assets/objects/watchtower.png",
+      "width": 44,
+      "height": 79,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -11,
+        "y": -14,
+        "w": 22,
+        "h": 14
+      },
+      "reviewRequired": true
+    },
+    "navy_tent": {
+      "file": "assets/objects/navy_tent.png",
+      "width": 51,
+      "height": 48,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -13,
+        "y": -9,
+        "w": 26,
+        "h": 9
+      },
+      "reviewRequired": true
+    },
+    "crate": {
+      "file": "assets/objects/crate.png",
+      "width": 30,
+      "height": 29,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -8,
+        "y": -5,
+        "w": 15,
+        "h": 5
+      },
+      "reviewRequired": true
+    },
+    "campfire": {
+      "file": "assets/objects/campfire.png",
+      "width": 28,
+      "height": 32,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -7,
+        "y": -6,
+        "w": 14,
+        "h": 6
+      },
+      "reviewRequired": true
+    },
+    "bridge": {
+      "file": "assets/objects/bridge.png",
+      "width": 60,
+      "height": 34,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": null,
+      "reviewRequired": true
+    },
+    "boat": {
+      "file": "assets/objects/boat.png",
+      "width": 49,
+      "height": 36,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -12,
+        "y": -6,
+        "w": 24,
+        "h": 6
+      },
+      "reviewRequired": true
+    },
+    "sign": {
+      "file": "assets/objects/sign.png",
+      "width": 31,
+      "height": 32,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": null,
+      "reviewRequired": true
+    },
+    "barrel": {
+      "file": "assets/objects/barrel.png",
+      "width": 23,
+      "height": 27,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -6,
+        "y": -5,
+        "w": 12,
+        "h": 5
+      },
+      "reviewRequired": true
+    },
+    "stacked_crates": {
+      "file": "assets/objects/stacked_crates.png",
+      "width": 32,
+      "height": 46,
+      "anchor": [
+        0.5,
+        1
+      ],
+      "collision": {
+        "x": -8,
+        "y": -8,
+        "w": 16,
+        "h": 8
+      },
+      "reviewRequired": true
+    }
+  },
+  "maskBits": {
+    "N": 1,
+    "E": 2,
+    "S": 4,
+    "W": 8
+  }
+}
