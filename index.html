@@ -7,26 +7,31 @@
     <meta name="description" content="붉은장미해적단의 선원이 초원을 탐험하며 몰려오는 적 사이에서 살아남는 탑다운 생존 액션." />
     <title>붉은장미해적단</title>
   </head>
-  <body data-page="home">
+  <body data-page="title">
     <header class="masthead" id="masthead">
       <span class="wallet"><span class="gold" aria-hidden="true">◉</span> 보유 코인 <strong id="wallet">0</strong></span>
     </header>
 
     <main id="pages" class="page">
-      <section id="home" class="ship-home" aria-labelledby="home-title" data-screen="home">
-        <h1 id="home-title">붉은장미해적단</h1>
-        <div class="ship-map">
-          <canvas id="ship-deck" width="680" height="570" tabindex="0" aria-describedby="ship-guide" aria-label="해적선 갑판. 복도 양옆에 항해실, 훈련실, 무기고, 보급실, 선장실과 항해 일지가 있습니다."></canvas>
-          <div class="ship-controls">
-            <p id="ship-guide"><span class="keyboard-hint">방향키·WASD 이동 · E·스페이스 상호작용</span><span class="touch-hint">방을 탭해 이동 · 화면을 끌어 조작</span></p>
-            <button type="button" id="ship-interact" class="primary" aria-keyshortcuts="E Space" disabled>방 안의 표식으로 이동</button>
-          </div>
-        </div>
+      <section id="title" class="title-screen" aria-label="붉은장미해적단" data-screen="title">
+        <button type="button" class="title-start" data-page="home" aria-label="게임 시작">
+          <img src="/src/assets/arrival/title.webp" width="1672" height="941" alt="" fetchpriority="high" />
+          <span class="title-touch touch-hint" aria-hidden="true">화면을 탭해 시작</span>
+        </button>
       </section>
 
-      <section id="stages" class="menu-page" aria-labelledby="stages-title" data-screen="stages" hidden>
-        <div class="menu-page-heading"><h1 id="stages-title" tabindex="-1">스테이지 선택</h1><button type="button" class="secondary" data-page="home" data-menu-back>갑판으로</button></div>
-        <div id="stage-list" class="stage-list" data-menu-entry></div>
+      <section id="home" class="ship-home" aria-label="붉은장미해적단 갑판" data-screen="home" hidden>
+        <div class="ship-map">
+          <div class="ship-scene">
+            <canvas id="ship-deck" width="1672" height="941" tabindex="0" aria-describedby="ship-guide" aria-label="갑판에서 선장 이동"></canvas>
+            <div id="ship-stations" class="ship-stations" role="group" aria-label="갑판의 시설"></div>
+          </div>
+          <div class="ship-controls">
+            <button type="button" class="deck-back" data-page="title" aria-label="타이틀로">‹</button>
+            <p id="ship-guide"><span class="keyboard-hint">방향키·WASD 이동 · E·스페이스 입장</span><span class="touch-hint">표식을 탭해 이동 · 도착 후 열기</span></p>
+            <button type="button" id="ship-interact" class="primary" aria-keyshortcuts="E Space" disabled>방의 표식으로 이동</button>
+          </div>
+        </div>
       </section>
 
       <section id="shop" class="menu-page" aria-labelledby="shop-title" data-screen="shop" hidden>
@@ -68,7 +73,7 @@
         <div class="menu-page-heading"><h1 id="credits-title" tabindex="-1">제작자</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
         <div class="credits-panel">
           <img src="/CrimsonRose-Crew-logo.png" width="1254" height="1254" alt="붉은장미해적단 문장" />
-          <div><h2>붉은장미해적단 프로젝트</h2><dl><div><dt>세계관·캐릭터</dt><dd>붉은장미해적단 기획</dd></div><div><dt>게임 그래픽·효과음</dt><dd>코드로 만든 픽셀 그래픽과 합성 효과음</dd></div><div><dt>그래픽 리소스</dt><dd>프로젝트 로고, 생성한 항구 배경과 목재 질감</dd></div><div><dt>메뉴 글꼴</dt><dd><a href="/licenses/east-sea-dokdo.txt" target="_blank" rel="noopener">East Sea Dokdo · SIL OFL 1.1</a></dd></div></dl></div>
+          <div><h2>붉은장미해적단 프로젝트</h2><dl><div><dt>세계관·캐릭터</dt><dd>붉은장미해적단 기획</dd></div><div><dt>게임 그래픽·효과음</dt><dd>코드로 만든 픽셀 그래픽과 합성 효과음</dd></div><div><dt>그래픽 리소스</dt><dd>프로젝트 로고, 타이틀·갑판·항해실 일러스트와 목재 질감</dd></div><div><dt>메뉴 글꼴</dt><dd><a href="/licenses/east-sea-dokdo.txt" target="_blank" rel="noopener">East Sea Dokdo · SIL OFL 1.1</a></dd></div></dl></div>
         </div>
       </section>
 
@@ -76,32 +81,31 @@
         <span class="ending-icon" aria-hidden="true">✦</span>
         <h1 id="ending-title" tabindex="-1"></h1>
         <p id="ending-text"></p>
-        <div class="overlay-actions" data-menu-entry><button type="button" class="primary" data-page="home" data-menu-back>홈으로</button><button type="button" class="secondary" data-page="stages">스테이지 선택</button></div>
+        <div class="overlay-actions" data-menu-entry><button type="button" class="primary" data-page="home" data-menu-back>홈으로</button><button type="button" class="secondary" data-page="lobby">스테이지 선택</button></div>
       </section>
 
-      <section id="lobby" class="lobby" aria-labelledby="lobby-title" data-screen="lobby" hidden>
-        <aside class="cover">
-          <img class="cover-art" src="/CrimsonRose-Crew-logo.png" width="1254" height="1254" alt="Crimson Rose Pirate Crew의 붉은 장미 해골 문장" />
-          <div class="cover-notes">
-            <p>경험치 보석은 이번 전투의 강화에,<br class="desktop-break" /> 금화는 상점의 영구 강화에 쓰입니다.</p>
-            <div class="control-guide">
-              <span class="keyboard-hint"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>또는 방향키</span></span>
-              <span class="touch-hint">화면을 끌어서 이동</span>
-              <span class="auto-hint"><span aria-hidden="true">✷</span> 자동 공격 · AUTO AIM 조준 전환</span>
-            </div>
-          </div>
-        </aside>
-
-        <div class="recruit">
-          <div class="section-heading">
-            <h1 id="lobby-title" tabindex="-1">선원 선택</h1>
-            <button type="button" class="secondary" data-page="stages" data-menu-back>스테이지 선택</button>
-          </div>
-          <p id="lobby-stage" class="lobby-stage"></p>
-          <div id="crew" class="crew" role="group" aria-label="선원 목록" data-menu-entry></div>
+      <section id="lobby" class="voyage-room" aria-labelledby="lobby-title" data-screen="lobby" hidden>
+        <header class="voyage-header">
+          <h1 id="lobby-title" tabindex="-1">항해실</h1>
+          <div id="crew" class="voyage-crew" role="group" aria-label="선원 선택" data-menu-entry></div>
+          <button type="button" class="secondary voyage-back" data-page="home" data-menu-back>‹ 갑판으로</button>
+        </header>
+        <div class="voyage-table">
           <section id="sailor-details" class="sailor-details" aria-label="선원 상세" aria-live="polite"></section>
-          <button type="button" id="start" class="primary start-button"><span aria-hidden="true">✷</span> <span id="start-label">전투 시작</span></button>
-          <p id="start-error" class="lobby-stage" role="alert" hidden></p>
+          <section class="voyage-main" aria-label="스테이지 선택">
+            <div class="route-chart">
+              <div id="stage-list" class="route-stops" role="group" aria-label="스테이지 목록"></div>
+            </div>
+            <div class="voyage-footer">
+              <div class="route-brief" aria-live="polite">
+                <p id="lobby-stage" class="lobby-stage"></p>
+                <p id="stage-objective"></p>
+                <button type="button" id="stage-ending" class="secondary" hidden>엔딩 다시 보기</button>
+              </div>
+              <button type="button" id="start" class="primary start-button"><span aria-hidden="true">⚓︎</span><span id="start-label">출항</span></button>
+            </div>
+            <p id="start-error" class="lobby-stage" role="alert" hidden></p>
+          </section>
         </div>
       </section>
 

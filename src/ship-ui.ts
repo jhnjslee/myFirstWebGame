@@ -1,205 +1,203 @@
-import { sailors } from './game/characters';
-import { createSailorSheet, sailorFrame } from './game/pixel-art';
-import { deck, moveOnShip, nearbyStation, roomAt, rooms, routeToRoom, shipSize, shipStart, shipWalls, type Destination } from './game/ship';
+import deckUrl from './assets/arrival/deck.webp';
+import { captainFrameSize, captainWalkPose, captainWalkSheets } from './game/captain-art';
+import { moveOnShip, nearbyStation, rooms, routeToRoom, shipSize, shipStart, shipWalkingSpeed, type Destination } from './game/ship';
 import type { Point } from './game/stages';
 
-function drawBackdrop() {
-  const canvas = document.createElement('canvas');
-  canvas.width = shipSize.width;
-  canvas.height = shipSize.height;
+export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, interactButton: HTMLButtonElement,
+  keyboardInput: () => Point, choose: (destination: Destination) => void) {
   const ctx = canvas.getContext('2d')!;
-  const sea = ctx.createLinearGradient(0, 0, 0, canvas.height);
-  sea.addColorStop(0, '#1b4144');
-  sea.addColorStop(1, '#0d222b');
-  ctx.fillStyle = sea;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  for (let row = 0; row < 30; row++) {
-    for (let column = 0; column < 11; column++) {
-      const x = column * 66 + (row * 37 + column * 7) % 58;
-      const y = row * 21 + (column * 13) % 14;
-      ctx.fillStyle = (row + column) % 4 === 0 ? '#71948b47' : '#65918c24';
-      ctx.fillRect(x, y, 10 + (row * 9 + column * 3) % 26, 2);
-    }
-  }
-
-  ctx.beginPath();
-  ctx.moveTo(340, 21);
-  ctx.quadraticCurveTo(510, 51, 557, 111);
-  ctx.lineTo(557, 452);
-  ctx.quadraticCurveTo(557, 530, 484, 550);
-  ctx.lineTo(196, 550);
-  ctx.quadraticCurveTo(123, 530, 123, 452);
-  ctx.lineTo(123, 111);
-  ctx.quadraticCurveTo(170, 51, 340, 21);
-  ctx.closePath();
-  ctx.lineWidth = 14;
-  ctx.strokeStyle = '#102329';
-  ctx.stroke();
-  ctx.fillStyle = '#33251c';
-  ctx.fill();
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = '#b18456';
-  ctx.stroke();
-  ctx.save();
-  ctx.clip();
-  for (let y = 26; y < 550; y += 13) {
-    ctx.fillStyle = y % 3 === 0 ? '#684931' : y % 2 === 0 ? '#573b2a' : '#60452f';
-    ctx.fillRect(120, y, 440, 12);
-    ctx.fillStyle = '#ad845553';
-    for (let x = 126 + y % 61; x < 556; x += 76) ctx.fillRect(x, y, 1, 12);
-  }
-  ctx.restore();
-
-  ctx.fillStyle = '#351f20';
-  ctx.fillRect(306, 53, 68, 46);
-  ctx.strokeStyle = '#b78557';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(306, 53, 68, 46);
-  ctx.fillStyle = '#da9d74';
-  ctx.font = '24px serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('✦', 340, 84);
-  ctx.strokeStyle = '#38291e';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(deck.x, deck.y, deck.width, deck.height);
-  ctx.fillStyle = '#a0775255';
-  ctx.fillRect(319, deck.y, 42, deck.height);
-  for (const room of rooms) {
-    ctx.fillStyle = room.color;
-    ctx.fillRect(room.x, room.y, room.width, room.height);
-    ctx.fillStyle = '#22192365';
-    ctx.fillRect(room.x + 19, room.y + 29, room.width - 38, room.height - 41);
-    ctx.strokeStyle = '#d0aa6b58';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(room.x + 19, room.y + 29, room.width - 38, room.height - 41);
-    ctx.fillStyle = '#f6dfb4';
-    ctx.font = 'bold 22px system-ui';
-    ctx.fillText(room.label, room.station.x, room.y + 23);
-    ctx.fillStyle = '#e6c79a';
-    ctx.font = '17px system-ui';
-    ctx.fillText(room.action, room.station.x, room.y + 94);
-    ctx.fillStyle = '#d2a76f';
-    ctx.beginPath();
-    ctx.moveTo(room.station.x, room.station.y - 7);
-    ctx.lineTo(room.station.x + 7, room.station.y);
-    ctx.lineTo(room.station.x, room.station.y + 7);
-    ctx.lineTo(room.station.x - 7, room.station.y);
-    ctx.fill();
-  }
-  for (const wall of shipWalls) {
-    ctx.fillStyle = '#37241e';
-    ctx.fillRect(wall.x, wall.y, wall.width, wall.height);
-    ctx.fillStyle = '#a4774f';
-    ctx.fillRect(wall.x, wall.y, wall.width > 6 ? wall.width : 2, wall.height > 6 ? wall.height : 2);
-  }
-  return canvas;
-}
-
-export function mountShip(canvas: HTMLCanvasElement, interactButton: HTMLButtonElement, keyboardInput: () => Point, choose: (destination: Destination) => void) {
-  const ctx = canvas.getContext('2d')!;
-  const backdrop = drawBackdrop();
-  const sailor = createSailorSheet(sailors[0]);
+  const backdrop = new Image();
+  const sheets = new Map<string, HTMLImageElement>();
   const player = { ...shipStart };
+  const camera = { x: 0, y: 0, scale: 1 };
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0;
   let last = 0;
-  let facing = 1;
+  let moveAngle = Math.PI / 2;
   let walking = false;
   let route: Point[] = [];
+  let target: (typeof rooms)[number] | undefined;
+  let entering: (typeof rooms)[number] | undefined;
+  let entryTimer = 0;
   let pointer: { id: number; x: number; y: number; dx: number; dy: number; dragged: boolean } | undefined;
+
   const interact = () => {
     const room = nearbyStation(player);
-    if (room) choose(room.destination);
+    if (!room || entering) return;
+    route = [];
+    entering = room;
+    syncControls();
+    if (reduceMotion.matches) {
+      choose(room.destination);
+      return;
+    }
+    entryTimer = window.setTimeout(() => choose(room.destination), 320);
   };
   interactButton.addEventListener('click', interact);
 
+  const markers = rooms.map((room) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'deck-station';
+    button.dataset.destination = room.destination;
+    button.setAttribute('aria-label', `${room.label} · ${room.action}`);
+    button.textContent = room.label;
+    button.style.setProperty('--x', `${room.station.x / shipSize.width * 100}%`);
+    button.style.setProperty('--y', `${room.station.y / shipSize.height * 100}%`);
+    button.addEventListener('click', () => select(room));
+    stations.append(button);
+    return { room, button };
+  });
+
+  function select(room: (typeof rooms)[number]) {
+    if (entering) return;
+    if (nearbyStation(player) === room) {
+      interact();
+      return;
+    }
+    target = room;
+    route = routeToRoom(player, room);
+    syncControls();
+  }
+
+  function syncControls() {
+    const room = nearbyStation(player);
+    const label = entering ? `${entering.label} 입장 중` : room ? `${room.action} 열기` : target && route.length ? `${target.label}로 이동 중` : '방의 표식으로 이동';
+    if (interactButton.textContent !== label) interactButton.textContent = label;
+    interactButton.disabled = !room || Boolean(entering);
+    stations.dataset.entering = String(Boolean(entering));
+    for (const marker of markers) {
+      marker.button.dataset.nearby = String(marker.room === room);
+      marker.button.dataset.target = String(marker.room === target && route.length > 0);
+    }
+  }
+
   function draw(time: number) {
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(backdrop, 0, 0);
-    const room = nearbyStation(player);
-    if (room) {
-      ctx.beginPath();
-      ctx.arc(room.station.x, room.station.y, 17, 0, Math.PI * 2);
-      ctx.strokeStyle = '#ffd894';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
+    ctx.fillStyle = '#0a121b';
+    ctx.fillRect(0, 0, shipSize.width, shipSize.height);
     ctx.save();
-    ctx.translate(Math.round(player.x), Math.round(player.y));
-    ctx.scale(facing, 1);
-    const step = walking ? Math.floor(time / 100) % 3 : 0;
-    ctx.drawImage(sailor, step * sailorFrame.width, 0, sailorFrame.width, sailorFrame.height,
-      -sailorFrame.width / 2, -sailorFrame.height + 10, sailorFrame.width, sailorFrame.height);
+    ctx.translate(camera.x, camera.y);
+    ctx.scale(camera.scale, camera.scale);
+    if (backdrop.naturalWidth) ctx.drawImage(backdrop, 0, 0, shipSize.width, shipSize.height);
+    if (route.length) {
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y);
+      for (const waypoint of route) ctx.lineTo(waypoint.x, waypoint.y);
+      ctx.strokeStyle = '#ffe0a8b5';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 11]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.beginPath();
+    ctx.ellipse(player.x, player.y, 20, 8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#100a08b5';
+    ctx.fill();
+    const pose = captainWalkPose(moveAngle, walking, time / 1000);
+    const sheet = sheets.get(pose.key);
+    if (sheet?.naturalWidth) {
+      const size = captainFrameSize * 1.52;
+      ctx.translate(Math.round(player.x), Math.round(player.y));
+      ctx.scale(pose.flip ? -1 : 1, 1);
+      ctx.drawImage(sheet, pose.frame * captainFrameSize, 0, captainFrameSize, captainFrameSize, -size / 2, -pose.foot * 1.52, size, size);
+    }
     ctx.restore();
-    const label = room ? `${room.action} 열기` : '방 안의 표식으로 이동';
-    if (interactButton.textContent !== label) interactButton.textContent = label;
-    interactButton.disabled = !room;
   }
 
   function resetInput() {
     if (pointer && canvas.hasPointerCapture(pointer.id)) canvas.releasePointerCapture(pointer.id);
     pointer = undefined;
     route = [];
+    target = undefined;
   }
 
   function tick(time: number) {
+    const dt = last ? Math.min(.045, (time - last) / 1000) : 0;
     const before = { ...player };
-    const keyboard = keyboardInput();
-    let input = pointer?.dragged ? { x: pointer.dx, y: pointer.dy } : keyboard;
-    if (input.x || input.y) route = [];
-    else if (route.length) {
-      const next = route[0];
-      const dx = next.x - player.x;
-      const dy = next.y - player.y;
-      if (Math.hypot(dx, dy) <= 4) route.shift();
-      else input = { x: dx / Math.max(9, Math.hypot(dx, dy)), y: dy / Math.max(9, Math.hypot(dx, dy)) };
+    const steering = keyboardInput();
+    let input = entering ? { x: 0, y: 0 } : pointer?.dragged ? { x: pointer.dx, y: pointer.dy } : steering;
+    if (input.x || input.y) {
+      route = [];
+      target = undefined;
+    } else if (route.length) {
+      const dx = route[0].x - player.x;
+      const dy = route[0].y - player.y;
+      const remaining = Math.hypot(dx, dy);
+      if (remaining < 2) route.shift();
+      else {
+        const distance = Math.max(remaining, shipWalkingSpeed * dt);
+        input = { x: dx / distance, y: dy / distance };
+      }
     }
-    if (input.x) facing = input.x < 0 ? -1 : 1;
-    moveOnShip(player, input, last ? (time - last) / 1000 : 0);
+    if (input.x || input.y) {
+      moveAngle = Math.atan2(input.y, input.x);
+      moveOnShip(player, input, dt);
+    }
     const moving = player.x !== before.x || player.y !== before.y;
-    if (moving || moving !== walking) {
-      walking = moving;
+    if (entering) {
+      const scale = 1.32;
+      const ease = 1 - Math.exp(-dt / .14);
+      const focus = entering.station;
+      const x = Math.max(shipSize.width * (1 - scale), Math.min(0, shipSize.width / 2 - focus.x * scale));
+      const y = Math.max(shipSize.height * (1 - scale), Math.min(0, shipSize.height / 2 - focus.y * scale));
+      camera.x += (x - camera.x) * ease;
+      camera.y += (y - camera.y) * ease;
+      camera.scale += (scale - camera.scale) * ease;
+    }
+    const redraw = moving || moving !== walking || entering || route.length;
+    walking = moving;
+    if (redraw) {
       draw(time);
+      syncControls();
     }
     last = time;
     frame = requestAnimationFrame(tick);
   }
 
+  backdrop.addEventListener('load', () => { if (frame) draw(performance.now()); });
   canvas.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || pointer) return;
+    if (event.button !== 0 || pointer || entering) return;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, dragged: false };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', (event) => {
     if (!pointer || event.pointerId !== pointer.id) return;
-    pointer.dx = (event.clientX - pointer.x) / 26;
-    pointer.dy = (event.clientY - pointer.y) / 26;
-    pointer.dragged ||= Math.hypot(pointer.dx, pointer.dy) > .30;
+    pointer.dx = (event.clientX - pointer.x) / 25;
+    pointer.dy = (event.clientY - pointer.y) / 25;
+    pointer.dragged ||= Math.hypot(pointer.dx, pointer.dy) > .26;
   });
-  canvas.addEventListener('pointerup', (event) => {
-    if (!pointer || event.pointerId !== pointer.id) return;
-    if (!pointer.dragged && Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) <= 8) {
-      const bounds = canvas.getBoundingClientRect();
-      const room = roomAt({ x: (event.clientX - bounds.left) * shipSize.width / bounds.width,
-        y: (event.clientY - bounds.top) * shipSize.height / bounds.height });
-      if (room) route = routeToRoom(player, room);
-    }
-    pointer = undefined;
-  });
-  canvas.addEventListener('lostpointercapture', (event) => {
-    if (pointer?.id === event.pointerId) pointer = undefined;
-  });
+  const stopPointer = (event: PointerEvent) => { if (pointer?.id === event.pointerId) pointer = undefined; };
+  canvas.addEventListener('pointerup', stopPointer);
+  canvas.addEventListener('pointercancel', stopPointer);
+  canvas.addEventListener('lostpointercapture', stopPointer);
 
   return {
     show() {
       if (frame) return;
+      if (!backdrop.src) {
+        backdrop.src = deckUrl;
+        for (const [key, url] of Object.entries(captainWalkSheets)) {
+          const image = new Image();
+          image.addEventListener('load', () => { if (frame) draw(performance.now()); });
+          image.src = url;
+          sheets.set(key, image);
+        }
+      }
       last = 0;
       walking = false;
+      resetInput();
+      Object.assign(camera, { x: 0, y: 0, scale: 1 });
+      syncControls();
       draw(0);
       frame = requestAnimationFrame(tick);
     },
     hide() {
       cancelAnimationFrame(frame);
       frame = 0;
+      if (entryTimer) window.clearTimeout(entryTimer);
+      entryTimer = 0;
+      entering = undefined;
       resetInput();
     },
     resetInput, interact,

@@ -21,7 +21,9 @@ import { mountShip } from './ship-ui';
 const screens = [...document.querySelectorAll<HTMLElement>('[data-screen]')];
 const wallet = document.querySelector<HTMLElement>('#wallet')!;
 const shipCanvas = document.querySelector<HTMLCanvasElement>('#ship-deck')!;
-const stagesTitle = document.querySelector<HTMLElement>('#stages-title')!;
+const lobbyTitle = document.querySelector<HTMLElement>('#lobby-title')!;
+const stageObjectiveLabel = document.querySelector<HTMLElement>('#stage-objective')!;
+const stageEnding = document.querySelector<HTMLButtonElement>('#stage-ending')!;
 const stageList = document.querySelector<HTMLElement>('#stage-list')!;
 const shopList = document.querySelector<HTMLElement>('#shop-list')!;
 const shopStatus = document.querySelector<HTMLElement>('#shop-status')!;
@@ -73,7 +75,7 @@ let selected = sailors[0];
 let selectedStage = stages[0];
 let profile = readProfile();
 let autoAim = profile.settings.autoAim;
-let page = 'home';
+let page = 'title';
 let practiceMode = false;
 let run: Run | undefined;
 let battle: BattleScene | undefined;
@@ -87,15 +89,16 @@ let lastPhase = '';
 let pointer: { id: number; x: number; y: number; dx: number; dy: number; dragged: boolean } | undefined;
 let pointerAim: Point | undefined;
 const keys = new Set<string>();
-const ship = mountShip(shipCanvas, document.querySelector<HTMLButtonElement>('#ship-interact')!, inputVector, (destination) => {
+const ship = mountShip(shipCanvas, document.querySelector<HTMLElement>('#ship-stations')!,
+  document.querySelector<HTMLButtonElement>('#ship-interact')!, inputVector, (destination) => {
   if (destination === 'practice' || destination === 'stages') {
     practiceMode = destination === 'practice';
-    showPage('stages');
+    if (!practiceMode && !stageUnlocked(selectedStage, readProfile().clearedStages)) selectedStage = survivalStages[0];
+    showPage('lobby');
   } else {
     showPage(destination);
   }
 });
-ship.show();
 
 equipmentSlot.innerHTML = equipmentSlots.map((slot) => `<option value="${slot.id}">${slot.label}</option>`).join('');
 
@@ -120,10 +123,7 @@ function showPage(next: string, returning = false) {
     battle?.setRun();
     clearInput();
   }
-  if (next === 'lobby') {
-    lobbyStage.textContent = practiceMode ? `훈련 · ${stageLabel(selectedStage)}` : `${stageLabel(selectedStage)} · ${stageObjective(selectedStage)}`;
-    startLabel.textContent = practiceMode ? '훈련 시작' : selectedStage.kind === 'boss' ? '문 안으로' : '전투 시작';
-  }
+  if (next === 'lobby') startError.hidden = true;
   if (next === 'shop') shopStatus.textContent = '';
   if (next === 'equipment') equipmentStatus.textContent = '';
   refreshProfile();
@@ -146,33 +146,45 @@ function stageLabel(stage: Stage) {
 
 function stageObjective(stage: Stage) {
   if (stage.kind === 'boss') return `${guardianName} 처치`;
-  return `${stage.duration}초 생존${stage.finalBoss ? ` 후 ${guardCaptainName} 격파` : ''}`;
+  return stage.finalBoss ? `${stage.duration}초 생존 · 왕실 해군 요새에서 ${guardCaptainName} 격파` : `${stage.duration}초 생존`;
 }
 
 const miniBossNames = { boss: '중간 보스', jester: jesterName };
 
-function renderStages() {
-  stagesTitle.textContent = practiceMode ? '훈련 전장 선택' : '스테이지 선택';
-  const markup = stages.map((stage) => {
-    const cleared = !practiceMode && profile.clearedStages.includes(stage.id);
-    const unlocked = practiceMode || stageUnlocked(stage, profile.clearedStages);
-    const gate = stage.kind === 'boss';
-    const gateProgress = gate && survivalStages.filter((entry) => profile.clearedStages.includes(entry.id)).length;
-    const title = gate && !practiceMode ? (unlocked ? '열린 석문' : '봉인된 석문') : stageLabel(stage);
-    const description = gate && !practiceMode ? (unlocked ? '장미 문장이 드러난 문 안으로 들어갑니다.' : `1~5탄 클리어 · ${gateProgress}/5`) : stage.description;
-    const details = practiceMode ? (gate ? `${guardianName} 소환 가능`
-      : `일반 몬스터와 ${miniBossNames[stage.miniBoss]}${stage.finalBoss ? `·${guardCaptainName}` : ''} 소환 가능`)
-      : unlocked ? `${stageObjective(stage)} · 클리어 보상 ${stage.clearReward}코인${cleared ? ' · 클리어 완료' : ''}`
-      : gate ? '' : `${stage.number - 1}탄까지 클리어하면 열립니다.`;
-    return `<article class="stage-card${gate ? ' boss-gate' : ''}" data-unlocked="${unlocked}">
-      <span><strong>${title}</strong><small>${description}</small>
-        ${details ? `<span class="stage-extra"><small>${details}</small>
-        ${cleared ? `<button type="button" id="ending-${stage.id}" class="secondary" data-ending="${stage.id}">엔딩 다시 보기</button>` : ''}</span>
-        ` : ''}
-      </span><button type="button" id="stage-${stage.id}" class="primary" data-stage="${stage.id}" ${unlocked ? '' : 'disabled'}>${unlocked ? (gate && !practiceMode ? '문 열기' : '선원 선택') : '잠김'}</button>
-    </article>`;
-  }).join('');
-  replaceMenuList(stageList, markup);
+const stagePositions: Record<Stage['id'], readonly [number, number]> = {
+  meadow: [50, 49], shore: [72, 59], woods: [27, 58], fen: [41, 66], ruins: [30, 32], vault: [82, 36],
+};
+
+function renderVoyage() {
+  const available = (stage: Stage) => practiceMode || stageUnlocked(stage, profile.clearedStages);
+  lobbyTitle.textContent = practiceMode ? '훈련실' : '항해실';
+  replaceMenuList(stageList, stages.map((stage) => {
+    const [x, y] = stagePositions[stage.id];
+    const open = available(stage);
+    const active = stage.id === selectedStage.id;
+    const label = stageLabel(stage);
+    return `<button type="button" class="route-stop" id="stage-${stage.id}" data-stage="${stage.id}"
+      style="--x:${x}%;--y:${y}%" aria-pressed="${active}" data-locked="${!open}"
+      aria-label="${label}${open ? '' : ' · 잠김'}" title="${label}${open ? '' : ' · 잠김'}">
+      <span aria-hidden="true">${stage.kind === 'boss' ? '✦' : stage.number}</span>
+    </button>`;
+  }).join(''));
+  lobbyStage.textContent = stageLabel(selectedStage);
+  const stage = selectedStage;
+  const open = available(stage);
+  if (!open) {
+    stageObjectiveLabel.textContent = stage.kind === 'boss' ? '1~5탄을 모두 클리어하면 열립니다.' : `${stage.number - 1}탄을 클리어하면 열립니다.`;
+  } else if (practiceMode) {
+    stageObjectiveLabel.textContent = stage.kind === 'boss' ? `${guardianName} 소환 가능`
+      : `몬스터·${miniBossNames[stage.miniBoss]}${stage.finalBoss ? `·${guardCaptainName}` : ''} 소환 가능`;
+  } else {
+    stageObjectiveLabel.textContent = stageObjective(stage);
+  }
+  const cleared = !practiceMode && profile.clearedStages.includes(stage.id);
+  stageEnding.hidden = !cleared;
+  stageEnding.dataset.ending = cleared ? stage.id : '';
+  startButton.disabled = !open;
+  startLabel.textContent = !open ? '잠김' : practiceMode ? '훈련 시작' : stage.kind === 'boss' ? '문 안으로' : '출항';
 }
 
 function renderShop() {
@@ -207,8 +219,10 @@ function refreshProfile() {
     equipmentSets.innerHTML = equipmentSetsMarkup(profile);
     replaceMenuList(equipmentList, inventoryMarkup(profile), document.querySelector<HTMLButtonElement>('#equipment [data-page="shop"]') ?? undefined);
   }
-  if (page === 'stages') renderStages();
-  if (page === 'lobby') renderSailor();
+  if (page === 'lobby') {
+    renderVoyage();
+    renderSailor();
+  }
   soundSetting.checked = profile.settings.sound;
   effectsSetting.checked = profile.settings.reducedEffects;
 }
@@ -319,12 +333,14 @@ function renderSailor() {
     ['이동 속도', stats.speed], ['공격 범위', stats.range], ['공격 간격', `${stats.cooldown.toFixed(2)}초`],
   ];
   details.innerHTML = `
-    <div class="detail-heading"><h2>${selected.name} · ${selected.title}</h2><span class="detail-role">${selected.role}</span></div>
+    <div class="detail-heading"><canvas class="detail-portrait" width="64" height="64" aria-hidden="true"></canvas>
+      <div><h2>${selected.name}</h2><span class="detail-role">${selected.title} · ${selected.role}</span></div></div>
     <div class="loadout">
       <div><span>${weapon ? '장착 무기' : '기본 무기'}</span><strong>${weapon?.label ?? selected.weapon}</strong><p>${weapon?.description ?? selected.attackDescription}</p></div>
       <div><span>고유 효과</span><strong>${selected.passive}</strong><p>${selected.passiveDescription}</p></div>
     </div>
     <dl class="stat-grid">${attributes.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>`;
+  drawPortrait(details.querySelector('canvas')!, selected);
 }
 
 for (const sailor of sailors) {
@@ -335,8 +351,7 @@ for (const sailor of sailors) {
   button.style.setProperty('--sailor', sailor.color);
   button.innerHTML = `
     <canvas class="portrait" width="64" height="64" aria-hidden="true"></canvas>
-    <span class="card-text"><strong>${sailor.name}</strong><span>${sailor.title}</span></span>
-    <span class="select-mark" aria-hidden="true">◆</span>`;
+    <strong class="card-text">${sailor.name}</strong>`;
   drawPortrait(button.querySelector('canvas')!, sailor);
   button.addEventListener('click', () => {
     selected = sailor;
@@ -350,7 +365,7 @@ refreshProfile();
 async function startRun() {
   profile = readProfile();
   if (!practiceMode && !stageUnlocked(selectedStage, profile.clearedStages)) {
-    showPage('stages');
+    showPage('lobby');
     return;
   }
   if (profile.settings.sound) enableSound();
@@ -501,7 +516,7 @@ function renderPhase(active: Run) {
       <p class="overlay-subtitle">생존 ${timeLabel(active.elapsed)} · Lv. ${active.level} · 처치 ${active.kills}${active.practice ? '<br />훈련 보상은 이번 전투에만 적용됩니다.' : `<br />지갑에 코인 ${active.rewardCoins}개 획득${cleared ? ` · 클리어 보상 ${active.stage.clearReward}개 포함` : ''}`}${active.boss === 'defeated' ? `<br />${miniBossName} 처치` : ''}${active.finalBoss === 'defeated' ? `<br />${guardCaptainName} 격파` : ''}</p>
       ${gateOpened ? '<p class="overlay-subtitle">스테이지 선택에서 석문이 열렸습니다.</p>' : ''}
       ${active.practice ? '' : `<div class="result-equipment" id="result-equipment" role="status">${active.collectedEquipment.length ? '<p>장비 상자를 여는 중…</p>' : equipmentResultMarkup([])}</div>`}
-      <div class="overlay-actions">${cleared ? '<button class="primary" type="button" data-action="ending">엔딩 보기</button>' : '<button class="primary" type="button" data-action="retry">다시 도전</button>'}<button class="secondary" type="button" data-page="stages">스테이지 선택</button><button class="secondary" type="button" data-page="equipment">장비 보관함</button><button class="secondary" type="button" data-page="shop">상점으로</button><button class="secondary" type="button" data-page="home">홈으로</button></div>
+      <div class="overlay-actions">${cleared ? '<button class="primary" type="button" data-action="ending">엔딩 보기</button>' : '<button class="primary" type="button" data-action="retry">다시 도전</button>'}<button class="secondary" type="button" data-page="lobby">스테이지 선택</button><button class="secondary" type="button" data-page="equipment">장비 보관함</button><button class="secondary" type="button" data-page="shop">상점으로</button><button class="secondary" type="button" data-page="home">홈으로</button></div>
     </div>`;
     const victory = overlay.querySelector('canvas');
     if (victory) playCaptainRoar(victory, !profile.settings.reducedEffects && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -586,9 +601,10 @@ document.addEventListener('click', (event) => {
   if (button.dataset.equip) void changeEquipment(button.dataset.equip);
   if (button.dataset.shopView) switchShop(button.dataset.shopView);
   const stage = stages.find((candidate) => candidate.id === button.dataset.stage);
-  if (stage && (practiceMode || stageUnlocked(stage, readProfile().clearedStages))) {
+  if (stage && page === 'lobby') {
     selectedStage = stage;
-    showPage('lobby');
+    renderVoyage();
+    startError.hidden = true;
   }
   const completed = stages.find((candidate) => candidate.id === button.dataset.ending && profile.clearedStages.includes(candidate.id));
   if (completed) showEnding(completed);
@@ -644,8 +660,19 @@ window.addEventListener('keydown', (event) => {
   if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
 
   if (!run) {
+    if (page === 'title') {
+      if (event.repeat || ['Tab', 'Escape', 'Shift', 'Control', 'Meta', 'Alt'].includes(event.key)) return;
+      event.preventDefault();
+      showPage('home');
+      return;
+    }
     if (page === 'home') {
-      if (movement.has(event.code)) {
+      if (event.code === 'Escape' && !event.repeat) {
+        event.preventDefault();
+        showPage('title');
+      } else if (document.activeElement instanceof HTMLButtonElement && event.code !== 'KeyE') {
+        handleMenuKey(event, shipCanvas.closest<HTMLElement>('[data-screen]')!);
+      } else if (movement.has(event.code)) {
         event.preventDefault();
         keys.add(event.code);
       } else if (event.code === 'Space' || event.code === 'KeyE') {
