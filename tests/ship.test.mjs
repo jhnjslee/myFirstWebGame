@@ -9,7 +9,7 @@ const vite = await createServer({
 });
 after(() => vite.close());
 
-const { moveOnShip, nearbyStation, rooms, routeToRoom, shipStart, shipWalkingSpeed } =
+const { moveOnShip, nearbyStation, rooms, routeToRoom, shipStart, stepOnShipRoute, walkableOnShip } =
   await vite.ssrLoadModule('/src/game/ship.ts');
 
 test('the captain can walk from the entry and between all six deck stations', () => {
@@ -21,15 +21,10 @@ test('the captain can walk from the entry and between all six deck stations', ()
         assert.ok(queue.length, 'the route exists');
         for (const point of queue) {
           for (let step = 0; step < 600; step++) {
-            const dx = point.x - player.x;
-            const dy = point.y - player.y;
-            const remaining = Math.hypot(dx, dy);
-            if (remaining < 2) break;
-            const distance = Math.max(remaining, shipWalkingSpeed * seconds);
-            moveOnShip(player, { x: dx / distance, y: dy / distance }, seconds);
+            if (stepOnShipRoute(player, point, seconds)) break;
           }
           assert.ok(Math.hypot(point.x - player.x, point.y - player.y) < 2,
-            `${JSON.stringify(start)} → ${room.destination} stops before ${JSON.stringify(point)} at ${seconds}s`);
+            `${JSON.stringify(start)} → ${room.destination} stops at ${JSON.stringify(player)} before ${JSON.stringify(point)} via ${JSON.stringify(queue)} at ${seconds}s`);
         }
         assert.equal(nearbyStation(player), room);
       }
@@ -37,10 +32,13 @@ test('the captain can walk from the entry and between all six deck stations', ()
   }
 });
 
-test('the captain stops at the rail and cannot walk over the character drawn on the deck', () => {
+test('the captain can use the red stairs but stops at the rail and the carpet NPC', () => {
   const player = { ...shipStart };
   for (let step = 0; step < 120; step++) moveOnShip(player, { x: 0, y: -1 }, 1 / 60);
-  assert.ok(player.y >= 528);
+  assert.ok(player.y > 521);
   for (let step = 0; step < 180; step++) moveOnShip(player, { x: 0, y: 1 }, 1 / 60);
-  assert.ok(player.y <= 728);
+  assert.ok(player.y > 840 && player.y <= 870);
+  assert.equal(walkableOnShip(585, 465), false);
+  assert.equal(walkableOnShip(335, 370), false);
+  assert.equal(walkableOnShip(407, 682), true);
 });

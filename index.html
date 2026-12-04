@@ -15,7 +15,10 @@
     <main id="pages" class="page">
       <section id="title" class="title-screen" aria-label="붉은장미해적단" data-screen="title">
         <button type="button" class="title-start" data-page="home" aria-label="게임 시작">
-          <img src="/src/assets/arrival/title.webp" width="1672" height="941" alt="" fetchpriority="high" />
+          <span class="title-art" aria-hidden="true">
+            <img src="/src/assets/arrival/title.webp" width="1672" height="941" alt="" fetchpriority="high" />
+            <span class="title-sway"></span><span class="title-surf"></span><span class="title-rain"></span><span class="title-lanterns"></span>
+          </span>
           <span class="title-touch touch-hint" aria-hidden="true">화면을 탭해 시작</span>
         </button>
       </section>
@@ -25,6 +28,7 @@
           <div class="ship-scene">
             <canvas id="ship-deck" width="1672" height="941" tabindex="0" aria-describedby="ship-guide" aria-label="갑판에서 선장 이동"></canvas>
             <div id="ship-stations" class="ship-stations" role="group" aria-label="갑판의 시설"></div>
+            <canvas id="ship-minimap" width="196" height="112" role="img" aria-label="갑판 미니맵. 흰 점은 선장, 금색 표식은 시설을 나타냅니다."></canvas>
           </div>
           <div class="ship-controls">
             <button type="button" class="deck-back" data-page="title" aria-label="타이틀로">‹</button>
@@ -115,7 +119,10 @@
           <header class="combat-header">
             <button type="button" id="auto-aim" class="secondary auto-aim" aria-label="자동 조준" aria-pressed="true" aria-keyshortcuts="F"><span aria-hidden="true">AUTO AIM</span> <strong aria-hidden="true">ON</strong></button>
             <strong id="hud-time" aria-label="남은 시간">01:30</strong>
-            <button type="button" id="pause" class="secondary pause-button" aria-keyshortcuts="Escape" aria-label="일시정지"><span class="pause-mark" aria-hidden="true"></span></button>
+            <div class="combat-actions">
+              <button type="button" id="battle-map" class="secondary battle-map-button" aria-keyshortcuts="M" aria-haspopup="dialog">지도</button>
+              <button type="button" id="pause" class="secondary pause-button" aria-keyshortcuts="Escape" aria-label="일시정지"><span class="pause-mark" aria-hidden="true"></span></button>
+            </div>
           </header>
           <p id="stage-region" class="stage-region" hidden></p>
           <pre id="stage-metrics" class="stage-metrics" aria-label="전장 성능 지표" hidden></pre>

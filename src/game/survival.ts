@@ -1,16 +1,18 @@
 import type { Sailor, Stats } from './characters';
 import { enemyTraits, enemyWave, isMiniBoss, type EnemyKind } from './enemies';
 import { rollChestEquipment, rollEquipmentDrop, type EquipmentId, type WeaponAttack, type WeaponKind } from './equipment';
+import { Exploration, type ChartGround } from './exploration';
 import { fieldItemIds, fieldItems, type FieldItemId } from './field-items';
 import { createGuardianFight, damageGuardian, stepGuardian, type GuardianFight } from './guardian';
 import { createGuardCaptainFight, guardCaptainName, stepGuardCaptain, type GuardCaptainFight } from './guard-captain';
 import { createJesterFight, stepJester, type JesterFight } from './jester';
 import { createNavyAction, navyDefeatSeconds, stepNavyEnemy, type NavyAction } from './navy-enemies';
 import { biomes } from './stage-one/biomes';
-import { fortArena, stageOneStart, worldCaches, type WorldProp } from './stage-one/layout';
+import { groundAt } from './stage-one/auto-tile';
+import { fortArena, stageOneStart, stageOneTile, worldCaches, type WorldProp } from './stage-one/layout';
 import { specialChoices, stepSpecials, type SpecialArc, type SpecialShot, type SpecialSlot, type SpecialZone } from './special-attacks';
 import { clamp, type BattleView, type Point, type Stage } from './stages';
-import { blocked, createMeadow, inMeadow, moveOnMeadow, openGround, syncMeadow, type MeadowWorld } from './world';
+import { blocked, chunkSize, createMeadow, inMeadow, moveOnMeadow, openGround, syncMeadow, type MeadowWorld } from './world';
 
 const gemExperience = 5;
 const maxEnemies = 130;
@@ -35,7 +37,7 @@ type Effect = Point & { radius: number; angle: number; time: number; duration: n
   { kind: 'slash' | 'thrust' | 'muzzle' | 'wave' | 'anchor' | 'gem' | 'coin' | 'equipment' | 'treasure' | 'hit' | 'enemy-impact' | FieldItemId }
   | { kind: 'enemy-defeat'; enemyKind: EnemyKind }
 );
-type Phase = 'loading' | 'playing' | 'level-up' | 'treasure' | 'paused' | 'defeated' | 'survived' | 'retreated';
+type Phase = 'loading' | 'playing' | 'level-up' | 'treasure' | 'paused' | 'map' | 'defeated' | 'survived' | 'retreated';
 
 export interface Upgrade {
   id: string;
@@ -89,6 +91,7 @@ export interface Run {
   specialZones: SpecialZone[];
   specialArcs: SpecialArc[];
   passiveUpgrades: Set<string>;
+  exploration: Exploration;
   world?: MeadowWorld;
   boss?: 'pending' | 'active' | 'defeated';
   finalBoss?: 'active' | 'defeated';
@@ -114,7 +117,7 @@ export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats;
     phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, nextTreasureAt: treasureInterval, kills: 0, enemyHits: 0, rewardCoins: 0, xp: 0, level: 1,
     collectedEquipment: [], excludedEquipment: new Set(ownedEquipment), magnetUntil: 0,
     choices: [], choiceSerial: 0, treasureChoices: 0, specials: [], specialShots: [], specialZones: [], specialArcs: [],
-    passiveUpgrades: new Set(),
+    passiveUpgrades: new Set(), exploration: new Exploration(),
     enemies: [], pickups: (stage.supplies ?? []).map((item) => ({ ...item, kind: 'field' })),
     shots: [], hostileShots: [], effects: [], entityId: 0, random,
   };
@@ -133,7 +136,23 @@ export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats;
   } else if (!practice) {
     run.guardian = createGuardianFight(addEnemy(run, x, y - 110, 'guardian'));
   }
+  surveyRun(run);
   return run;
+}
+
+function surveyRun({ stage, world, player, exploration }: Run) {
+  exploration.reveal(player, (x, y) => {
+    if (!world || world.stageOne) {
+      if (x < 0 || y < 0 || x >= stage.width || y >= stage.height) return undefined;
+      return world?.stageOne
+        ? groundAt(Math.floor(x / stageOneTile), Math.floor(y / stageOneTile), world.stageOne.state.seed) as ChartGround
+        : 2;
+    }
+    const chunk = world.chunks.get(`${Math.floor(x / chunkSize)}:${Math.floor(y / chunkSize)}`);
+    if (chunk?.obstacles.some((obstacle) => obstacle.kind === 'lake' &&
+      (obstacle.x - x) ** 2 + (obstacle.y - y) ** 2 <= obstacle.radius ** 2)) return 3;
+    return 0;
+  });
 }
 
 export function xpRequired(level: number) {
@@ -210,6 +229,7 @@ export function advanceRun(run: Run, seconds: number, input: Point, aim?: Point,
   run.elapsed += dt;
   movePlayer(run, dt, input);
   updateMeadow(run, view);
+  surveyRun(run);
   if (stage.kind === 'survival') {
     if (!run.practice) {
       if (stage.finalBoss && run.elapsed >= stage.duration) {

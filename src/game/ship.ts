@@ -25,42 +25,65 @@ export const rooms: readonly Room[] = [
   { destination: 'credits', label: '항해 일지', action: '제작자', station: { x: 1234, y: 649 } },
 ];
 
-const floors: readonly Area[] = [
-  { left: 650, top: 346, right: 1032, bottom: 739 },
-  { left: 168, top: 322, right: 718, bottom: 429 },
-  { left: 964, top: 338, right: 1478, bottom: 425 },
-  { left: 307, top: 639, right: 749, bottom: 721 },
-  { left: 970, top: 621, right: 1380, bottom: 719 },
+export const shipFloors: readonly Area[] = [
+  { left: 699, top: 329, right: 980, bottom: 493 },
+  { left: 648, top: 383, right: 1036, bottom: 629 },
+  { left: 591, top: 377, right: 743, bottom: 430 },
+  { left: 181, top: 340, right: 651, bottom: 432 },
+  { left: 930, top: 378, right: 1110, bottom: 433 },
+  { left: 1030, top: 342, right: 1475, bottom: 432 },
+  { left: 649, top: 594, right: 1027, bottom: 652 },
+  { left: 604, top: 637, right: 747, bottom: 772 },
+  { left: 245, top: 610, right: 622, bottom: 704 },
+  { left: 331, top: 681, right: 643, bottom: 729 },
+  { left: 907, top: 637, right: 1051, bottom: 776 },
+  { left: 1021, top: 611, right: 1414, bottom: 696 },
+  { left: 1012, top: 681, right: 1335, bottom: 733 },
+  { left: 780, top: 608, right: 899, bottom: 829 },
+  { left: 792, top: 799, right: 885, bottom: 881 },
 ];
 const furniture: readonly Area[] = [
-  { left: 811, top: 477, right: 863, bottom: 517 },
-  { left: 663, top: 549, right: 708, bottom: 594 },
-  { left: 949, top: 548, right: 998, bottom: 596 },
+  { left: 813, top: 488, right: 856, bottom: 510 }, // Red carpet NPC
+  { left: 663, top: 551, right: 706, bottom: 594 }, // Left grate
+  { left: 946, top: 549, right: 995, bottom: 595 }, // Right grate
+  { left: 272, top: 342, right: 371, bottom: 393 }, // Smith and anvil
+  { left: 520, top: 340, right: 642, bottom: 396 }, // Crates and barrels
+  { left: 1236, top: 341, right: 1321, bottom: 367 }, // Training NPC
+  { left: 380, top: 610, right: 514, bottom: 643 }, // Supply counter
+  { left: 543, top: 620, right: 591, bottom: 660 }, // Supply sacks
+  { left: 1159, top: 632, right: 1200, bottom: 678 }, // Log chest
 ];
 
-function walkable(x: number, y: number) {
-  return floors.some(({ left, top, right, bottom }) =>
-    x >= left + sailorRadius && x <= right - sailorRadius && y >= top + sailorRadius && y <= bottom - sailorRadius)
-    && furniture.every(({ left, top, right, bottom }) =>
-      x + sailorRadius < left || x - sailorRadius > right || y + sailorRadius < top || y - sailorRadius > bottom);
+const footing: readonly Point[] = [
+  { x: 0, y: 0 }, { x: -11, y: 0 }, { x: 11, y: 0 }, { x: 0, y: -11 }, { x: 0, y: 11 },
+  { x: -8, y: -8 }, { x: -8, y: 8 }, { x: 8, y: -8 }, { x: 8, y: 8 },
+];
+
+export function walkableOnShip(x: number, y: number, clearance = 0) {
+  const radius = sailorRadius + clearance;
+  if (furniture.some(({ left, top, right, bottom }) =>
+    x + radius >= left && x - radius <= right && y + radius >= top && y - radius <= bottom)) return false;
+  return footing.every((offset) => shipFloors.some(({ left, top, right, bottom }) =>
+    x + offset.x * radius / sailorRadius >= left && x + offset.x * radius / sailorRadius <= right
+    && y + offset.y * radius / sailorRadius >= top && y + offset.y * radius / sailorRadius <= bottom));
 }
 
 export function nearbyStation(player: Point) {
   return rooms.find(({ station }) => Math.hypot(player.x - station.x, player.y - station.y) <= 38);
 }
 
-function clearPath(a: Point, b: Point) {
-  const count = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (routeStep / 2)));
+function clearPath(a: Point, b: Point, clearance = 0) {
+  const count = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3));
   for (let step = 1; step <= count; step++) {
     const x = a.x + (b.x - a.x) * step / count;
     const y = a.y + (b.y - a.y) * step / count;
-    if (!walkable(x, y)) return false;
+    if (!walkableOnShip(x, y, clearance)) return false;
   }
   return true;
 }
 
 export function routeToRoom(player: Point, { station }: Room) {
-  if (clearPath(player, station)) return [station];
+  if (clearPath(player, station, 2)) return [station];
   const cols = Math.ceil(shipSize.width / routeStep);
   const rows = Math.ceil(shipSize.height / routeStep);
   const toPoint = (cell: number) => ({ x: cell % cols * routeStep, y: Math.floor(cell / cols) * routeStep });
@@ -69,7 +92,8 @@ export function routeToRoom(player: Point, { station }: Room) {
   for (let y = Math.floor(player.y / routeStep) - 1; y <= Math.ceil(player.y / routeStep) + 1; y++) {
     for (let x = Math.floor(player.x / routeStep) - 1; x <= Math.ceil(player.x / routeStep) + 1; x++) {
       const id = y * cols + x;
-      if (clearPath(player, toPoint(id))) {
+      const point = toPoint(id);
+      if (walkableOnShip(point.x, point.y, 2) && clearPath(player, point)) {
         previous.set(id, -1);
         frontier.push(id);
       }
@@ -79,12 +103,12 @@ export function routeToRoom(player: Point, { station }: Room) {
   for (let index = 0; index < frontier.length; index++) {
     const cell = frontier[index];
     const point = toPoint(cell);
-    if (Math.hypot(point.x - station.x, point.y - station.y) <= routeStep * 2 && clearPath(point, station)) {
+    if (Math.hypot(point.x - station.x, point.y - station.y) <= routeStep * 2 && clearPath(point, station, 2)) {
       finish = cell;
       break;
     }
     for (const next of [cell - 1, cell + 1, cell - cols, cell + cols]) {
-      if (next < 0 || next >= cols * rows || previous.has(next) || !clearPath(point, toPoint(next))) continue;
+      if (next < 0 || next >= cols * rows || previous.has(next) || !clearPath(point, toPoint(next), 2)) continue;
       previous.set(next, cell);
       frontier.push(next);
     }
@@ -97,7 +121,7 @@ export function routeToRoom(player: Point, { station }: Room) {
   let start = player;
   for (let index = 0; index < route.length; index++) {
     let end = index;
-    while (end + 1 < route.length && clearPath(start, route[end + 1])) end++;
+    while (end + 1 < route.length && clearPath(start, route[end + 1], 2)) end++;
     start = route[end];
     waypoints.push(start);
     index = end;
@@ -107,8 +131,27 @@ export function routeToRoom(player: Point, { station }: Room) {
 
 export function moveOnShip(player: Point, input: Point, seconds: number) {
   const distance = shipWalkingSpeed * Math.min(seconds, .045) / Math.max(1, Math.hypot(input.x, input.y));
-  const x = player.x + input.x * distance;
-  const y = player.y + input.y * distance;
-  if (walkable(x, player.y)) player.x = x;
-  if (walkable(player.x, y)) player.y = y;
+  const steps = Math.max(1, Math.ceil(Math.hypot(input.x, input.y) * distance / 5));
+  const dx = input.x * distance / steps;
+  const dy = input.y * distance / steps;
+  for (let step = 0; step < steps; step++) {
+    if (walkableOnShip(player.x + dx, player.y + dy)) {
+      player.x += dx;
+      player.y += dy;
+      continue;
+    }
+    if (walkableOnShip(player.x + dx, player.y)) player.x += dx;
+    if (walkableOnShip(player.x, player.y + dy)) player.y += dy;
+  }
+}
+
+export function stepOnShipRoute(player: Point, waypoint: Point, seconds: number) {
+  const dx = waypoint.x - player.x;
+  const dy = waypoint.y - player.y;
+  const remaining = Math.hypot(dx, dy);
+  const step = shipWalkingSpeed * Math.min(seconds, .045);
+  const next = remaining <= step ? waypoint : { x: player.x + dx / remaining * step, y: player.y + dy / remaining * step };
+  if (!clearPath(player, next)) return false;
+  Object.assign(player, next);
+  return next === waypoint;
 }

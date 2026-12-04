@@ -1,11 +1,18 @@
 import deckUrl from './assets/arrival/deck.webp';
 import { captainFrameSize, captainWalkPose, captainWalkSheets } from './game/captain-art';
-import { moveOnShip, nearbyStation, rooms, routeToRoom, shipSize, shipStart, shipWalkingSpeed, type Destination } from './game/ship';
-import type { Point } from './game/stages';
+import { moveOnShip, nearbyStation, rooms, routeToRoom, shipFloors, shipSize, shipStart, stepOnShipRoute, type Destination } from './game/ship';
+import { clamp, type Point } from './game/stages';
 
-export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, interactButton: HTMLButtonElement,
+const roomMarks: Record<Destination, string> = { stages: '항', practice: '훈', equipment: '무', shop: '보', settings: '선', credits: '일' };
+type Edge = 'top' | 'right' | 'bottom' | 'left';
+const edgeArrows: Record<Edge, string> = { top: '↑', right: '→', bottom: '↓', left: '←' };
+
+export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, minimap: HTMLCanvasElement, interactButton: HTMLButtonElement,
   keyboardInput: () => Point, choose: (destination: Destination) => void) {
   const ctx = canvas.getContext('2d')!;
+  const mini = minimap.getContext('2d')!;
+  const portrait = window.matchMedia('(max-width: 740px) and (orientation: portrait)');
+  const view = { width: 1, height: 1, density: 1 };
   const backdrop = new Image();
   const sheets = new Map<string, HTMLImageElement>();
   const player = { ...shipStart };
@@ -23,7 +30,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, inte
 
   const interact = () => {
     const room = nearbyStation(player);
-    if (!room || entering) return;
+    if (!room || entering || (target && route.length && target !== room)) return;
     route = [];
     entering = room;
     syncControls();
@@ -41,30 +48,33 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, inte
     button.className = 'deck-station';
     button.dataset.destination = room.destination;
     button.setAttribute('aria-label', `${room.label} · ${room.action}`);
-    button.textContent = room.label;
-    button.style.setProperty('--x', `${room.station.x / shipSize.width * 100}%`);
-    button.style.setProperty('--y', `${room.station.y / shipSize.height * 100}%`);
+    const arrow = document.createElement('span');
+    arrow.className = 'deck-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    button.append(arrow, room.label);
     button.addEventListener('click', () => select(room));
     stations.append(button);
-    return { room, button };
+    return { room, button, arrow };
   });
 
   function select(room: (typeof rooms)[number]) {
     if (entering) return;
+    target = room;
     if (nearbyStation(player) === room) {
       interact();
       return;
     }
-    target = room;
     route = routeToRoom(player, room);
     syncControls();
   }
 
   function syncControls() {
     const room = nearbyStation(player);
-    const label = entering ? `${entering.label} 입장 중` : room ? `${room.action} 열기` : target && route.length ? `${target.label}로 이동 중` : '방의 표식으로 이동';
+    const travelling = route.length && target !== room ? target : undefined;
+    const label = entering ? `${entering.label} 입장 중`
+      : travelling ? `${travelling.label}로 이동 중` : room ? `${room.action} 열기` : '방의 표식으로 이동';
     if (interactButton.textContent !== label) interactButton.textContent = label;
-    interactButton.disabled = !room || Boolean(entering);
+    interactButton.disabled = !room || Boolean(entering || travelling);
     stations.dataset.entering = String(Boolean(entering));
     for (const marker of markers) {
       marker.button.dataset.nearby = String(marker.room === room);
@@ -72,10 +82,127 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, inte
     }
   }
 
+  function followCamera(ease: number) {
+    const mobile = portrait.matches;
+    const scale = mobile
+      ? Math.max(view.width / 382, view.height / 705)
+      : Math.min(view.width / shipSize.width, view.height / shipSize.height);
+    const zoom = scale * (entering ? 1.18 : 1);
+    const focus = entering?.station ?? player;
+    const x = mobile || entering ? view.width / 2 - focus.x * zoom : (view.width - shipSize.width * zoom) / 2;
+    const y = mobile || entering ? view.height * .53 - focus.y * zoom : (view.height - shipSize.height * zoom) / 2;
+    const fit = (offset: number, screen: number, source: number) =>
+      screen >= source * zoom ? (screen - source * zoom) / 2 : clamp(offset, screen - source * zoom, 0);
+    const nextX = camera.x + (fit(x, view.width, shipSize.width) - camera.x) * ease;
+    const nextY = camera.y + (fit(y, view.height, shipSize.height) - camera.y) * ease;
+    const nextScale = camera.scale + (zoom - camera.scale) * ease;
+    const moved = Math.abs(nextX - camera.x) > .12 || Math.abs(nextY - camera.y) > .12 || Math.abs(nextScale - camera.scale) > .0002;
+    if (moved || ease === 1) Object.assign(camera, { x: nextX, y: nextY, scale: nextScale });
+    return moved;
+  }
+
+  function positionMarkers() {
+    const mobile = portrait.matches;
+    const left = mobile ? 48 : 36;
+    const right = view.width - left;
+    const top = mobile ? 63 : 32;
+    const bottom = view.height - (mobile ? 148 : 31);
+    const cx = (left + right) / 2;
+    const cy = (top + bottom) / 2;
+    const width = (right - left) / 2;
+    const height = (bottom - top) / 2;
+    const groups: Record<Edge, { marker: (typeof markers)[number]; x: number; y: number }[]> = { top: [], right: [], bottom: [], left: [] };
+    const place = ({ button, arrow }: (typeof markers)[number], x: number, y: number, edge?: Edge) => {
+      button.style.setProperty('--x', `${Math.round(x)}px`);
+      button.style.setProperty('--y', `${Math.round(y)}px`);
+      if (edge) button.dataset.edge = edge;
+      else delete button.dataset.edge;
+      const icon = edge ? edgeArrows[edge] : '';
+      if (arrow.textContent !== icon) arrow.textContent = icon;
+    };
+    for (const marker of markers) {
+      const x = camera.x + marker.room.station.x * camera.scale;
+      const y = camera.y + marker.room.station.y * camera.scale;
+      if (!mobile || (x >= left && x <= right && y >= top && y <= bottom)) {
+        place(marker, x, y);
+        continue;
+      }
+      const dx = x - cx;
+      const dy = y - cy;
+      const horizontal = Math.abs(dx / width) >= Math.abs(dy / height);
+      const edge = horizontal ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'bottom' : 'top');
+      const ratio = horizontal ? width / Math.abs(dx) : height / Math.abs(dy);
+      groups[edge].push({ marker, x: cx + dx * ratio, y: cy + dy * ratio });
+    }
+    for (const edge of ['top', 'right', 'bottom', 'left'] as const) {
+      const group = groups[edge];
+      const horizontal = edge === 'top' || edge === 'bottom';
+      const axis = horizontal ? 'x' : 'y';
+      const min = horizontal ? left : top;
+      const max = horizontal ? right : bottom;
+      const spacing = Math.min(horizontal ? 96 : 48, (max - min) / Math.max(1, group.length - 1));
+      group.sort((a, b) => a[axis] - b[axis]);
+      for (let index = 0; index < group.length; index++) {
+        const point = group[index];
+        const previous = group[index - 1];
+        point[axis] = clamp(point[axis], previous ? previous[axis] + spacing : min, max - (group.length - 1 - index) * spacing);
+        place(point.marker, point.x, point.y, edge);
+      }
+    }
+  }
+
+  function drawMinimap() {
+    const { width, height } = minimap;
+    const scale = width / shipSize.width;
+    mini.fillStyle = '#10191f';
+    mini.fillRect(0, 0, width, height);
+    if (backdrop.naturalWidth) {
+      mini.globalAlpha = .33;
+      mini.drawImage(backdrop, 0, 0, width, height);
+      mini.globalAlpha = 1;
+    }
+    mini.fillStyle = '#e8ba6855';
+    for (const { left, top, right, bottom } of shipFloors) mini.fillRect(left * scale, top * scale, (right - left) * scale, (bottom - top) * scale);
+    mini.strokeStyle = '#eed49cad';
+    mini.lineWidth = 1;
+    mini.strokeRect(-camera.x / camera.scale * scale, -camera.y / camera.scale * scale,
+      view.width / camera.scale * scale, view.height / camera.scale * scale);
+    mini.font = 'bold 12px system-ui';
+    mini.textAlign = 'center';
+    mini.textBaseline = 'middle';
+    for (const room of rooms) {
+      const x = room.station.x * scale;
+      const y = room.station.y * scale;
+      mini.fillStyle = '#211812';
+      mini.fillRect(x - 8, y - 8, 16, 16);
+      mini.fillStyle = '#ffda90';
+      mini.fillText(roomMarks[room.destination], x, y);
+    }
+    mini.fillStyle = '#fff8ed';
+    mini.beginPath();
+    mini.arc(player.x * scale, player.y * scale, 3.7, 0, Math.PI * 2);
+    mini.fill();
+  }
+
+  function resize() {
+    const bounds = canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    view.width = bounds.width;
+    view.height = bounds.height;
+    view.density = Math.min(window.devicePixelRatio || 1, 1.65);
+    canvas.width = Math.round(view.width * view.density);
+    canvas.height = Math.round(view.height * view.density);
+    followCamera(1);
+    draw(performance.now());
+  }
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+
   function draw(time: number) {
+    ctx.setTransform(view.density, 0, 0, view.density, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#0a121b';
-    ctx.fillRect(0, 0, shipSize.width, shipSize.height);
+    ctx.fillRect(0, 0, view.width, view.height);
     ctx.save();
     ctx.translate(camera.x, camera.y);
     ctx.scale(camera.scale, camera.scale);
@@ -94,6 +221,9 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, inte
     ctx.ellipse(player.x, player.y, 20, 8, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#100a08b5';
     ctx.fill();
+    ctx.strokeStyle = '#ffe2aeb3';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
     const pose = captainWalkPose(moveAngle, walking, time / 1000);
     const sheet = sheets.get(pose.key);
     if (sheet?.naturalWidth) {
@@ -103,6 +233,8 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, inte
       ctx.drawImage(sheet, pose.frame * captainFrameSize, 0, captainFrameSize, captainFrameSize, -size / 2, -pose.foot * 1.52, size, size);
     }
     ctx.restore();
+    positionMarkers();
+    drawMinimap();
   }
 
   function resetInput() {
@@ -115,37 +247,20 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, inte
   function tick(time: number) {
     const dt = last ? Math.min(.045, (time - last) / 1000) : 0;
     const before = { ...player };
-    const steering = keyboardInput();
-    let input = entering ? { x: 0, y: 0 } : pointer?.dragged ? { x: pointer.dx, y: pointer.dy } : steering;
-    if (input.x || input.y) {
-      route = [];
-      target = undefined;
-    } else if (route.length) {
-      const dx = route[0].x - player.x;
-      const dy = route[0].y - player.y;
-      const remaining = Math.hypot(dx, dy);
-      if (remaining < 2) route.shift();
-      else {
-        const distance = Math.max(remaining, shipWalkingSpeed * dt);
-        input = { x: dx / distance, y: dy / distance };
+    if (!entering) {
+      const input = pointer?.dragged ? { x: pointer.dx, y: pointer.dy } : keyboardInput();
+      if (input.x || input.y) {
+        route = [];
+        target = undefined;
+        moveOnShip(player, input, dt);
+      } else if (route.length && stepOnShipRoute(player, route[0], dt)) {
+        route.shift();
       }
     }
-    if (input.x || input.y) {
-      moveAngle = Math.atan2(input.y, input.x);
-      moveOnShip(player, input, dt);
-    }
     const moving = player.x !== before.x || player.y !== before.y;
-    if (entering) {
-      const scale = 1.32;
-      const ease = 1 - Math.exp(-dt / .14);
-      const focus = entering.station;
-      const x = Math.max(shipSize.width * (1 - scale), Math.min(0, shipSize.width / 2 - focus.x * scale));
-      const y = Math.max(shipSize.height * (1 - scale), Math.min(0, shipSize.height / 2 - focus.y * scale));
-      camera.x += (x - camera.x) * ease;
-      camera.y += (y - camera.y) * ease;
-      camera.scale += (scale - camera.scale) * ease;
-    }
-    const redraw = moving || moving !== walking || entering || route.length;
+    if (moving) moveAngle = Math.atan2(player.y - before.y, player.x - before.x);
+    const cameraMoved = followCamera(reduceMotion.matches ? 1 : 1 - Math.exp(-dt / .095));
+    const redraw = moving || moving !== walking || cameraMoved || route.length;
     walking = moving;
     if (redraw) {
       draw(time);
@@ -187,9 +302,8 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, inte
       last = 0;
       walking = false;
       resetInput();
-      Object.assign(camera, { x: 0, y: 0, scale: 1 });
       syncControls();
-      draw(0);
+      resize();
       frame = requestAnimationFrame(tick);
     },
     hide() {

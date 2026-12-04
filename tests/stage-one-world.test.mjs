@@ -201,3 +201,32 @@ test('normal waves use seeded spawns beyond the camera', () => {
     }
   } finally { map.chunks.dispose(); }
 });
+
+test('map exploration keeps explored terrain as distant terrain fades and starts fresh per run', () => {
+  const run = fixture(true);
+  const fresh = fixture(true);
+  const start = { ...run.player };
+  const distant = { x: start.x + 1024, y: start.y };
+  try {
+    assert.ok(run.exploration.seen(start));
+    assert.ok(run.exploration.visible(start));
+    assert.ok(!run.exploration.seen(distant));
+
+    Object.assign(run.player, distant);
+    advanceRun(run, .02, idle, undefined, undefined, viewAt(distant));
+    assert.ok(run.exploration.seen(start));
+    assert.ok(!run.exploration.visible(start));
+    assert.ok(run.exploration.seen(distant));
+    assert.ok(run.exploration.visible(distant));
+    assert.ok(!fresh.exploration.seen(distant));
+
+    run.phase = 'map';
+    const before = run.elapsed;
+    advanceRun(run, .04, { x: 1, y: 0 }, undefined, undefined, viewAt(distant));
+    assert.equal(run.elapsed, before);
+    assert.equal(run.player.x, distant.x);
+  } finally {
+    run.world.stageOne.chunks.dispose();
+    fresh.world.stageOne.chunks.dispose();
+  }
+});

@@ -1,4 +1,5 @@
 import './style.css';
+import { showBattleMap } from './battle-map';
 import { equipmentResultMarkup, equipmentSetsMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
 import { captainFrameSize, playCaptainRoar } from './game/captain-art';
 import { sailors } from './game/characters';
@@ -49,6 +50,7 @@ const arenaHost = document.querySelector<HTMLElement>('#arena')!;
 const combatHud = document.querySelector<HTMLElement>('#combat-hud')!;
 const overlay = document.querySelector<HTMLElement>('#game-overlay')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
+const battleMapButton = document.querySelector<HTMLButtonElement>('#battle-map')!;
 const autoAimButton = document.querySelector<HTMLButtonElement>('#auto-aim')!;
 const autoAimLabel = autoAimButton.querySelector('strong')!;
 const hudTime = document.querySelector<HTMLElement>('#hud-time')!;
@@ -86,10 +88,11 @@ let recordedClear = false;
 let recordedEquipment = false;
 let lastHud = '';
 let lastPhase = '';
+let disposeChart: (() => void) | undefined;
 let pointer: { id: number; x: number; y: number; dx: number; dy: number; dragged: boolean } | undefined;
 let pointerAim: Point | undefined;
 const keys = new Set<string>();
-const ship = mountShip(shipCanvas, document.querySelector<HTMLElement>('#ship-stations')!,
+const ship = mountShip(shipCanvas, document.querySelector<HTMLElement>('#ship-stations')!, document.querySelector<HTMLCanvasElement>('#ship-minimap')!,
   document.querySelector<HTMLButtonElement>('#ship-interact')!, inputVector, (destination) => {
   if (destination === 'practice' || destination === 'stages') {
     practiceMode = destination === 'practice';
@@ -118,6 +121,8 @@ function showPage(next: string, returning = false) {
   document.body.dataset.page = next;
   for (const entry of screens) entry.hidden = entry !== screen;
   if (next !== 'game') {
+    disposeChart?.();
+    disposeChart = undefined;
     run = undefined;
     pointerAim = undefined;
     battle?.setRun();
@@ -468,6 +473,8 @@ function renderPhase(active: Run) {
   const view = `${active.phase}:${active.choiceSerial}`;
   if (view === lastPhase) return;
   lastPhase = view;
+  disposeChart?.();
+  disposeChart = undefined;
   const playing = active.phase === 'playing';
   overlay.hidden = playing;
   combatHud.inert = !playing;
@@ -479,6 +486,10 @@ function renderPhase(active: Run) {
   }
 
   clearInput();
+  if (active.phase === 'map') {
+    disposeChart = showBattleMap(overlay, active, toggleBattleMap);
+    return;
+  }
   if (active.phase === 'loading') {
     overlay.innerHTML = `<div class="overlay-panel" role="status">
       <div class="loading-mark" aria-hidden="true">✦</div>
@@ -572,8 +583,15 @@ function toggleStageMetrics() {
   renderStageMetrics();
 }
 
+function toggleBattleMap() {
+  if (!run || (run.phase !== 'playing' && run.phase !== 'map')) return;
+  run.phase = run.phase === 'playing' ? 'map' : 'playing';
+  renderPhase(run);
+}
+
 startButton.addEventListener('click', startRun);
 pauseButton.addEventListener('click', togglePause);
+battleMapButton.addEventListener('click', toggleBattleMap);
 practiceToggle.addEventListener('click', togglePracticeTools);
 autoAimButton.addEventListener('click', (event) => {
   toggleAutoAim();
@@ -695,6 +713,13 @@ window.addEventListener('keydown', (event) => {
     return;
   }
 
+  if (!event.repeat && (event.code === 'KeyM' || event.code === 'Escape' && run.phase === 'map')) {
+    if (run.phase === 'playing' || run.phase === 'map') {
+      event.preventDefault();
+      toggleBattleMap();
+      return;
+    }
+  }
   if (event.code === 'Escape' && !event.repeat) {
     event.preventDefault();
     if (run.phase === 'playing' || run.phase === 'paused') togglePause();
