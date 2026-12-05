@@ -1,5 +1,5 @@
 import type { Sailor, Stats } from './characters';
-import { enemyTraits, enemyWave, isMiniBoss, type EnemyKind } from './enemies';
+import { enemyTraits, enemyWave, isMiniBoss, stageOnePace, type EnemyKind } from './enemies';
 import { rollChestEquipment, rollEquipmentDrop, type EquipmentId, type WeaponAttack, type WeaponKind } from './equipment';
 import { Exploration, type ChartGround } from './exploration';
 import { fieldItemIds, fieldItems, type FieldItemId } from './field-items';
@@ -114,7 +114,8 @@ export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats;
   const run: Run = {
     sailor, stage, practice, unlimitedHealth: false, stats: { ...stats }, weaponKind: weapon?.kind ?? 'sword',
     player: { x, y: stage.kind === 'boss' ? y + 40 : y, health: stats.maxHealth, mana: playerMaxMana, direction: stage.kind === 'boss' ? -Math.PI / 2 : 0, moveAngle: stage.kind === 'boss' ? -Math.PI / 2 : Math.PI / 2, moving: false, facingLeft: false, hurtTime: 0 },
-    phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: 2.8, nextTreasureAt: treasureInterval, kills: 0, enemyHits: 0, rewardCoins: 0, xp: 0, level: 1,
+    phase: 'playing', elapsed: 0, attackTimer: 0, spawnTimer: stage.kind === 'survival' && stage.biome === 'meadow' ? 4.8 : 2.8,
+    nextTreasureAt: treasureInterval, kills: 0, enemyHits: 0, rewardCoins: 0, xp: 0, level: 1,
     collectedEquipment: [], excludedEquipment: new Set(ownedEquipment), magnetUntil: 0,
     choices: [], choiceSerial: 0, treasureChoices: 0, specials: [], specialShots: [], specialZones: [], specialArcs: [],
     passiveUpgrades: new Set(), exploration: new Exploration(),
@@ -127,8 +128,9 @@ export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats;
     if (!practice) {
       run.boss = 'pending';
       const meadow = stage.biome === 'meadow';
-      for (const [index, point] of [{ x: x + 148, y: y + 25 }, { x: x - 165, y: y + 83 }, { x: x + 25, y: y - 183 }].entries()) {
-        const kind = meadow ? (index === 1 ? 'conscript' : 'recruit') : 'wraith';
+      const opening = [{ x: x + 148, y: y + 25 }, { x: x - 165, y: y + 83 }, { x: x + 25, y: y - 183 }];
+      for (const point of meadow ? opening.slice(0, 1) : opening) {
+        const kind = meadow ? 'conscript' : 'wraith';
         const spawn = openGround(run.world, point, enemyTraits[kind].radius);
         if (spawn) addEnemy(run, spawn.x, spawn.y, kind);
       }
@@ -156,7 +158,7 @@ function surveyRun({ stage, world, player, exploration }: Run) {
 }
 
 export function xpRequired(level: number) {
-  return 15 + (level - 1) * 9;
+  return 30 + (level - 1) * 18;
 }
 
 export function activeBoss(run: Run) {
@@ -347,6 +349,10 @@ function movePlayer(run: Run, dt: number, input: Point) {
   confine(player, run.stage, 19);
 }
 
+function stageOneRegular(kind: EnemyKind) {
+  return kind === 'conscript' || kind === 'recruit' || kind === 'gunner';
+}
+
 function addEnemy(run: Run, x: number, y: number, kind: EnemyKind = 'wraith') {
   const traits = enemyTraits[kind];
   const elapsed = Math.min(run.elapsed, 90);
@@ -354,7 +360,8 @@ function addEnemy(run: Run, x: number, y: number, kind: EnemyKind = 'wraith') {
   const map = run.world?.stageOne;
   const threat = navy && map ? biomes[map.region].threat : 1;
   const health = Math.round((traits.health + Math.floor(elapsed / 12) * 5) * threat);
-  const speed = (traits.speed + run.random() * 14 + elapsed * 0.29) * (1 + (threat - 1) * .55);
+  const regular = map && stageOneRegular(kind);
+  const speed = (traits.speed + (regular ? run.random() * 8 : run.random() * 14 + elapsed * .29)) * (1 + (threat - 1) * .55);
   const enemy: Enemy = {
     id: run.entityId++, kind, x, y, health, maxHealth: health, speed, radius: traits.radius,
     hitTime: 0, slowTime: 0, shotTimer: kind === 'boss' ? 1.65 : 1.1 + run.random(), shotAngle: 0, detour: 0,
@@ -370,13 +377,14 @@ function spawnWave(run: Run, dt: number, view?: BattleView) {
   const wave = enemyWave(run.elapsed, run.world?.biome === 'meadow');
   const map = run.world?.stageOne;
   const style = map ? biomes[map.region] : undefined;
-  run.spawnTimer = wave.interval / (style?.threat ?? 1);
+  const pace = stageOnePace(run.elapsed);
+  run.spawnTimer = wave.interval / (1 + ((style?.threat ?? 1) - 1) * pace);
   const count = Math.min(wave.group, maxEnemies - run.enemies.length);
   for (let index = 0; index < count; index += 1) {
     let kind = wave.kinds[run.entityId % wave.kinds.length];
     if (style) {
       if (run.elapsed >= 45 && run.random() < style.ranged) kind = 'gunner';
-      else kind = run.random() < style.recruit ? 'recruit' : 'conscript';
+      else kind = run.random() < style.recruit * (.6 + .4 * pace) ? 'recruit' : 'conscript';
     }
     const target = enemySpawnPoint(run, view);
     const radius = enemyTraits[kind].radius;
@@ -477,7 +485,7 @@ export function practiceCommand(run: Run, command: string) {
 
   if (command === 'enemies') {
     const kinds: EnemyKind[] = run.world?.biome === 'meadow'
-      ? ['recruit', 'conscript', 'recruit', 'conscript', 'recruit']
+      ? ['conscript', 'conscript', 'conscript', 'conscript', 'recruit']
       : ['wraith', 'runner', 'armored', 'gunner', 'wraith'];
     let spawned = 0;
     for (const [index, kind] of kinds.entries()) {
@@ -522,6 +530,7 @@ export function practiceCommand(run: Run, command: string) {
 function moveEnemies(run: Run, frameSeconds: number, view?: BattleView) {
   const { player } = run;
   const map = run.world?.stageOne;
+  const stageOneSpeed = .64 + .74 * stageOnePace(run.elapsed);
   for (const enemy of run.enemies) {
     let dt = frameSeconds;
     if (map && enemy.kind !== 'guard-captain' && !isMiniBoss(enemy.kind)) {
@@ -564,7 +573,8 @@ function moveEnemies(run: Run, frameSeconds: number, view?: BattleView) {
       continue;
     }
     if (guardian?.attack || (enemy.kind === 'jester' && run.jester?.attack) || (gunner && distance >= 125 && distance <= 218)) continue;
-    const speed = enemy.speed * (enemy.slowTime > 0 ? .58 : 1) * (guardian ? 1 + (guardian.phase - 1) * .12 : 1);
+    const difficultySpeed = map && stageOneRegular(enemy.kind) ? stageOneSpeed : guardian ? 1 + (guardian.phase - 1) * .12 : 1;
+    const speed = enemy.speed * difficultySpeed * (enemy.slowTime > 0 ? .58 : 1);
     const step = Math.min(distance - border, speed * (dt - .5 * pushedSeconds));
     const angle = Math.atan2(dy, dx) + (gunner && distance < 125 ? Math.PI : 0);
     const x = enemy.x;

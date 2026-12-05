@@ -17,10 +17,26 @@
         <button type="button" class="title-start" data-page="home" aria-label="게임 시작">
           <span class="title-art" aria-hidden="true">
             <img src="/src/assets/arrival/title.webp" width="1672" height="941" alt="" fetchpriority="high" />
-            <span class="title-sway"></span><span class="title-surf"></span><span class="title-rain"></span><span class="title-lanterns"></span>
+            <span class="title-rain"></span>
+            <span class="title-light" data-light="bow" style="--x:953;--y:633;--w:58;--h:64;--low:.16;--high:.60;--cycle:3.2s;--lag:-.8s"></span>
+            <span class="title-light" data-light="port" style="--x:1071;--y:646;--w:48;--h:55;--low:.13;--high:.46;--cycle:4.3s;--lag:-2.1s"></span>
+            <span class="title-light" data-light="mast" style="--x:1177;--y:640;--w:50;--h:59;--low:.19;--high:.67;--cycle:5.1s;--lag:-.35s"></span>
+            <span class="title-light" data-light="stern" style="--x:1382;--y:562;--w:58;--h:70;--low:.23;--high:.73;--cycle:3.6s;--lag:-1.6s"></span>
+            <span class="title-light" data-light="stern-top" style="--x:1590;--y:425;--w:64;--h:72;--low:.20;--high:.76;--cycle:4.7s;--lag:-3.0s"></span>
+            <span class="title-light cabin-window" data-light="upper-left" style="--x:1531;--y:536;--w:41;--h:44;--low:.17;--high:.50;--cycle:5.6s;--lag:-1.15s"></span>
+            <span class="title-light cabin-window" data-light="upper-middle" style="--x:1564;--y:539;--w:40;--h:44;--low:.13;--high:.42;--cycle:6.3s;--lag:-2.7s"></span>
+            <span class="title-light cabin-window" data-light="upper-right" style="--x:1593;--y:543;--w:34;--h:41;--low:.18;--high:.54;--cycle:5.9s;--lag:-3.3s"></span>
+            <span class="title-light cabin-window" data-light="lower-left" style="--x:1510;--y:593;--w:52;--h:55;--low:.19;--high:.57;--cycle:6.7s;--lag:-.4s"></span>
+            <span class="title-light cabin-window" data-light="lower-middle" style="--x:1550;--y:597;--w:48;--h:57;--low:.24;--high:.62;--cycle:7.3s;--lag:-2.4s"></span>
+            <span class="title-light cabin-window" data-light="lower-right" style="--x:1582;--y:603;--w:43;--h:52;--low:.15;--high:.49;--cycle:6.9s;--lag:-4.1s"></span>
+            <span class="title-water-light" style="--x:1122;--y:806;--w:235;--h:18;--low:.08;--high:.39;--cycle:4.8s;--lag:-1.2s"></span>
+            <span class="title-water-light" style="--x:1125;--y:855;--w:211;--h:13;--low:.07;--high:.34;--cycle:6.2s;--lag:-2.2s"></span>
+            <span class="title-water-light" style="--x:1054;--y:897;--w:143;--h:11;--low:.06;--high:.29;--cycle:5.4s;--lag:-3.6s"></span>
+            <span class="title-prompt-light" style="--x:525;--y:675;--w:443;--h:57"></span>
           </span>
           <span class="title-touch touch-hint" aria-hidden="true">화면을 탭해 시작</span>
         </button>
+        <button type="button" id="title-sound" class="secondary title-sound">음악 재생</button>
       </section>
 
       <section id="home" class="ship-home" aria-label="붉은장미해적단 갑판" data-screen="home" hidden>
@@ -66,8 +82,15 @@
       <section id="settings" class="menu-page" aria-labelledby="settings-title" data-screen="settings" hidden>
         <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
         <div class="settings-list" data-menu-entry>
-          <label class="setting"><span><strong>효과음</strong><small>타격과 아이템 획득, 레벨업, 전투 결과의 소리를 켭니다.</small></span><input id="setting-sound" type="checkbox" /></label>
-          <label class="setting"><span><strong>전투 효과 줄이기</strong><small>공격 범위는 표시하면서 화면에 겹치는 효과를 줄입니다.</small></span><input id="setting-effects" type="checkbox" /></label>
+          <label class="setting" data-menu-row><span><strong>전체 소리</strong><small>배경음악과 전투 효과음을 켜거나 끕니다.</small></span><input id="setting-sound" type="checkbox" /></label>
+          <div class="setting" data-menu-row>
+            <span><label for="setting-bgm-volume"><strong>배경음악 음량</strong></label></span>
+            <span class="volume-control">
+              <input id="setting-bgm-volume" type="range" min="0" max="100" value="100" />
+              <span id="bgm-volume-value" class="volume-value" aria-hidden="true">100%</span>
+            </span>
+          </div>
+          <label class="setting" data-menu-row><span><strong>전투 효과 줄이기</strong><small>공격 범위는 표시하면서 화면에 겹치는 효과를 줄입니다.</small></span><input id="setting-effects" type="checkbox" /></label>
         </div>
         <p class="menu-copy">메뉴에서는 방향키 또는 WASD로 이동하고 스페이스바로 선택합니다. Tab과 Shift+Tab으로 조작 항목을 차례로 이동하고 Esc로 돌아갑니다.</p>
         <p class="menu-copy">전투 중에는 WASD 또는 방향키로 이동하며 무기는 자동으로 공격합니다. AUTO AIM 버튼 또는 F로 자동 조준을 전환합니다. ON에서는 화면 안의 가장 가까운 적을 조준하고, OFF에서는 IJKL 또는 마우스로 방향을 정합니다. 터치 화면에서는 끌어서 이동하고 탭한 쪽을 조준할 수 있습니다. Esc는 일시정지입니다. 레벨업 때는 ← →로 카드 사이를 이동하고 스페이스바나 숫자 키 1–3으로 선택하세요.</p>
@@ -140,7 +163,7 @@
               <p id="practice-status" role="status"></p>
             </div>
           </aside>
-          <progress id="xp-meter" class="experience-meter" value="0" max="15" aria-label="레벨 1 경험치"></progress>
+          <progress id="xp-meter" class="experience-meter" value="0" aria-label="레벨 1 경험치"></progress>
           <div class="visually-hidden">
             <progress id="health-meter" value="1" max="1" aria-label="체력"></progress>
             <progress id="mana-meter" value="100" max="100" aria-label="기력"></progress>
@@ -152,6 +175,7 @@
         <div id="game-overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title" hidden></div>
       </section>
     </main>
+    <audio id="game-bgm" preload="none" loop hidden></audio>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

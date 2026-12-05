@@ -11,7 +11,8 @@ export function enableSound() {
     try { audio = new AudioContext(); }
     catch { return; }
   }
-  if (audio.state === 'suspended') void audio.resume().catch(() => {});
+  if (audio.state !== 'running') void audio.resume().catch(() => {});
+  return audio;
 }
 
 export function playCue(cue: Cue) {

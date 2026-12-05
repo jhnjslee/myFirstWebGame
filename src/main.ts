@@ -2,6 +2,7 @@ import './style.css';
 import { showBattleMap } from './battle-map';
 import { equipmentResultMarkup, equipmentSetsMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
 import { captainFrameSize, playCaptainRoar } from './game/captain-art';
+import { createBackgroundMusic } from './game/bgm';
 import { sailors } from './game/characters';
 import type { BattleScene } from './game/battle-scene';
 import { isMiniBoss } from './game/enemies';
@@ -37,6 +38,11 @@ const equipmentSets = document.querySelector<HTMLElement>('#equipment-sets')!;
 const equipmentList = document.querySelector<HTMLElement>('#equipment-list')!;
 const equipmentStatus = document.querySelector<HTMLElement>('#equipment-status')!;
 const soundSetting = document.querySelector<HTMLInputElement>('#setting-sound')!;
+const bgmVolumeSetting = document.querySelector<HTMLInputElement>('#setting-bgm-volume')!;
+const bgmVolumeValue = document.querySelector<HTMLElement>('#bgm-volume-value')!;
+const musicPlayer = document.querySelector<HTMLAudioElement>('#game-bgm')!;
+const music = createBackgroundMusic(musicPlayer);
+const titleSoundButton = document.querySelector<HTMLButtonElement>('#title-sound')!;
 const effectsSetting = document.querySelector<HTMLInputElement>('#setting-effects')!;
 const endingTitle = document.querySelector<HTMLElement>('#ending-title')!;
 const endingText = document.querySelector<HTMLElement>('#ending-text')!;
@@ -47,6 +53,7 @@ const startButton = document.querySelector<HTMLButtonElement>('#start')!;
 const startLabel = document.querySelector<HTMLElement>('#start-label')!;
 const startError = document.querySelector<HTMLElement>('#start-error')!;
 const arenaHost = document.querySelector<HTMLElement>('#arena')!;
+const gameScreen = document.querySelector<HTMLElement>('#game')!;
 const combatHud = document.querySelector<HTMLElement>('#combat-hud')!;
 const overlay = document.querySelector<HTMLElement>('#game-overlay')!;
 const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!;
@@ -76,10 +83,13 @@ manaMeter.max = playerMaxMana;
 let selected = sailors[0];
 let selectedStage = stages[0];
 let profile = readProfile();
+let pendingSound: { value: boolean } | undefined;
+let pendingBgmVolume: { value: number } | undefined;
 let autoAim = profile.settings.autoAim;
 let page = 'title';
 let practiceMode = false;
 let run: Run | undefined;
+let musicRun: Run | undefined;
 let battle: BattleScene | undefined;
 let nextMetricsAt = 0;
 let battleRequest: Promise<BattleScene> | undefined;
@@ -131,6 +141,7 @@ function showPage(next: string, returning = false) {
   if (next === 'lobby') startError.hidden = true;
   if (next === 'shop') shopStatus.textContent = '';
   if (next === 'equipment') equipmentStatus.textContent = '';
+  if (previous === 'title' && next === 'home' && profile.settings.sound) music.connect(enableSound());
   refreshProfile();
   window.scrollTo(0, 0);
   if (next === 'home') {
@@ -210,8 +221,28 @@ function renderShop() {
   replaceMenuList(shopList, markup, shopTabs.find((tab) => tab.dataset.shopView === 'training'));
 }
 
+function readCurrentProfile() {
+  const saved = readProfile();
+  if (!pendingSound && !pendingBgmVolume) return saved;
+  return {
+    ...saved,
+    settings: {
+      ...saved.settings,
+      sound: pendingSound?.value ?? saved.settings.sound,
+      bgmVolume: pendingBgmVolume?.value ?? saved.settings.bgmVolume,
+    },
+  };
+}
+
+function renderBgmVolume(volume: number) {
+  bgmVolumeSetting.value = String(volume);
+  bgmVolumeValue.textContent = `${volume}%`;
+  bgmVolumeSetting.setAttribute('aria-valuetext', `${volume}%`);
+  music.setVolume(volume);
+}
+
 function refreshProfile() {
-  profile = readProfile();
+  profile = readCurrentProfile();
   if (run) {
     const owned = new Set(profile.ownedEquipment);
     for (const id of owned) run.excludedEquipment.add(id);
@@ -230,6 +261,25 @@ function refreshProfile() {
   }
   soundSetting.checked = profile.settings.sound;
   effectsSetting.checked = profile.settings.reducedEffects;
+  renderBgmVolume(profile.settings.bgmVolume);
+  syncMusic();
+}
+
+const battleMusicPhases = new Set<Run['phase']>(['loading', 'playing', 'level-up', 'treasure', 'map']);
+
+function syncMusic(sound = profile.settings.sound) {
+  const audible = sound && !document.hidden;
+  if (page === 'game') {
+    const combat = run?.stage.kind === 'survival' ? run : undefined;
+    const changedRun = musicRun !== combat;
+    musicRun = combat;
+    const track = combat?.stage.number === 1 && combat.guardCaptain ? 'guardCaptain' : 'battle';
+    if (combat?.phase === 'paused') return music.update(track, false);
+    if (combat && battleMusicPhases.has(combat.phase)) return music.update(track, audible, changedRun);
+    return music.update(undefined, false);
+  }
+  musicRun = undefined;
+  music.update(page === 'ending' ? undefined : 'menu', audible);
 }
 
 function showEnding(stage: Stage) {
@@ -368,12 +418,12 @@ renderSailor();
 refreshProfile();
 
 async function startRun() {
-  profile = readProfile();
+  profile = readCurrentProfile();
   if (!practiceMode && !stageUnlocked(selectedStage, profile.clearedStages)) {
     showPage('lobby');
     return;
   }
-  if (profile.settings.sound) enableSound();
+  if (profile.settings.sound) music.connect(enableSound());
   const active = createRun(selected, selectedStage, startingLoadout(selected, profile), Math.random, profile.ownedEquipment, practiceMode);
   active.phase = 'loading';
   run = active;
@@ -473,6 +523,7 @@ function renderPhase(active: Run) {
   const view = `${active.phase}:${active.choiceSerial}`;
   if (view === lastPhase) return;
   lastPhase = view;
+  syncMusic();
   disposeChart?.();
   disposeChart = undefined;
   const playing = active.phase === 'playing';
@@ -608,6 +659,7 @@ document.addEventListener('click', (event) => {
       void startRun();
     } else {
       const notice = practiceCommand(run, button.dataset.practice);
+      if (button.dataset.practice === 'boss') syncMusic();
       if (notice) practiceStatus.textContent = notice;
       if (button === practiceHealthButton) renderPracticeHealth(run);
     }
@@ -635,9 +687,47 @@ equipmentSlot.addEventListener('change', () => {
   replaceMenuList(equipmentShopList, equipmentShopMarkup(profile, equipmentSlot.value), equipmentSlot);
   shopStatus.textContent = '';
 });
+function setSound(sound: boolean) {
+  if (sound !== profile.settings.sound) {
+    const pending = { value: sound };
+    pendingSound = pending;
+    profile = readCurrentProfile();
+    const settle = () => {
+      if (pendingSound !== pending) return;
+      pendingSound = undefined;
+      refreshProfile();
+    };
+    void updateProfile((current) => ({ ...current, settings: { ...current.settings, sound } })).then(settle, settle);
+  }
+  if (sound) music.connect(enableSound());
+  syncMusic(sound);
+}
+
+for (const event of ['play', 'pause']) {
+  musicPlayer.addEventListener(event, () => {
+    titleSoundButton.textContent = musicPlayer.paused ? '음악 재생' : '소리 끄기';
+  });
+}
+titleSoundButton.addEventListener('click', () => setSound(musicPlayer.paused));
 soundSetting.addEventListener('change', () => {
-  if (soundSetting.checked) enableSound();
-  changeSetting('sound', soundSetting.checked);
+  setSound(soundSetting.checked);
+});
+bgmVolumeSetting.addEventListener('input', () => {
+  pendingBgmVolume = { value: bgmVolumeSetting.valueAsNumber };
+  renderBgmVolume(pendingBgmVolume.value);
+});
+bgmVolumeSetting.addEventListener('change', () => {
+  const pending = pendingBgmVolume;
+  if (!pending) return;
+  const settle = () => {
+    if (pendingBgmVolume !== pending) return;
+    pendingBgmVolume = undefined;
+    refreshProfile();
+  };
+  void updateProfile((current) => ({
+    ...current,
+    settings: { ...current.settings, bgmVolume: pending.value },
+  })).then(settle, settle);
 });
 effectsSetting.addEventListener('change', () => changeSetting('reducedEffects', effectsSetting.checked));
 window.addEventListener('storage', (event) => {
@@ -679,6 +769,7 @@ window.addEventListener('keydown', (event) => {
 
   if (!run) {
     if (page === 'title') {
+      if (document.activeElement === titleSoundButton && (event.key === ' ' || event.key === 'Enter')) return;
       if (event.repeat || ['Tab', 'Escape', 'Shift', 'Control', 'Meta', 'Alt'].includes(event.key)) return;
       event.preventDefault();
       showPage('home');
@@ -763,6 +854,7 @@ window.addEventListener('keydown', (event) => {
 window.addEventListener('keyup', (event) => keys.delete(event.code));
 window.addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => {
+  syncMusic();
   if (document.hidden && run?.phase === 'playing') togglePause();
 });
 
@@ -771,6 +863,10 @@ function clearInput() {
   ship.resetInput();
   if (pointer && arenaHost.hasPointerCapture(pointer.id)) arenaHost.releasePointerCapture(pointer.id);
   pointer = undefined;
+}
+
+for (const event of ['selectstart', 'contextmenu']) {
+  gameScreen.addEventListener(event, (interaction) => interaction.preventDefault());
 }
 
 arenaHost.addEventListener('pointerdown', (event) => {
@@ -801,9 +897,11 @@ arenaHost.addEventListener('pointerup', (event) => {
   }
   pointer = undefined;
 });
-arenaHost.addEventListener('lostpointercapture', (event) => {
-  if (pointer?.id === event.pointerId) pointer = undefined;
-});
+for (const event of ['pointercancel', 'lostpointercapture'] as const) {
+  arenaHost.addEventListener(event, (interaction) => {
+    if (pointer?.id === interaction.pointerId) pointer = undefined;
+  });
+}
 
 function inputVector() {
   if (pointer) return { x: pointer.dx, y: pointer.dy };
@@ -818,9 +916,11 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
   if (active !== run || dt <= 0) return;
   const previousXp = active.xp;
   const previousCoins = active.rewardCoins;
+  const previousGuard = active.guardCaptain;
   const aim = pointerAim && battle?.worldAim(pointerAim);
   const aimDirection = { x: Number(keys.has('KeyL')) - Number(keys.has('KeyJ')), y: Number(keys.has('KeyK')) - Number(keys.has('KeyI')) };
   advanceRun(active, dt, inputVector(), aim, aimDirection.x || aimDirection.y ? aimDirection : undefined, view, autoAim);
+  if (previousGuard !== active.guardCaptain) syncMusic();
   recordProgress(active);
   if (profile.settings.sound) {
     playEnemyHits(active.enemyHits);

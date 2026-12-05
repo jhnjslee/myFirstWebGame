@@ -15,8 +15,9 @@ const { chunkAt, chunksIn } = await load('stage-one/chunk-manager');
 const { generateChunk, tileMask } = await load('stage-one/chunk-generator');
 const { autoTile, groundAt, edges } = await load('stage-one/auto-tile');
 const { regionAt } = await load('stage-one/biomes');
-const { createRun, advanceRun, updateMeadow, pickUpgrade } = await load('survival');
-const { survivalStages, stageUnlocked } = await load('stages');
+const { createRun, advanceRun, updateMeadow, pickUpgrade, xpRequired } = await load('survival');
+const { enemyWave } = await load('enemies');
+const { survivalStages, bossStage, stageUnlocked } = await load('stages');
 const { sailors } = await load('characters');
 const { moveOnMeadow } = await load('world');
 
@@ -141,6 +142,7 @@ test('the final captain waits at the fort and stage progression remains intact',
     map.prime(viewAt(fortArena));
     advanceRun(run, .025, idle, undefined, undefined, viewAt(fortArena));
     assert.equal(run.finalBoss, 'active');
+    assert.equal(run.guardCaptain.enemy.maxHealth, 735);
     advanceRun(run, .025, idle, undefined, undefined, viewAt(fortArena));
     assert.equal(run.enemies.filter(({ kind }) => kind === 'guard-captain').length, 1);
     run.guardCaptain.enemy.health = 0;
@@ -151,6 +153,70 @@ test('the final captain waits at the fort and stage progression remains intact',
     assert.ok(stageUnlocked(survivalStages[1], [run.stage.id]));
   } finally { map.chunks.dispose(); }
   assert.equal(fixture(true, survivalStages[1]).world.stageOne, undefined);
+});
+
+test('stage one opens slowly with conscripts outnumbering recruits', () => {
+  const run = fixture();
+  const map = run.world.stageOne;
+  try {
+    assert.deepEqual(run.enemies.map(({ kind }) => kind), ['conscript']);
+    assert.equal(run.spawnTimer, 4.8);
+    const opening = enemyWave(5, true);
+    const middle = enemyWave(40, true);
+    const late = enemyWave(80, true);
+    assert.deepEqual([opening.group, middle.group, late.group], [1, 2, 3]);
+    assert.ok(opening.interval > middle.interval && middle.interval > late.interval);
+
+    const view = viewAt(run.player);
+    const center = chunkAt(run.player);
+    for (let y = center.y - 1; y <= center.y + 1; y++) for (let x = center.x - 1; x <= center.x + 1; x++) map.chunks.ensure({ x, y });
+    let seed = 627721;
+    run.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+    run.attackTimer = 999;
+    let conscripts = 0;
+    let recruits = 0;
+    for (let attempt = 0; attempt < 400; attempt++) {
+      run.elapsed = 15;
+      run.spawnTimer = 0;
+      run.enemies = [];
+      advanceRun(run, .01, idle, undefined, undefined, view);
+      conscripts += run.enemies.filter(({ kind }) => kind === 'conscript').length;
+      recruits += run.enemies.filter(({ kind }) => kind === 'recruit').length;
+    }
+    assert.ok(recruits > 0 && conscripts > recruits * 5, `conscript: ${conscripts}, recruit: ${recruits}`);
+  } finally { map.chunks.dispose(); }
+});
+
+test('an already spawned stage one enemy speeds up during the run', () => {
+  const run = fixture();
+  try {
+    const enemy = run.enemies[0];
+    const origin = { x: enemy.x, y: enemy.y };
+    run.boss = undefined;
+    run.spawnTimer = 1000;
+    run.attackTimer = 1000;
+    const distances = [0, 45, 85].map((seconds) => {
+      Object.assign(enemy, origin);
+      run.elapsed = seconds;
+      advanceRun(run, .025, idle, undefined, undefined, viewAt(run.player));
+      return Math.hypot(enemy.x - origin.x, enemy.y - origin.y);
+    });
+    assert.ok(distances[0] > 0 && distances[0] < distances[1] && distances[1] < distances[2], JSON.stringify(distances));
+  } finally { run.world.stageOne.chunks.dispose(); }
+});
+
+test('middle and hidden bosses have the higher health in their normal fights', () => {
+  for (const [stage, health] of [[survivalStages[0], 435], [survivalStages[1], 445]]) {
+    const run = fixture(false, stage);
+    try {
+      run.elapsed = stage.bossAt;
+      advanceRun(run, .025, idle, undefined, undefined, viewAt(run.player));
+      const boss = run.enemies.find(({ kind }) => kind === stage.miniBoss);
+      assert.ok(boss);
+      assert.equal(boss.maxHealth, health);
+    } finally { run.world.stageOne?.chunks.dispose(); }
+  }
+  assert.equal(fixture(false, bossStage).guardian.enemy.maxHealth, 1080);
 });
 
 test('all eight regions are reachable from the meadow using player-sized collision', () => {
@@ -229,4 +295,24 @@ test('map exploration keeps explored terrain as distant terrain fades and starts
     run.world.stageOne.chunks.dispose();
     fresh.world.stageOne.chunks.dispose();
   }
+});
+
+test('level-up takes the doubled experience and carries excess into the next level', () => {
+  const run = fixture(true);
+  const collect = (count) => {
+    for (let index = 0; index < count; index++) {
+      run.pickups.push({ x: run.player.x, y: run.player.y, kind: 'gem' });
+    }
+    advanceRun(run, .025, idle, undefined, undefined, viewAt(run.player));
+  };
+  try {
+    assert.deepEqual([1, 2, 3].map(xpRequired), [30, 48, 66]);
+    collect(5);
+    assert.deepEqual([run.level, run.xp, run.phase], [1, 25, 'playing']);
+    collect(1);
+    assert.deepEqual([run.level, run.xp, run.phase], [2, 0, 'level-up']);
+    pickUpgrade(run, run.choices[0].id);
+    collect(10);
+    assert.deepEqual([run.level, run.xp, run.phase], [3, 2, 'level-up']);
+  } finally { run.world.stageOne.chunks.dispose(); }
 });

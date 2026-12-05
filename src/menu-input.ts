@@ -6,7 +6,7 @@ const directions: Record<string, readonly [number, number]> = {
 };
 
 export function menuControls(scope: HTMLElement) {
-  return [...scope.querySelectorAll<HTMLElement>('button, a[href], select, input[type="checkbox"], [data-menu-scroll]')]
+  return [...scope.querySelectorAll<HTMLElement>('button, a[href], select, input:is([type="checkbox"], [type="range"]), [data-menu-scroll]')]
     .filter((control) => control.tabIndex >= 0 && !control.matches(':disabled') && !control.closest('[hidden], [inert]'));
 }
 
@@ -25,6 +25,7 @@ export function handleMenuKey(event: KeyboardEvent, scope: HTMLElement) {
   const controls = menuControls(scope);
   const current = controls.find((control) => control === document.activeElement);
   if (current?.matches('[data-menu-scroll]')) return;
+  if (current?.matches('input[type="range"]') && (space || event.key === 'ArrowLeft' || event.key === 'ArrowRight')) return;
   if (current instanceof HTMLSelectElement) {
     if (space) return;
     if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
@@ -55,11 +56,13 @@ export function handleMenuKey(event: KeyboardEvent, scope: HTMLElement) {
   }
 
   const [dx, dy] = direction;
-  const origin = current.getBoundingClientRect();
+  const bounds = (control: HTMLElement) =>
+    ((dy && control.closest('[data-menu-row]')) || control).getBoundingClientRect();
+  const origin = bounds(current);
   let next: HTMLElement | undefined;
   let distance = Infinity;
   for (const control of controls) {
-    const rect = control.getBoundingClientRect();
+    const rect = bounds(control);
     const x = rect.left + rect.width / 2 - origin.left - origin.width / 2;
     const y = rect.top + rect.height / 2 - origin.top - origin.height / 2;
     const along = dx * x + dy * y;

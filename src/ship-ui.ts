@@ -1,11 +1,34 @@
 import deckUrl from './assets/arrival/deck.webp';
+import deckCaptainUrl from './assets/arrival/deck-captain.webp';
+import deckCarpetUrl from './assets/arrival/deck-carpet.webp';
+import { createFacilityGuide, type GuideEdge } from './facility-guide';
 import { captainFrameSize, captainWalkPose, captainWalkSheets } from './game/captain-art';
 import { moveOnShip, nearbyStation, rooms, routeToRoom, shipFloors, shipSize, shipStart, stepOnShipRoute, type Destination } from './game/ship';
 import { clamp, type Point } from './game/stages';
 
 const roomMarks: Record<Destination, string> = { stages: '항', practice: '훈', equipment: '무', shop: '보', settings: '선', credits: '일' };
-type Edge = 'top' | 'right' | 'bottom' | 'left';
-const edgeArrows: Record<Edge, string> = { top: '↑', right: '→', bottom: '↓', left: '←' };
+const deckCaptainFoot = { x: 836, y: 510 };
+const deckCarpetOrigin = { x: 758, y: 399 };
+
+function prepareCarpetPatch(image: HTMLImageElement) {
+  const patch = document.createElement('canvas');
+  patch.width = image.naturalWidth;
+  patch.height = image.naturalHeight;
+  const ctx = patch.getContext('2d')!;
+  const fadeEdges = (fade: CanvasGradient) => {
+    fade.addColorStop(0, 'transparent');
+    fade.addColorStop(.18, '#000');
+    fade.addColorStop(.82, '#000');
+    fade.addColorStop(1, 'transparent');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, 0, patch.width, patch.height);
+  };
+  ctx.drawImage(image, 0, 0);
+  ctx.globalCompositeOperation = 'destination-in';
+  fadeEdges(ctx.createLinearGradient(27, 0, 129, 0));
+  fadeEdges(ctx.createLinearGradient(0, 10, 0, 143));
+  return patch;
+}
 
 export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, minimap: HTMLCanvasElement, interactButton: HTMLButtonElement,
   keyboardInput: () => Point, choose: (destination: Destination) => void) {
@@ -14,6 +37,9 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   const portrait = window.matchMedia('(max-width: 740px) and (orientation: portrait)');
   const view = { width: 1, height: 1, density: 1 };
   const backdrop = new Image();
+  const deckCaptain = new Image();
+  const deckCarpet = new Image();
+  let carpetPatch: HTMLCanvasElement | undefined;
   const sheets = new Map<string, HTMLImageElement>();
   const player = { ...shipStart };
   const camera = { x: 0, y: 0, scale: 1 };
@@ -43,18 +69,10 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   interactButton.addEventListener('click', interact);
 
   const markers = rooms.map((room) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'deck-station';
-    button.dataset.destination = room.destination;
-    button.setAttribute('aria-label', `${room.label} · ${room.action}`);
-    const arrow = document.createElement('span');
-    arrow.className = 'deck-arrow';
-    arrow.setAttribute('aria-hidden', 'true');
-    button.append(arrow, room.label);
-    button.addEventListener('click', () => select(room));
-    stations.append(button);
-    return { room, button, arrow };
+    const guide = createFacilityGuide(room.label, room.action, () => select(room));
+    guide.button.dataset.destination = room.destination;
+    stations.append(guide.button);
+    return { room, ...guide };
   });
 
   function select(room: (typeof rooms)[number]) {
@@ -103,28 +121,20 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
 
   function positionMarkers() {
     const mobile = portrait.matches;
-    const left = mobile ? 48 : 36;
+    const left = mobile ? 55 : 36;
     const right = view.width - left;
-    const top = mobile ? 63 : 32;
-    const bottom = view.height - (mobile ? 148 : 31);
+    const top = mobile ? 77 : 32;
+    const bottom = view.height - (mobile ? 150 : 31);
     const cx = (left + right) / 2;
     const cy = (top + bottom) / 2;
     const width = (right - left) / 2;
     const height = (bottom - top) / 2;
-    const groups: Record<Edge, { marker: (typeof markers)[number]; x: number; y: number }[]> = { top: [], right: [], bottom: [], left: [] };
-    const place = ({ button, arrow }: (typeof markers)[number], x: number, y: number, edge?: Edge) => {
-      button.style.setProperty('--x', `${Math.round(x)}px`);
-      button.style.setProperty('--y', `${Math.round(y)}px`);
-      if (edge) button.dataset.edge = edge;
-      else delete button.dataset.edge;
-      const icon = edge ? edgeArrows[edge] : '';
-      if (arrow.textContent !== icon) arrow.textContent = icon;
-    };
+    const groups: Record<GuideEdge, { marker: (typeof markers)[number]; x: number; y: number }[]> = { top: [], right: [], bottom: [], left: [] };
     for (const marker of markers) {
       const x = camera.x + marker.room.station.x * camera.scale;
       const y = camera.y + marker.room.station.y * camera.scale;
       if (!mobile || (x >= left && x <= right && y >= top && y <= bottom)) {
-        place(marker, x, y);
+        marker.place(x, y, Math.atan2(marker.room.station.y - player.y, marker.room.station.x - player.x));
         continue;
       }
       const dx = x - cx;
@@ -140,13 +150,16 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
       const axis = horizontal ? 'x' : 'y';
       const min = horizontal ? left : top;
       const max = horizontal ? right : bottom;
-      const spacing = Math.min(horizontal ? 96 : 48, (max - min) / Math.max(1, group.length - 1));
+      const spacing = Math.min(horizontal ? 104 : 57, (max - min) / Math.max(1, group.length - 1));
       group.sort((a, b) => a[axis] - b[axis]);
       for (let index = 0; index < group.length; index++) {
         const point = group[index];
         const previous = group[index - 1];
         point[axis] = clamp(point[axis], previous ? previous[axis] + spacing : min, max - (group.length - 1 - index) * spacing);
-        place(point.marker, point.x, point.y, edge);
+        const { station } = point.marker.room;
+        const dx = camera.x + station.x * camera.scale - point.x;
+        const dy = camera.y + station.y * camera.scale - point.y;
+        point.marker.place(point.x, point.y, Math.atan2(dy, dx), edge);
       }
     }
   }
@@ -198,25 +211,19 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
 
-  function draw(time: number) {
-    ctx.setTransform(view.density, 0, 0, view.density, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#0a121b';
-    ctx.fillRect(0, 0, view.width, view.height);
+  function drawDeckCaptain() {
+    const { x, y } = deckCaptainFoot;
+    const height = 86;
+    const width = height * deckCaptain.naturalWidth / deckCaptain.naturalHeight;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 27, 10, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#170c13a8';
+    ctx.fill();
+    ctx.drawImage(deckCaptain, x - width / 2, y - height, width, height);
+  }
+
+  function drawPlayer(time: number) {
     ctx.save();
-    ctx.translate(camera.x, camera.y);
-    ctx.scale(camera.scale, camera.scale);
-    if (backdrop.naturalWidth) ctx.drawImage(backdrop, 0, 0, shipSize.width, shipSize.height);
-    if (route.length) {
-      ctx.beginPath();
-      ctx.moveTo(player.x, player.y);
-      for (const waypoint of route) ctx.lineTo(waypoint.x, waypoint.y);
-      ctx.strokeStyle = '#ffe0a8b5';
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([6, 11]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
     ctx.beginPath();
     ctx.ellipse(player.x, player.y, 20, 8, 0, 0, Math.PI * 2);
     ctx.fillStyle = '#100a08b5';
@@ -232,6 +239,33 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
       ctx.scale(pose.flip ? -1 : 1, 1);
       ctx.drawImage(sheet, pose.frame * captainFrameSize, 0, captainFrameSize, captainFrameSize, -size / 2, -pose.foot * 1.52, size, size);
     }
+    ctx.restore();
+  }
+
+  function draw(time: number) {
+    ctx.setTransform(view.density, 0, 0, view.density, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = '#0a121b';
+    ctx.fillRect(0, 0, view.width, view.height);
+    ctx.save();
+    ctx.translate(camera.x, camera.y);
+    ctx.scale(camera.scale, camera.scale);
+    if (backdrop.naturalWidth) ctx.drawImage(backdrop, 0, 0, shipSize.width, shipSize.height);
+    const captainReady = Boolean(backdrop.naturalWidth && deckCaptain.naturalWidth && carpetPatch);
+    if (captainReady && carpetPatch) ctx.drawImage(carpetPatch, deckCarpetOrigin.x, deckCarpetOrigin.y);
+    if (route.length) {
+      ctx.beginPath();
+      ctx.moveTo(player.x, player.y);
+      for (const waypoint of route) ctx.lineTo(waypoint.x, waypoint.y);
+      ctx.strokeStyle = '#ffe0a8b5';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 11]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (captainReady && player.y >= deckCaptainFoot.y) drawDeckCaptain();
+    drawPlayer(time);
+    if (captainReady && player.y < deckCaptainFoot.y) drawDeckCaptain();
     ctx.restore();
     positionMarkers();
     drawMinimap();
@@ -270,7 +304,13 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
     frame = requestAnimationFrame(tick);
   }
 
-  backdrop.addEventListener('load', () => { if (frame) draw(performance.now()); });
+  const redrawOnLoad = () => { if (frame) draw(performance.now()); };
+  backdrop.addEventListener('load', redrawOnLoad);
+  deckCaptain.addEventListener('load', redrawOnLoad);
+  deckCarpet.addEventListener('load', () => {
+    carpetPatch = prepareCarpetPatch(deckCarpet);
+    redrawOnLoad();
+  });
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || pointer || entering) return;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, dragged: false };
@@ -292,9 +332,11 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
       if (frame) return;
       if (!backdrop.src) {
         backdrop.src = deckUrl;
+        deckCaptain.src = deckCaptainUrl;
+        deckCarpet.src = deckCarpetUrl;
         for (const [key, url] of Object.entries(captainWalkSheets)) {
           const image = new Image();
-          image.addEventListener('load', () => { if (frame) draw(performance.now()); });
+          image.addEventListener('load', redrawOnLoad);
           image.src = url;
           sheets.set(key, image);
         }
