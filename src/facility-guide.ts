@@ -1,11 +1,14 @@
 import signUrl from './assets/arrival/facility-sign.webp';
 
 export type GuideEdge = 'top' | 'right' | 'bottom' | 'left';
+export const edgeGuideSize = { width: 118, height: 48 };
 
 export function createFacilityGuide(name: string, action: string, select: () => void) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'facility-guide';
+  button.style.setProperty('--edge-guide-width', `${edgeGuideSize.width}px`);
+  button.style.setProperty('--edge-guide-height', `${edgeGuideSize.height}px`);
   button.setAttribute('aria-label', `${name} · ${action}`);
   button.addEventListener('click', select);
 
@@ -22,15 +25,9 @@ export function createFacilityGuide(name: string, action: string, select: () => 
 
   return {
     button,
-    place(x: number, y: number, direction: number, edge?: GuideEdge) {
-      const degrees = direction * 180 / Math.PI;
-      const left = Math.abs(degrees) > 90;
-      const tilt = left ? degrees - Math.sign(degrees) * 180 : degrees;
+    place(x: number, y: number, edge?: GuideEdge) {
       button.style.setProperty('--x', `${Math.round(x)}px`);
       button.style.setProperty('--y', `${Math.round(y)}px`);
-      button.style.setProperty('--guide-tilt', `${Math.round(tilt)}deg`);
-      button.dataset.facing = left ? 'left' : 'right';
-      button.dataset.slanted = String(Math.abs(tilt) > 24);
       if (edge) button.dataset.edge = edge;
       else delete button.dataset.edge;
     },

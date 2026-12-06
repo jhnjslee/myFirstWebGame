@@ -103,7 +103,9 @@
 | --- | --- |
 | [deck-captain.webp](../src/assets/arrival/deck-captain.webp) | 장미 장식 해적 선장의 정면 포즈, 색과 픽셀 윤곽을 유지하고 흰 배경만 투명 처리. 붉은 카펫 위의 고정 인물 스프라이트. |
 | [deck-carpet.webp](../src/assets/arrival/deck-carpet.webp) | 중앙 인물과 그림자 자리를 주변 카펫 무늬로 복원. `deck.webp`의 중앙 일부에 합성. |
-| [facility-sign.webp](../src/assets/arrival/facility-sign.webp) | 버튼 시트 왼쪽 위의 장미, 밧줄, 금색 화살촉과 비율을 유지하고 시설 이름 글자만 삭제. 여섯 시설의 방향 표식에 공용으로 적용하며 HTML 시설명은 읽는 방향을 유지한다. |
+| [facility-sign.webp](../src/assets/arrival/facility-sign.webp) | 버튼 시트 왼쪽 위의 장미, 밧줄, 금색 화살촉과 비율을 유지하고 시설 이름 글자만 삭제. 화면 밖 시설의 방향 표식에 공용으로 사용한다. 시설이 시야에 들어오면 그 위치에 시설명만 표시한다. |
+
+화면 가장자리의 시설명은 가로 표지판 안에 배치한다. 좌우 안내는 장미 화살표를 사용하고, 상하 안내는 같은 에셋의 가로 면에 위아래 방향을 표시한다.
 
 ## 직접 둘러볼 곳
 

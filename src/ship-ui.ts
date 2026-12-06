@@ -1,7 +1,7 @@
 import deckUrl from './assets/arrival/deck.webp';
 import deckCaptainUrl from './assets/arrival/deck-captain.webp';
 import deckCarpetUrl from './assets/arrival/deck-carpet.webp';
-import { createFacilityGuide, type GuideEdge } from './facility-guide';
+import { createFacilityGuide, edgeGuideSize, type GuideEdge } from './facility-guide';
 import { captainFrameSize, captainWalkPose, captainWalkSheets } from './game/captain-art';
 import { moveOnShip, nearbyStation, rooms, routeToRoom, shipFloors, shipSize, shipStart, stepOnShipRoute, type Destination } from './game/ship';
 import { clamp, type Point } from './game/stages';
@@ -9,6 +9,22 @@ import { clamp, type Point } from './game/stages';
 const roomMarks: Record<Destination, string> = { stages: '항', practice: '훈', equipment: '무', shop: '보', settings: '선', credits: '일' };
 const deckCaptainFoot = { x: 836, y: 510 };
 const deckCarpetOrigin = { x: 758, y: 399 };
+const stationLabelLift = 12;
+const stationLabelHalfSize = { x: 29, y: 10 };
+
+function positionAwayFromLabels(preferred: number, min: number, max: number, labels: number[], clearance: number) {
+  const candidates = [preferred, min, max, ...labels.flatMap((label) => [label - clearance, label + clearance])];
+  let position = preferred;
+  let distance = Infinity;
+  for (const candidate of candidates) {
+    if (candidate < min || candidate > max || labels.some((label) => Math.abs(candidate - label) < clearance)) continue;
+    const displacement = Math.abs(candidate - preferred);
+    if (displacement >= distance) continue;
+    position = candidate;
+    distance = displacement;
+  }
+  return position;
+}
 
 function prepareCarpetPatch(image: HTMLImageElement) {
   const patch = document.createElement('canvas');
@@ -35,7 +51,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   const ctx = canvas.getContext('2d')!;
   const mini = minimap.getContext('2d')!;
   const portrait = window.matchMedia('(max-width: 740px) and (orientation: portrait)');
-  const view = { width: 1, height: 1, density: 1 };
+  const view = { width: 1, height: 1, density: 1, minimapTop: 1 };
   const backdrop = new Image();
   const deckCaptain = new Image();
   const deckCarpet = new Image();
@@ -121,45 +137,64 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
 
   function positionMarkers() {
     const mobile = portrait.matches;
-    const left = mobile ? 55 : 36;
+    const { width: guideWidth, height: guideHeight } = edgeGuideSize;
+    const guideHalfSize = { x: guideWidth / 2, y: guideHeight / 2 };
+    const padding = 7;
+    const left = guideWidth / 2 + padding;
     const right = view.width - left;
-    const top = mobile ? 77 : 32;
-    const bottom = view.height - (mobile ? 150 : 31);
-    const cx = (left + right) / 2;
-    const cy = (top + bottom) / 2;
-    const width = (right - left) / 2;
-    const height = (bottom - top) / 2;
+    const top = 75;
+    const bottom = Math.max(top, view.minimapTop - guideHeight / 2 - padding);
+    const labelInset = 42;
+    const labelTop = 59;
+    const labelBottom = Math.max(labelTop, view.minimapTop - 14);
+    const cx = view.width / 2;
+    const cy = (labelTop + labelBottom) / 2;
+    const width = Math.max(1, cx - labelInset);
+    const height = Math.max(1, (labelBottom - labelTop) / 2);
     const groups: Record<GuideEdge, { marker: (typeof markers)[number]; x: number; y: number }[]> = { top: [], right: [], bottom: [], left: [] };
+    const labels: Point[] = [];
     for (const marker of markers) {
       const x = camera.x + marker.room.station.x * camera.scale;
       const y = camera.y + marker.room.station.y * camera.scale;
-      if (!mobile || (x >= left && x <= right && y >= top && y <= bottom)) {
-        marker.place(x, y, Math.atan2(marker.room.station.y - player.y, marker.room.station.x - player.x));
+      if (!mobile || (x >= labelInset && x <= view.width - labelInset && y >= labelTop && y <= labelBottom)) {
+        const label = { x, y: y - stationLabelLift };
+        marker.place(label.x, label.y);
+        if (mobile) labels.push(label);
         continue;
       }
       const dx = x - cx;
       const dy = y - cy;
       const horizontal = Math.abs(dx / width) >= Math.abs(dy / height);
-      const edge = horizontal ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'bottom' : 'top');
-      const ratio = horizontal ? width / Math.abs(dx) : height / Math.abs(dy);
-      groups[edge].push({ marker, x: cx + dx * ratio, y: cy + dy * ratio });
+      if (horizontal) {
+        const edge = dx > 0 ? 'right' : 'left';
+        groups[edge].push({ marker, x: edge === 'left' ? left : right, y: cy + dy * width / Math.abs(dx) });
+      } else {
+        const edge = dy > 0 ? 'bottom' : 'top';
+        groups[edge].push({ marker, x: cx + dx * height / Math.abs(dy), y: edge === 'top' ? top : bottom });
+      }
     }
     for (const edge of ['top', 'right', 'bottom', 'left'] as const) {
       const group = groups[edge];
+      if (!group.length) continue;
       const horizontal = edge === 'top' || edge === 'bottom';
       const axis = horizontal ? 'x' : 'y';
-      const min = horizontal ? left : top;
-      const max = horizontal ? right : bottom;
-      const spacing = Math.min(horizontal ? 104 : 57, (max - min) / Math.max(1, group.length - 1));
+      const across = horizontal ? 'y' : 'x';
+      const clearance = guideHalfSize[axis] + stationLabelHalfSize[axis] + 2;
+      const blocked = labels
+        .filter((label) => Math.abs(label[across] - group[0][across]) < guideHalfSize[across] + stationLabelHalfSize[across] + 2)
+        .map((label) => label[axis]);
+      const spacingOnEdge = guideHeight + padding;
+      const min = horizontal ? left : Math.min(bottom, top + (groups.top.length ? spacingOnEdge : 0));
+      const max = horizontal ? right : Math.max(min, bottom - (groups.bottom.length ? spacingOnEdge : 0));
+      const spacing = Math.min(horizontal ? guideWidth + padding : spacingOnEdge, (max - min) / Math.max(1, group.length - 1));
       group.sort((a, b) => a[axis] - b[axis]);
       for (let index = 0; index < group.length; index++) {
         const point = group[index];
         const previous = group[index - 1];
-        point[axis] = clamp(point[axis], previous ? previous[axis] + spacing : min, max - (group.length - 1 - index) * spacing);
-        const { station } = point.marker.room;
-        const dx = camera.x + station.x * camera.scale - point.x;
-        const dy = camera.y + station.y * camera.scale - point.y;
-        point.marker.place(point.x, point.y, Math.atan2(dy, dx), edge);
+        const start = previous ? previous[axis] + spacing : min;
+        const end = max - (group.length - 1 - index) * spacing;
+        point[axis] = positionAwayFromLabels(clamp(point[axis], start, end), start, end, blocked, clearance);
+        point.marker.place(point.x, point.y, edge);
       }
     }
   }
@@ -202,6 +237,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
     if (!bounds.width || !bounds.height) return;
     view.width = bounds.width;
     view.height = bounds.height;
+    view.minimapTop = minimap.getBoundingClientRect().top - bounds.top;
     view.density = Math.min(window.devicePixelRatio || 1, 1.65);
     canvas.width = Math.round(view.width * view.density);
     canvas.height = Math.round(view.height * view.density);
