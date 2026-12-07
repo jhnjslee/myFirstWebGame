@@ -1,5 +1,6 @@
 import './style.css';
 import { showBattleMap } from './battle-map';
+import { mountDungeon } from './dungeon-ui';
 import { equipmentResultMarkup, equipmentSetsMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
 import { captainFrameSize, playCaptainRoar } from './game/captain-art';
 import { createBackgroundMusic } from './game/bgm';
@@ -102,6 +103,7 @@ let disposeChart: (() => void) | undefined;
 let pointer: { id: number; x: number; y: number; dx: number; dy: number; dragged: boolean } | undefined;
 let pointerAim: Point | undefined;
 const keys = new Set<string>();
+const dungeon = mountDungeon(document.querySelector<HTMLElement>('#dungeon')!, () => profile.settings.sound);
 const ship = mountShip(shipCanvas, document.querySelector<HTMLElement>('#ship-stations')!, document.querySelector<HTMLCanvasElement>('#ship-minimap')!,
   document.querySelector<HTMLButtonElement>('#ship-interact')!, inputVector, (destination) => {
   if (destination === 'practice' || destination === 'stages') {
@@ -126,6 +128,7 @@ function showPage(next: string, returning = false) {
   if (!screen) return;
   const previous = page;
   if (previous === 'home' && next !== 'home') ship.hide();
+  if (previous === 'dungeon' && next !== 'dungeon') dungeon.hide();
   const keyboard = document.activeElement?.matches(':focus-visible');
   page = next;
   document.body.dataset.page = next;
@@ -139,6 +142,7 @@ function showPage(next: string, returning = false) {
     clearInput();
   }
   if (next === 'lobby') startError.hidden = true;
+  if (next === 'dungeon') dungeon.show();
   if (next === 'shop') shopStatus.textContent = '';
   if (next === 'equipment') equipmentStatus.textContent = '';
   if (previous === 'title' && next === 'home' && profile.settings.sound) music.connect(enableSound());
@@ -792,6 +796,7 @@ window.addEventListener('keydown', (event) => {
     }
     const screen = screens.find((entry) => entry.dataset.screen === page);
     if (!screen) return;
+    if (page === 'dungeon' && dungeon.handleKey(event)) return;
     if (event.code === 'Escape' && !event.repeat) {
       const back = screen.querySelector<HTMLButtonElement>('[data-menu-back]');
       if (back) {

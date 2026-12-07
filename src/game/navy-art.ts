@@ -80,6 +80,19 @@ function isolateSprite(frame: ImageData) {
   for (const pixel of largest) data[pixel * 4 + 3] = 255;
 }
 
+export async function navyIdlePortrait(kind: NavyKind) {
+  const board = boards[kind];
+  const image = new Image();
+  image.src = board.url;
+  await image.decode();
+  const { canvas, context } = surface(frameWidth, frameHeight);
+  context.drawImage(image, columns.idle[0] - 30, board.rows[5], 60, 42, 8, 0, 60, 42);
+  const frame = context.getImageData(0, 0, frameWidth, frameHeight);
+  isolateSprite(frame);
+  context.putImageData(frame, 0, 0);
+  return canvas;
+}
+
 async function addBoard(textures: Phaser.Textures.TextureManager, kind: NavyKind) {
   const board = boards[kind];
   const image = new Image();

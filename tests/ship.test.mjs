@@ -12,7 +12,7 @@ after(() => vite.close());
 const { moveOnShip, nearbyStation, rooms, routeToRoom, shipStart, stepOnShipRoute, walkableOnShip } =
   await vite.ssrLoadModule('/src/game/ship.ts');
 
-test('the captain can walk from the entry and between all six deck stations', () => {
+test('the captain can walk from the entry and between every deck station', () => {
   for (const seconds of [1 / 30, 1 / 60, 1 / 120]) {
     for (const start of [shipStart, ...rooms.map(({ station }) => station)]) {
       for (const room of rooms) {
@@ -38,6 +38,7 @@ test('the captain can use the red stairs but stops at the rail and the carpet NP
   assert.ok(player.y > 521);
   for (let step = 0; step < 180; step++) moveOnShip(player, { x: 0, y: 1 }, 1 / 60);
   assert.ok(player.y > 840 && player.y <= 870);
+  assert.equal(nearbyStation(player)?.destination, 'dungeon');
   assert.equal(walkableOnShip(585, 465), false);
   assert.equal(walkableOnShip(335, 370), false);
   assert.equal(walkableOnShip(407, 682), true);

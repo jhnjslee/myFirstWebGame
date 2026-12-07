@@ -6,7 +6,7 @@ import { captainFrameSize, captainWalkPose, captainWalkSheets } from './game/cap
 import { moveOnShip, nearbyStation, rooms, routeToRoom, shipFloors, shipSize, shipStart, stepOnShipRoute, type Destination } from './game/ship';
 import { clamp, type Point } from './game/stages';
 
-const roomMarks: Record<Destination, string> = { stages: '항', practice: '훈', equipment: '무', shop: '보', settings: '선', credits: '일' };
+const roomMarks: Record<Destination, string> = { stages: '항', practice: '훈', equipment: '무', shop: '보', settings: '선', credits: '일', dungeon: '원' };
 const deckCaptainFoot = { x: 836, y: 510 };
 const deckCarpetOrigin = { x: 758, y: 399 };
 const stationLabelLift = 12;

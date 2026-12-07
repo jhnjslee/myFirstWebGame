@@ -6,7 +6,7 @@ const sailorRadius = 11;
 export const shipWalkingSpeed = 345;
 const routeStep = 16;
 
-export type Destination = 'stages' | 'practice' | 'equipment' | 'shop' | 'settings' | 'credits';
+export type Destination = 'stages' | 'practice' | 'equipment' | 'shop' | 'settings' | 'credits' | 'dungeon';
 
 interface Area { left: number; top: number; right: number; bottom: number }
 interface Room {
@@ -23,6 +23,7 @@ export const rooms: readonly Room[] = [
   { destination: 'shop', label: '보급실', action: '상점', station: { x: 473, y: 681 } },
   { destination: 'settings', label: '선장실', action: '설정', station: { x: 974, y: 516 } },
   { destination: 'credits', label: '항해 일지', action: '제작자', station: { x: 1234, y: 649 } },
+  { destination: 'dungeon', label: '원소 연구실', action: '지하 감옥 탐험', station: { x: 836, y: 850 } },
 ];
 
 export const shipFloors: readonly Area[] = [
