@@ -46,22 +46,21 @@ interface Recipe {
   damage?: number;
   heal?: number;
   shield?: number;
-  hits?: number;
   status?: Status;
   shareCells?: boolean;
 }
 
 export const recipes = {
-  fireball: { name: '홍련 대화구', description: '선두에 화구를 떨어뜨리고 화상을 남깁니다.', element: 'fire', cells: ring, required: ['fire', 'fire', 'fire', 'fire', 'fire', 'fire', 'fire', 'fire'], cooldown: 6, damage: 62, target: 'front', status: 'burn' },
-  tempest: { name: '뇌우 결계', description: '적 전체에 낙뢰를 내리고 약화시킵니다.', element: 'lightning', cells: corners, required: ['lightning', 'lightning', 'water', 'lightning', 'lightning'], cooldown: 5, damage: 24, target: 'all', status: 'weak', row: 'back' },
+  fireball: { name: '홍련 대화구', description: '선두에 화구를 떨어뜨려 주변 적들에게 화상을 남깁니다.', element: 'fire', cells: ring, required: ['fire', 'fire', 'fire', 'fire', 'fire', 'fire', 'fire', 'fire'], cooldown: 6, damage: 62, target: 'front', status: 'burn' },
+  tempest: { name: '뇌우 결계', description: '최대 일곱 적에게 연쇄 낙뢰를 내리고 약화시킵니다.', element: 'lightning', cells: corners, required: ['lightning', 'lightning', 'water', 'lightning', 'lightning'], cooldown: 5, damage: 24, target: 'all', status: 'weak', row: 'back' },
   sanctuary: { name: '산호 성채', description: '체력 비율이 가장 낮은 아군에게 회복과 보호막을 부여합니다.', element: 'earth', cells: cross, required: ['earth', 'earth', 'water', 'earth', 'earth'], cooldown: 5, heal: 18, shield: 30, target: 'ally' },
   wildfire: { name: '잔불 돌풍', description: '불길을 전열에 퍼뜨리고 화상을 남깁니다.', element: 'fire', cells: bend, required: ['fire', 'fire', 'fire', 'wind'], rotate: true, reflect: true, cooldown: 4, damage: 22, target: 'line', status: 'burn' },
-  prison: { name: '흑철 속박', description: '적 후열을 때리고 다음 행동을 한 차례 막습니다.', element: 'shadow', cells: bend, required: ['shadow', 'earth', 'earth', 'shadow'], rotate: true, reflect: true, cooldown: 5, damage: 22, target: 'back', status: 'root' },
-  vapor: { name: '증기 포격', description: '증기를 뿜어 적 전체에 피해를 줍니다.', element: 'water', cells: line, required: ['fire', 'water', 'fire'], rotate: true, diagonal: true, cooldown: 4, damage: 16, target: 'all', status: 'wet' },
-  flame: { name: '불꽃 일격', description: '적 전열 한 명을 베어 화상을 남깁니다.', element: 'fire', cells: line, required: ['fire', 'fire', 'fire'], rotate: true, diagonal: true, cooldown: 3, damage: 29, target: 'front', status: 'burn' },
-  tide: { name: '치유의 물결', description: '체력 비율이 가장 낮은 아군을 회복합니다.', element: 'water', cells: line, required: ['water', 'water', 'water'], rotate: true, diagonal: true, cooldown: 3, heal: 23, target: 'ally' },
-  gust: { name: '순풍 연격', description: '체력이 가장 낮은 적을 빠르게 두 번 공격합니다.', element: 'wind', cells: line, required: ['wind', 'wind', 'wind'], rotate: true, diagonal: true, cooldown: 2, damage: 11, hits: 2, target: 'lowest' },
-  bolt: { name: '쇄도하는 번개', description: '후열을 우선하는 번개로 강하게 타격합니다.', element: 'lightning', cells: line, required: ['lightning', 'lightning', 'lightning'], rotate: true, diagonal: true, cooldown: 3, damage: 32, target: 'back' },
+  prison: { name: '흑철 속박', description: '암흑 결계를 남겨 들어온 적의 이동과 공격을 막습니다.', element: 'shadow', cells: bend, required: ['shadow', 'earth', 'earth', 'shadow'], rotate: true, reflect: true, cooldown: 5, damage: 22, target: 'back', status: 'root' },
+  vapor: { name: '증기 포격', description: '증기 장판을 남겨 적들에게 지속 피해와 둔화를 줍니다.', element: 'water', cells: line, required: ['fire', 'water', 'fire'], rotate: true, diagonal: true, cooldown: 4, damage: 16, target: 'all', status: 'wet' },
+  flame: { name: '불꽃 일격', description: '전방 부채꼴에 불꽃을 휘둘러 여러 적에 화상을 남깁니다.', element: 'fire', cells: line, required: ['fire', 'fire', 'fire'], rotate: true, diagonal: true, cooldown: 3, damage: 29, target: 'front', status: 'burn' },
+  tide: { name: '치유의 물결', description: '파티를 회복합니다. 체력이 가장 낮은 아군을 더 크게 회복시킵니다.', element: 'water', cells: line, required: ['water', 'water', 'water'], rotate: true, diagonal: true, cooldown: 3, heal: 23, target: 'ally' },
+  gust: { name: '순풍 연격', description: '약한 적을 향해 관통하는 바람을 보내고 적들을 밀어냅니다.', element: 'wind', cells: line, required: ['wind', 'wind', 'wind'], rotate: true, diagonal: true, cooldown: 2, damage: 11, target: 'lowest' },
+  bolt: { name: '쇄도하는 번개', description: '멀리 있는 적부터 최대 다섯 적에게 번개가 이어집니다.', element: 'lightning', cells: line, required: ['lightning', 'lightning', 'lightning'], rotate: true, diagonal: true, cooldown: 3, damage: 32, target: 'back' },
   shield: { name: '대지의 방패', description: '자신의 보호막을 두르고 적 전열을 흔듭니다.', element: 'earth', cells: line, required: ['earth', 'earth', 'earth'], rotate: true, diagonal: true, cooldown: 3, damage: 16, shield: 24, target: 'line' },
   leech: { name: '심연의 매듭', description: '약한 적에게서 생기를 빼앗아 자신을 회복합니다.', element: 'shadow', cells: line, required: ['shadow', 'shadow', 'shadow'], rotate: true, diagonal: true, cooldown: 4, damage: 25, heal: 13, target: 'lowest', status: 'weak' },
 } as const satisfies Record<string, Recipe>;

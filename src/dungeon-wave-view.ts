@@ -1,0 +1,162 @@
+import { enemyArtUrl } from './dungeon-arena';
+import { elementIcon, heroEffect } from './dungeon-hero-art';
+import type { Element } from './game/dungeon/cards';
+import { statusLabels, type AttackEffect, type DungeonRun, type Opponent } from './game/dungeon/combat-state';
+import type { FieldPoint } from './game/dungeon/formation';
+import type { DungeonScene } from './dungeon-scenes';
+
+interface EnemyView {
+  node: HTMLElement;
+  image: HTMLImageElement;
+  meter: HTMLProgressElement;
+  label: HTMLElement;
+  status: HTMLElement;
+  kind?: Opponent['kind'];
+}
+
+function enemyView(): EnemyView {
+  const node = document.createElement('div');
+  node.className = 'dungeon-unit dungeon-wave-enemy';
+  node.dataset.side = 'enemy';
+  node.innerHTML = '<img class="dungeon-wave-sprite" alt="" draggable="false"><div class="dungeon-enemy-vitals"><strong></strong><progress></progress><small></small></div>';
+  return {
+    node, image: node.querySelector('img')!, meter: node.querySelector('progress')!,
+    label: node.querySelector('strong')!, status: node.querySelector('small')!,
+  };
+}
+
+const images = new Map<string, HTMLImageElement>();
+function effectImage(url: string) {
+  let image = images.get(url);
+  if (!image) {
+    image = new Image();
+    image.src = url;
+    images.set(url, image);
+  }
+  return image.complete && image.naturalWidth ? image : undefined;
+}
+
+export function createWaveView() {
+  const active = new Map<number, EnemyView>();
+  const pooled: EnemyView[] = [];
+  let host: HTMLElement | undefined;
+
+  function release(id: number, view: EnemyView) {
+    active.delete(id);
+    view.node.remove();
+    pooled.push(view);
+  }
+
+  function renderEnemies(container: HTMLElement, run: DungeonRun, scene: DungeonScene) {
+    if (container !== host) {
+      for (const [id, view] of active) release(id, view);
+      host = container;
+    }
+    const visible = new Set(run.enemies.map(({ slot }) => slot));
+    for (const [id, view] of active) if (!visible.has(id)) release(id, view);
+    for (const enemy of run.enemies) {
+      let view = active.get(enemy.slot);
+      if (!view) {
+        view = pooled.pop() ?? enemyView();
+        active.set(enemy.slot, view);
+        container.append(view.node);
+        view.kind = undefined;
+      }
+      const notable = enemy.stats.behavior === 'boss' || enemy.stats.behavior === 'elite';
+      if (view.kind !== enemy.kind) {
+        view.kind = enemy.kind;
+        view.image.src = enemyArtUrl(enemy.kind);
+        view.node.dataset.enemy = enemy.kind;
+        view.node.dataset.rank = enemy.stats.behavior;
+        view.label.textContent = notable ? enemy.stats.name : '';
+        view.meter.setAttribute('aria-label', `${enemy.stats.name} 체력`);
+        view.meter.max = enemy.maxHp;
+      }
+      const scale = scene.enemySize * (.89 + (enemy.y - .5) * .76) * (enemy.stats.behavior === 'boss' ? 1.68 : notable ? 1.24 : 1);
+      view.node.style.cssText = `--x:${enemy.x * 100}%;--y:${enemy.y * 100}%;--depth:${Math.round(enemy.y * 1000)};--scale:${scale}`;
+      view.node.dataset.slot = String(enemy.slot);
+      view.node.dataset.hurt = String(enemy.hitUntil > run.tick);
+      view.meter.value = enemy.hp;
+      view.meter.hidden = !notable && (enemy.hp === enemy.maxHp || enemy.hitUntil <= run.tick);
+      view.status.textContent = notable ? statusLabels(enemy).join(' · ') : '';
+    }
+  }
+
+  function paintEffects(canvas: HTMLCanvasElement, run: DungeonRun, triggered: boolean) {
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
+    if (!width || !height) return;
+    const density = Math.min(1.5, devicePixelRatio || 1);
+    const pixelWidth = Math.round(width * density);
+    const pixelHeight = Math.round(height * density);
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+    const ctx = canvas.getContext('2d')!;
+    ctx.setTransform(density, 0, 0, density, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = false;
+
+    const draw = (point: FieldPoint, element: Element, size: number, alpha: number, rotation = 0) => {
+      const icon = effectImage(elementIcon(element));
+      if (!icon) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(Math.round(point.x * width), Math.round(point.y * height));
+      ctx.rotate(rotation);
+      const iconHeight = size * icon.naturalHeight / icon.naturalWidth;
+      ctx.drawImage(icon, -size / 2, -iconHeight / 2, size, iconHeight);
+      ctx.restore();
+    };
+    const center = (effect: AttackEffect, t: number): FieldPoint => ({
+      x: effect.from.x + (effect.to.x - effect.from.x) * t,
+      y: effect.from.y + (effect.to.y - effect.from.y) * t,
+    });
+    for (const shot of run.projectiles) draw(shot, shot.element, Math.max(18, width * .024), .93);
+    for (const zone of run.zones) {
+      draw(zone, zone.element, Math.max(24, width * zone.radius * .44), .57);
+      if (triggered) {
+        for (let index = 0; index < 7; index++) {
+          const angle = index * Math.PI * 2 / 7;
+          draw({ x: zone.x + Math.cos(angle) * zone.radius * .74, y: zone.y + Math.sin(angle) * zone.radius * .58 },
+            zone.element, Math.max(13, width * .016), .33);
+        }
+      }
+    }
+    for (const effect of run.effects) {
+      const alpha = Math.min(1, (effect.until - run.tick) / 5);
+      if (!effect.element) {
+        const url = effect.crew && heroEffect(effect.crew, effect.kind === 'field' ? 'cast' : 'attack');
+        const image = url && triggered ? effectImage(url) : undefined;
+        if (image) {
+          const size = Math.max(28, Math.min(70, width * .058));
+          const origin = center(effect, .24);
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(image, origin.x * width - size / 2, origin.y * height - size * .65, size, size * image.naturalHeight / image.naturalWidth);
+          ctx.globalAlpha = 1;
+        }
+        continue;
+      }
+      if (effect.kind === 'drop') {
+        draw({ x: effect.from.x, y: effect.from.y - .043 }, effect.element, Math.max(19, width * .022), alpha);
+      } else if (triggered && effect.kind === 'chain') {
+        const angle = Math.atan2((effect.to.y - effect.from.y) * height, (effect.to.x - effect.from.x) * width);
+        for (let i = 0; i < 4; i++) draw(center(effect, (i + 1) / 4), effect.element, Math.max(20, width * .027), alpha * .88, angle);
+      } else if (triggered) {
+        draw(effect.to, effect.element, Math.max(26, Math.min(108, width * effect.radius * .7)), alpha * .76);
+      }
+    }
+  }
+
+  return {
+    update(container: HTMLElement, canvas: HTMLCanvasElement, run: DungeonRun, scene: DungeonScene, effects: boolean) {
+      renderEnemies(container, run, scene);
+      paintEffects(canvas, run, effects);
+    },
+    clear() {
+      for (const [id, view] of active) release(id, view);
+      host = undefined;
+    },
+  };
+}

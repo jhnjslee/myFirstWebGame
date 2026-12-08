@@ -15,7 +15,7 @@ interface Actor {
 
 export function heroMotions(fighter: Fighter, phase: DungeonRun['phase'], combatRoom: boolean, events: CombatEvent[]): HeroMotion[] {
   if (!fighter.hp) return ['down'];
-  const victorious = combatRoom && (phase === 'won-room' || phase === 'cleared');
+  const victorious = combatRoom && (phase === 'between-waves' || phase === 'won-room' || phase === 'cleared');
   if (phase !== 'fighting' && !victorious) return ['idle'];
   const own = events.filter((event) => event.side === 'party' && event.slot === fighter.slot);
   const moves: HeroMotion[] = [];
@@ -48,7 +48,7 @@ export function createHeroAnimator() {
   let last = 0;
   let arena: HTMLElement | undefined;
   let current: DungeonRun | undefined;
-  let room = -1;
+  let layout = '';
   let snapshot = '';
   let paused = false;
   let showEffects = true;
@@ -104,13 +104,14 @@ export function createHeroAnimator() {
 
   return {
     update(container: HTMLElement, run: DungeonRun, heroes: SceneHero[], budget: number, freeze: boolean, effects: boolean) {
-      if (arena !== container || current !== run || room !== run.room) {
+      const nextLayout = run.party.map(({ slot, x, y }) => [slot, x, y].join(':')).join(',');
+      if (arena !== container || current !== run || layout !== nextLayout) {
         for (const actor of actors.values()) actor.node.remove();
         actors.clear();
         stopFrames();
         arena = container;
         current = run;
-        room = run.room;
+        layout = nextLayout;
         snapshot = '';
         for (const { crew, placement } of heroes) {
           warmHeroArt(crew);
@@ -125,10 +126,11 @@ export function createHeroAnimator() {
         snapshot = state;
         for (const fighter of run.party) {
           const actor = actors.get(fighter.crew)!;
-          const actions = heroMotions(fighter, run.phase, run.enemies.length > 0, run.events);
+          const actions = heroMotions(fighter, run.phase, run.combatTicks > 0, run.events);
           const samePose = ['idle', 'down', 'victory'].includes(actions[0])
             && actions.length === 1 && actor.clips.length === 1 && actor.clips[0].motion === actions[0];
-          if (!samePose) {
+          const idleStep = run.phase === 'fighting' && actions[0] === 'idle' && actor.clips.length > 0;
+          if (!samePose && !idleStep) {
             actor.elapsed = 0;
             actor.clips = timeline(fighter.crew, actions, budget);
           }

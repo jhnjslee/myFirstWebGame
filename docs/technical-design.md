@@ -29,13 +29,14 @@ src/
 ├── menu-input.ts           메뉴 키 입력과 목록 갱신 시 포커스 유지
 ├── ship-ui.ts              해적선 캔버스, 이동 입력과 상호작용
 ├── dungeon-ui.ts           연구실, 파티 편성과 던전 세션 화면
-├── dungeon-arena.ts        2.5D 감옥 배경, 진형, 스프라이트와 전투 효과
+├── dungeon-arena.ts        2.5D 감옥 배경과 선원 렌더링
+├── dungeon-wave-view.ts    몬스터 표시 재사용, 원소 투사체와 장판 렌더링
 ├── dungeon-board-ui.ts     카드 배치, 스킬북, 즐겨찾기와 프리셋
 ├── equipment-ui.ts         상점 장비, 보관함, 전투 결과 장비 표시
 ├── style.css               페이지와 버튼의 스타일
 └── game/
     ├── characters.ts       선원별 기본 스탯과 능력 설명
-    ├── dungeon/            원소 조합, 감옥의 방, 전투 시뮬레이션과 저장
+    ├── dungeon/            원소 조합, 진형, 웨이브 시뮬레이션과 저장
     ├── survival.ts         전투, 경험치, 무작위 강화와 판 종료
     ├── stages.ts           스테이지 설정과 해금 조건
     ├── world.ts            생존 전장 구역 생성, 회수와 장애물 충돌

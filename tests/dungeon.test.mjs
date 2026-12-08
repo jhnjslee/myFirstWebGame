@@ -12,8 +12,10 @@ after(() => vite.close());
 const { boardFits, emptyBoard, neededElements, placeRecipe, recipeFor, resolveBoard } = await vite.ssrLoadModule('/src/game/dungeon/cards.ts');
 const { crewStats, defaultFormation, rooms } = await vite.ssrLoadModule('/src/game/dungeon/chapter.ts');
 const { freshProgress, normalizeProgress } = await vite.ssrLoadModule('/src/game/dungeon/progress.ts');
-const { advanceRoom, changeBoard, createDungeonRun, dungeonTick, endDungeon, enterRoom, targetUnits } =
+const { advanceRoom, changeBoard, createDungeonRun, dungeonTick, endDungeon, enterRoom, moveFighter, nextWave, boardChangeCooldown } =
   await vite.ssrLoadModule('/src/game/dungeon/run.ts');
+
+const { enemyTarget } = await vite.ssrLoadModule('/src/game/dungeon/enemy-field.ts');
 
 const empty = () => Array(9).fill(null);
 function starterBoard(formation, first, second) {
@@ -50,7 +52,70 @@ test('auto assembly preserves existing combinations, reports conflicts, and leav
   assert.deepEqual(original, ['fire', 'fire', 'fire', null, null, null, null, null, null]);
 });
 
-test('independent stocks and ownership prevent extra cards, and combat discoveries start at first cast', () => {
+const seeded = (initial = 4) => {
+  let state = initial;
+  return () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+};
+
+function playWave(run, random, visit = () => {}) {
+  for (let step = 0; step < 1800 && run.phase === 'fighting'; step++) {
+    dungeonTick(run, random);
+    visit(run);
+  }
+  assert.notEqual(run.phase, 'fighting', 'wave finishes in under 90 simulated seconds');
+}
+
+test('each row supports zero through four sailors and distributes them around its center', () => {
+  for (let frontCount = 0; frontCount <= 4; frontCount++) {
+    const ids = ['captain', 'giant', 'wanderer', 'diva'];
+    const plan = Array(8).fill(null);
+    ids.forEach((id, index) => { plan[index < frontCount ? index : 4 + index - frontCount] = id; });
+    const run = createDungeonRun(plan, []);
+    assert.equal(run.party.filter(({ slot }) => slot < 4).length, frontCount);
+    for (const row of [run.party.filter(({ slot }) => slot < 4), run.party.filter(({ slot }) => slot >= 4)]) {
+      if (!row.length) continue;
+      assert.ok(Math.abs(row.reduce((sum, member) => sum + member.y, 0) / row.length - .676) < 1e-8);
+      assert.equal(new Set(row.map(({ y }) => y)).size, row.length);
+    }
+    const first = run.party.find((member) => member.slot < 4);
+    const last = run.party.find((member) => member.slot >= 4);
+    if (first && last) assert.ok(first.x > last.x);
+  }
+});
+
+test('eight-slot migration keeps the previously saved front and back rows', () => {
+  const legacy = ['giant', null, 'captain', 'diva'];
+  assert.deepEqual(normalizeProgress({ formation: legacy }).formation, ['giant', null, null, null, 'captain', 'diva', null, null]);
+  const run = createDungeonRun(defaultFormation, []);
+  const original = run.party.find(({ crew }) => crew === 'captain');
+  assert.ok(moveFighter(run, 'captain', 7));
+  assert.equal(original.slot, 7);
+  assert.equal(moveFighter(run, 'captain', 3, 'remote'), false);
+  enterRoom(run, true);
+  assert.equal(moveFighter(run, 'captain', 3), false);
+});
+
+test('enemies spawn in batches, use multiple lanes, move toward the defense and hit again', () => {
+  const run = createDungeonRun([null, null, null, null, 'captain'], []);
+  run.auto = false;
+  enterRoom(run, true);
+  assert.equal(run.enemies.length, 0);
+  for (let step = 0; step < 55; step++) dungeonTick(run, () => .5);
+  const ids = run.enemies.map(({ slot }) => slot);
+  assert.ok(ids.length > 3 && new Set(ids).size === ids.length);
+  assert.ok(run.enemies.every(({ x }) => x > .68));
+  assert.ok(new Set(run.enemies.map(({ y }) => Math.round(y * 10))).size >= 3);
+  assert.equal(enemyTarget(run.enemies[0], run.party).slot, 4);
+  let contacts = 0;
+  for (let step = 0; step < 350 && run.phase === 'fighting'; step++) {
+    dungeonTick(run, () => .5);
+    contacts += run.events.filter(({ side, kind }) => side === 'party' && kind === 'damage').length;
+  }
+  assert.ok(contacts >= 2);
+  assert.ok(run.party[0].hp < run.party[0].maxHp);
+});
+
+test('independent boards retain ownership and trigger discovery only on an actual cast', () => {
   const run = createDungeonRun(defaultFormation, []);
   const captain = run.party[0];
   const board = starterBoard(captain, 'fire', 'wind');
@@ -60,69 +125,88 @@ test('independent stocks and ownership prevent extra cards, and combat discoveri
   assert.deepEqual(run.discoveries, []);
   assert.equal(run.party[1].board.every((card) => card === null), true);
   enterRoom(run, true);
-  for (let tick = 0; tick < 2; tick++) dungeonTick(run, () => .5);
-  assert.ok(run.discoveries.includes('gust'));
-  assert.ok(run.events.some((entry) => entry.kind === 'discovery' && entry.label === recipeFor('gust').name));
-  assert.ok(run.events.some(({ kind, side }) => kind === 'damage' && side === 'enemy'));
+  let areaHit = false;
+  let projectile = false;
+  playWave(run, seeded(), (active) => {
+    areaHit ||= active.events.filter(({ kind, element }) => kind === 'damage' && element === 'fire').length > 1;
+    projectile ||= active.projectiles.length > 0;
+  });
+  assert.ok(run.discoveries.includes('gust') && run.discoveries.includes('flame'));
+  assert.ok(areaHit && projectile);
 });
 
-test('taking out a spell and restoring it does not reset its cooldown', () => {
-  const run = createDungeonRun(['captain', null, null, null], []);
+test('independent skill deadlines survive mid-wave board changes and policy lockout', () => {
+  const run = createDungeonRun(['captain'], []);
   const fighter = run.party[0];
   const board = starterBoard(fighter, 'fire');
   assert.ok(changeBoard(run, fighter, board));
   enterRoom(run, true);
-  dungeonTick(run);
   const deadline = fighter.ready.flame;
   assert.ok(changeBoard(run, fighter, emptyBoard()));
   assert.equal(changeBoard(run, fighter, board), false);
-  dungeonTick(run);
-  dungeonTick(run);
+  for (let step = 0; step < boardChangeCooldown; step++) dungeonTick(run);
+  run.rules.allowCombatEdits = false;
+  assert.equal(changeBoard(run, fighter, board), false);
+  run.rules.allowCombatEdits = true;
   assert.ok(changeBoard(run, fighter, board));
   assert.equal(fighter.ready.flame, deadline);
-  // The next actual cast starts a fresh cooldown.
-  dungeonTick(run);
-  assert.equal(fighter.ready.flame, run.tick + recipeFor('flame').cooldown);
 });
 
-test('all seven rooms can be cleared; recovery, optional ambush, loot and a large boss work', () => {
+test('the seven-room route is beatable, corridor defends ten waves, and readiness does not run itself', () => {
   const run = createDungeonRun(defaultFormation, []);
   const starters = [
     ['fire', 'wind'], ['earth'], ['lightning', 'wind'], ['water', 'shadow'],
   ];
   run.party.forEach((fighter, index) => changeBoard(run, fighter, starterBoard(fighter, ...starters[index])));
-  const random = () => .28;
+  const random = seeded();
+  let reachedBoss = false;
+  let bossCast = false;
+  let peak = 0;
+  let waveCount = 0;
   for (let index = 0; index < rooms.length; index++) {
     assert.equal(run.room, index);
-    const before = run.party.reduce((sum, { hp }) => sum + hp, 0);
     enterRoom(run, true, random);
-    if (index === 3) assert.equal(run.phase, 'fighting');
-    if (index === 4) assert.ok(run.party.reduce((sum, { hp }) => sum + hp, 0) > before);
-    if (index === 6) assert.deepEqual(run.enemies[0].footprint, [0, 1]);
-    for (let turn = 0; turn < 90 && run.phase === 'fighting'; turn++) dungeonTick(run, random);
+    while (run.phase === 'fighting') {
+      playWave(run, random, (active) => {
+        peak = Math.max(peak, active.enemies.length);
+        assert.ok(active.enemies.length <= active.waves[active.wave].cap);
+        reachedBoss ||= active.enemies.some(({ kind }) => kind === 'jailer');
+        bossCast ||= active.log.some((message) => message.startsWith('간수장 · '));
+      });
+      if (index === 1) waveCount++;
+      if (run.phase !== 'between-waves') break;
+      const before = run.tick;
+      dungeonTick(run, random);
+      assert.equal(run.tick, before);
+      assert.equal(run.enemies.length, 0);
+      nextWave(run);
+    }
     assert.equal(run.phase, index === rooms.length - 1 ? 'cleared' : 'won-room', rooms[index].name);
     if (index === 2) assert.equal(run.drops.length, 4);
     if (run.phase === 'won-room') advanceRoom(run);
   }
-  assert.ok(run.gold > 0);
-  assert.ok(run.discoveries.includes('flame'));
+  assert.equal(waveCount, 10);
+  assert.ok(peak >= 14 && reachedBoss && bossCast);
+  assert.ok(run.gold > 0 && run.discoveries.includes('flame'));
 });
 
-test('targeting falls back to the remaining row, and leaving discards the session inventory', () => {
+test('treasure, roster-owned drops and session cleanup preserve the permanent spell book', () => {
   const run = createDungeonRun(defaultFormation, []);
-  assert.equal(targetUnits(run.party, 'back')[0].slot, 2);
-  run.party[2].hp = run.party[3].hp = 0;
-  assert.equal(targetUnits(run.party, 'back')[0].slot, 0);
-  run.party[0].stock['fine-fire'] = 14;
-  const discovery = ['flame'];
+  run.room = 1;
+  enterRoom(run, true, () => 0);
+  playWave(run, () => 0);
+  assert.equal(run.drops.length, 10);
+  const before = run.drops.length;
+  dungeonTick(run, () => 0);
+  assert.equal(run.drops.length, before);
   endDungeon(run);
   assert.equal(run.phase, 'retreated');
-  const next = createDungeonRun(defaultFormation, discovery);
+  const next = createDungeonRun(defaultFormation, ['flame']);
   assert.deepEqual(next.party[0].stock, crewStats.captain.starter);
   assert.equal(next.party[0].board.every((card) => card === null), true);
-  assert.deepEqual(next.discoveries, discovery);
+  assert.deepEqual(next.discoveries, ['flame']);
   const profile = freshProgress();
-  profile.discovered = discovery;
+  profile.discovered = ['flame'];
   profile.favorites.captain = ['flame'];
   profile.presets.captain = [{ name: '불꽃', board: starterBoard(next.party[0], 'fire') }];
   assert.deepEqual(normalizeProgress(JSON.parse(JSON.stringify(profile))), profile);

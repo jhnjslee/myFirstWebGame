@@ -1,5 +1,6 @@
 import { boardSize, cardIds, recipeIds, type Board, type RecipeId } from './cards';
-import { crewIds, defaultFormation, type CrewId, type Formation } from './chapter';
+import { crewIds, type CrewId } from './chapter';
+import { defaultFormation, type Formation } from './formation';
 
 export interface Preset { name: string; board: Board }
 export interface DungeonProgress {
@@ -20,9 +21,11 @@ export function normalizeProgress(value: unknown): DungeonProgress {
   if (Array.isArray(saved?.discovered)) progress.discovered = recipeIds.filter((id) => saved.discovered!.includes(id));
   progress.cleared = saved?.cleared === true;
   if (Array.isArray(saved?.formation)) {
+    const legacy = saved.formation.length === 4;
+    const slots = legacy ? [saved.formation[0], saved.formation[1], null, null, saved.formation[2], saved.formation[3]] : saved.formation;
     const seen = new Set<CrewId>();
     const formation = defaultFormation.map((_, slot) => {
-      const crew = saved.formation![slot];
+      const crew = slots[slot];
       if (!crew || !crewIds.includes(crew) || seen.has(crew)) return null;
       seen.add(crew);
       return crew;
