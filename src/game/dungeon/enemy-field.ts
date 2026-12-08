@@ -4,6 +4,7 @@ import { rowAt, type FieldPoint } from './formation';
 
 const cellSize = .065;
 const laneYs = [.532, .585, .638, .691, .744, .797, .847];
+const facingDeadZone = .008;
 
 export class EnemyGrid {
   private readonly cells = new Map<number, Opponent[]>();
@@ -53,10 +54,12 @@ export function spawnEnemy(run: DungeonRun, random: () => number) {
     stats.hp = Math.round(stats.hp * wave.pressure.health);
     stats.speed *= wave.pressure.speed;
   }
+  const fromLeft = wave.direction === 'left';
   const state: Opponent = {
     slot: ++run.serial, kind: entry.kind, stats, hp: stats.hp, maxHp: stats.hp, damage: stats.damage,
     armor: stats.armor, shield: 0, statuses: {}, attackReady: run.tick + ticksFor(.5),
-    attackCount: 0, specialReady: run.tick + ticksFor(2.1), hitUntil: 0, burnReady: 0, x: wave.direction === 'left' ? .014 : .987,
+    attackCount: 0, specialReady: run.tick + ticksFor(2.1), hitUntil: 0, burnReady: 0,
+    x: fromLeft ? .014 : .987, facing: fromLeft ? 'right' : 'left',
     y: laneYs[(cursor * 3) % laneYs.length] + (random() - .5) * .023,
   };
   const enemy = run.spareEnemies.pop();
@@ -86,6 +89,8 @@ export function moveEnemies(run: DungeonRun, grid: EnemyGrid) {
     if (enemy.hp <= 0 || enemy.statuses.root) continue;
     const target = enemyTarget(enemy, run.party);
     if (!target) break;
+    const targetOffsetX = target.x - enemy.x;
+    if (Math.abs(targetOffsetX) > facingDeadZone) enemy.facing = targetOffsetX < 0 ? 'left' : 'right';
     const stats = enemy.stats;
     const enraged = stats.behavior === 'boss' && enemy.hp <= enemy.maxHp * .5;
     const supported = leaders.some((leader) => leader !== enemy && leader.hp > 0 && fieldDistance(enemy, leader) < .16);
@@ -116,7 +121,7 @@ export function moveEnemies(run: DungeonRun, grid: EnemyGrid) {
     const charge = charging ? 1.65 : enraged ? 1.18 : 1;
     const stride = stats.speed * dungeonStepSeconds * charge
       * (supported ? 1.13 : 1) * (enemy.statuses.slow ? .59 : 1);
-    let dx = distance > stats.range ? (target.x - enemy.x) / distance : 0;
+    let dx = distance > stats.range ? targetOffsetX / distance : 0;
     let dy = distance > stats.range ? (target.y - enemy.y) / distance : 0;
     const anchor = capturePoint(enemy);
     grid.forNearby(anchor, .052, (other) => {

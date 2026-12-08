@@ -1,7 +1,7 @@
 import jailerSheet from './assets/guard-captain/motion.png';
 import { sailors } from './game/characters';
 import { createEnemySheet, enemyFrame } from './game/pixel-art';
-import { navyIdlePortrait } from './game/navy-art';
+import { navySidePortrait } from './game/navy-art';
 import { enemyFor, type CrewId, type EnemyId } from './game/dungeon/chapter';
 import { rowAt, statusLabels, type DungeonRun } from './game/dungeon/run';
 import type { DungeonScene } from './dungeon-scenes';
@@ -11,16 +11,12 @@ let assets: Promise<void> | undefined;
 
 export const sailorFor = (id: CrewId) => sailors.find((sailor) => sailor.id === id)!;
 
-function crop(image: CanvasImageSource, x: number, y: number, width: number, height: number, flip = false, stripShadow = false) {
+function crop(image: CanvasImageSource, x: number, y: number, width: number, height: number, stripShadow = false) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
   ctx.imageSmoothingEnabled = false;
-  if (flip) {
-    ctx.translate(width, 0);
-    ctx.scale(-1, 1);
-  }
   ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
   const pixels = ctx.getImageData(0, 0, width, height);
   let left = width;
@@ -52,10 +48,10 @@ export function loadDungeonArt() {
     const source = new Image();
     source.src = jailerSheet;
     await source.decode();
-    art.set('jailer', crop(source, 104, 365, 100, 112, true));
+    art.set('jailer', crop(source, 113, 246, 93, 118));
   };
   const navyArt = (['conscript', 'recruit'] as const).map(async (kind) => {
-    const frame = await navyIdlePortrait(kind);
+    const frame = await navySidePortrait(kind);
     art.set(kind, crop(frame, 0, 0, frame.width, frame.height));
   });
   assets = Promise.allSettled([jailerArt(), ...navyArt]).then(() => {});
@@ -67,7 +63,7 @@ export function enemyArtUrl(id: EnemyId) {
   let url = art.get(source);
   if (!url) {
     const sheet = createEnemySheet(enemyFor(source).art);
-    url = crop(sheet, 0, 0, enemyFrame.width, enemyFrame.height, true, true);
+    url = crop(sheet, 0, 0, enemyFrame.width, enemyFrame.height, true);
     art.set(source, url);
   }
   return url;

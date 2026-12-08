@@ -115,6 +115,27 @@ test('enemies spawn in batches, use multiple lanes, move toward the defense and 
   assert.ok(run.party[0].hp < run.party[0].maxHp);
 });
 
+test('enemies face their target from either entrance and keep their facing when nearly aligned', () => {
+  for (const [entrance, facing] of [['right', 'left'], ['left', 'right']]) {
+    const run = createDungeonRun(['captain'], []);
+    run.auto = false;
+    enterRoom(run, true);
+    run.waves = [{ ...run.waves[0], direction: entrance }];
+    const firstSpawn = run.spawn.next;
+    while (run.tick < firstSpawn) dungeonTick(run, () => .5);
+    const [enemy] = run.enemies;
+    const [captain] = run.party;
+    assert.equal(enemy.x > captain.x, entrance === 'right');
+    assert.equal(enemy.facing, facing);
+    enemy.x = captain.x + (entrance === 'right' ? -.004 : .004);
+    dungeonTick(run, () => .5);
+    assert.equal(enemy.facing, facing);
+    enemy.x = captain.x + (entrance === 'right' ? -.1 : .1);
+    dungeonTick(run, () => .5);
+    assert.equal(enemy.facing, entrance);
+  }
+});
+
 test('independent boards retain ownership and trigger discovery only on an actual cast', () => {
   const run = createDungeonRun(defaultFormation, []);
   const captain = run.party[0];

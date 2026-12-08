@@ -1,5 +1,6 @@
 import { battleLayers, loadDungeonArt, sailorFor } from './dungeon-arena';
 import { actionButton, boardMarkup, bookMarkup, cardIcon, escapeMarkup, missingPreset, presetsMarkup, quickMarkup } from './dungeon-board-ui';
+import { portraitTouch } from './landscape-gate';
 import { heroPortrait } from './dungeon-hero-art';
 import { createHeroAnimator } from './dungeon-hero-motion';
 import { dungeonSceneFor } from './dungeon-scenes';
@@ -15,6 +16,18 @@ import { menuControls } from './menu-input';
 import './dungeon.css';
 
 const speedOptions = [1, 2] as const;
+const hudIcons = {
+  book: '<path d="M12 6c-3-2-6-3-9-2v14c3-1 6 0 9 2 3-2 6-3 9-2V4c-3-1-6 0-9 2v14M6 8l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1"/>',
+  inventory: '<path d="M3 10h18v10H3zM3 10V8a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2m-13 0V5m8 5V5m-6 5v4h4v-4"/>',
+  favorites: '<path d="m12 3 2.8 5.6 6.2.9-4.5 4.4 1.1 6.1-5.6-2.9L6.4 20l1.1-6.1L3 9.5l6.2-.9L12 3z"/>',
+  formation: '<rect x="4" y="4" width="5" height="5" rx=".6"/><rect x="15" y="4" width="5" height="5" rx=".6"/><rect x="4" y="15" width="5" height="5" rx=".6"/><rect x="15" y="15" width="5" height="5" rx=".6"/>',
+};
+
+function hudTool(action: keyof typeof hudIcons, label: string) {
+  const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${hudIcons[action]}</svg>`;
+  return actionButton(action, icon, `class="dungeon-tool dungeon-icon-tool" aria-label="${label}" title="${label}" aria-haspopup="dialog"`);
+}
+
 type Panel = 'book' | 'presets' | 'map' | 'settings' | 'formation' | 'favorites';
 type DragSource = { card: CardId } | { slot: number };
 type Proposal = { fighter: Fighter; board: Board; lost: RecipeId[]; gained: RecipeId[] };
@@ -56,6 +69,9 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
   let backdropRoom = -1;
   let editorKey = '';
   let roomActionsKey = '';
+  const arenaResize = new ResizeObserver(() => {
+    if (run && !root.hidden) field.paintEffects(get('spells') as HTMLCanvasElement, run, effects);
+  });
 
   const currentFighter = () => run?.party.find(({ crew }) => crew === selected);
   const get = (id: string) => root.querySelector<HTMLElement>(`#dungeon-${id}`)!;
@@ -102,6 +118,7 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
   }
 
   function renderResearch() {
+    arenaResize.disconnect();
     heroAnimator.clear();
     field.clear();
     root.dataset.mode = 'research';
@@ -112,7 +129,7 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
 
   function mountPlay() {
     root.dataset.mode = 'play';
-    root.innerHTML = `<div id="dungeon-arena" class="dungeon-arena" role="region" aria-label="던전 전투 공간">
+    root.innerHTML = `<div class="dungeon-battle-layout"><div id="dungeon-arena" class="dungeon-arena" role="region" aria-label="던전 전투 공간">
       <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"></div>
       <div id="dungeon-environment" class="dungeon-layer" aria-hidden="true"></div>
       <div id="dungeon-shadows" class="dungeon-layer" aria-hidden="true"></div>
@@ -143,15 +160,16 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
         </div>
         <div class="dungeon-right-hud">
           <div id="dungeon-hud-tools" class="dungeon-nav">
-            ${actionButton('book', '스킬북', 'class="dungeon-tool"')}
-            ${actionButton('inventory', '인벤토리', 'class="dungeon-tool"')}
-            ${actionButton('favorites', '즐겨찾기', 'class="dungeon-tool"')}
-            ${actionButton('formation', '진형', 'class="dungeon-tool"')}
+            ${hudTool('book', '스킬북')}
+            ${hudTool('inventory', '인벤토리')}
+            ${hudTool('favorites', '즐겨찾기')}
+            ${hudTool('formation', '진형')}
           </div>
           <div id="dungeon-room-actions" class="dungeon-room-actions"></div>
         </div>
       </footer>
       <p id="dungeon-loot-toast" class="dungeon-loot-toast" role="status" aria-live="polite"></p>
+    </div>
     </div>
     <div id="dungeon-overlay" class="dungeon-overlay" role="dialog" aria-modal="true" aria-label="던전 관리" hidden>
       <div class="dungeon-overlay-card">
@@ -175,6 +193,7 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
     announcementUntil = 0;
     lootUntil = 0;
     comboCrew.clear();
+    arenaResize.observe(get('arena'));
     renderPlay();
   }
 
@@ -477,7 +496,7 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
   }
 
   function schedule() {
-    if (frame || !run || run.phase !== 'fighting' || paused || root.hidden || document.hidden
+    if (frame || !run || run.phase !== 'fighting' || paused || root.hidden || document.hidden || portraitTouch.matches
       || (run.rules.pauseOnOverlay && isOverlayOpen())) return;
     frame = requestAnimationFrame(stepFrame);
   }
@@ -485,7 +504,7 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
   function stepFrame(now: number) {
     frame = 0;
     const active = run;
-    if (!active || active.phase !== 'fighting' || paused || root.hidden || document.hidden
+    if (!active || active.phase !== 'fighting' || paused || root.hidden || document.hidden || portraitTouch.matches
       || (active.rules.pauseOnOverlay && isOverlayOpen())) {
       stop();
       return;
@@ -764,11 +783,18 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
     updateBoard(board, `dungeon-cell-${position}`);
   });
 
+  function pauseForInterruption() {
+    if (root.hidden) return;
+    drag = undefined;
+    if (run?.phase === 'fighting' && !paused) togglePause();
+  }
+
   document.addEventListener('visibilitychange', () => {
-    if (!root.hidden && document.hidden && run?.phase === 'fighting' && !paused) togglePause();
+    if (document.hidden) pauseForInterruption();
   });
 
   return {
+    pauseForInterruption,
     show() {
       progress = readDungeonProgress();
       formation = [...progress.formation];
@@ -782,6 +808,7 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
     },
     hide() {
       stop();
+      arenaResize.disconnect();
       heroAnimator.clear();
       run = undefined;
       proposal = undefined;

@@ -65,16 +65,18 @@ export function createWaveView() {
       const notable = enemy.stats.behavior === 'boss' || enemy.stats.behavior === 'elite';
       if (view.kind !== enemy.kind) {
         view.kind = enemy.kind;
-        view.image.src = enemyArtUrl(enemy.kind);
         view.node.dataset.enemy = enemy.kind;
         view.node.dataset.rank = enemy.stats.behavior;
         view.label.textContent = notable ? enemy.stats.name : '';
         view.meter.setAttribute('aria-label', `${enemy.stats.name} 체력`);
         view.meter.max = enemy.maxHp;
       }
+      const sprite = enemyArtUrl(enemy.kind);
+      if (view.image.src !== sprite) view.image.src = sprite;
       const scale = scene.enemySize * (.89 + (enemy.y - .5) * .76) * (enemy.stats.behavior === 'boss' ? 1.68 : notable ? 1.24 : 1);
       view.node.style.cssText = `--x:${enemy.x * 100}%;--y:${enemy.y * 100}%;--depth:${Math.round(enemy.y * 1000)};--scale:${scale}`;
       view.node.dataset.slot = String(enemy.slot);
+      view.node.dataset.facing = enemy.facing;
       view.node.dataset.hurt = String(enemy.hitUntil > run.tick);
       view.meter.value = enemy.hp;
       view.meter.hidden = !notable && (enemy.hp === enemy.maxHp || enemy.hitUntil <= run.tick);
@@ -150,6 +152,7 @@ export function createWaveView() {
   }
 
   return {
+    paintEffects,
     update(container: HTMLElement, canvas: HTMLCanvasElement, run: DungeonRun, scene: DungeonScene, effects: boolean) {
       renderEnemies(container, run, scene);
       paintEffects(canvas, run, effects);

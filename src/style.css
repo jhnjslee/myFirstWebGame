@@ -503,19 +503,15 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
   .ship-map { width: min(calc(100% - 1rem), calc((100svh - 6.7rem) * 1.777)); }
 }
 
-@media (max-width: 620px) and (orientation: portrait) {
-  .title-art { position: absolute; top: 13svh; right: 0; width: calc(87svh * 1672 / 941); height: 87svh; z-index: 1; }
-  .title-prompt-light { display: none; }
-  .title-start::after {
-    content: ''; position: absolute; z-index: 2; left: 0; right: 0; top: 4svh; height: 59vw;
-    background: url('./assets/arrival/title.webp') left top / 174% auto no-repeat;
-    mask-image: linear-gradient(#000 83%, transparent);
-  }
+@media (any-pointer: coarse) {
   .title-start .title-touch {
-    display: block; position: absolute; z-index: 3; bottom: max(10svh, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
-    padding: .38rem 1rem; color: #ffdda0; background: #120e19d9; border-block: 1px solid #c68e50a6;
+    display: block; position: absolute; z-index: 3; bottom: max(.8rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    padding: .25rem .7rem; color: #ffdda0; background: #120e19d9;
     font-size: .92rem; font-weight: 800; white-space: nowrap; text-shadow: 0 2px #201115;
   }
+}
+
+@media (max-width: 620px) and (orientation: portrait) {
   .route-chart { min-height: 148px; }
 }
 

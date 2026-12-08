@@ -35,6 +35,7 @@ export interface Fighter extends Unit {
 export interface Opponent extends Unit {
   kind: EnemyId;
   stats: EnemyStats;
+  facing: 'left' | 'right';
   attackReady: number;
   attackCount: number;
   specialReady: number;

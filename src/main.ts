@@ -1,4 +1,5 @@
 import './style.css';
+import { mountLandscapeGate, portraitTouch } from './landscape-gate';
 import { showBattleMap } from './battle-map';
 import { mountDungeon } from './dungeon-ui';
 import { equipmentResultMarkup, equipmentSetsMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
@@ -272,7 +273,7 @@ function refreshProfile() {
 const battleMusicPhases = new Set<Run['phase']>(['loading', 'playing', 'level-up', 'treasure', 'map']);
 
 function syncMusic(sound = profile.settings.sound) {
-  const audible = sound && !document.hidden;
+  const audible = sound && !document.hidden && !portraitTouch.matches;
   if (page === 'game') {
     const combat = run?.stage.kind === 'survival' ? run : undefined;
     const changedRun = musicRun !== combat;
@@ -461,7 +462,7 @@ async function startRun() {
     )));
     if (run === active) await battle.prepareStage(active.stage);
     if (run === active) {
-      active.phase = 'playing';
+      active.phase = portraitTouch.matches || document.hidden ? 'paused' : 'playing';
       battle.setRun(active);
       renderPhase(active);
     }
@@ -769,7 +770,7 @@ function handleUpgradeKey(event: KeyboardEvent) {
 }
 
 window.addEventListener('keydown', (event) => {
-  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (portraitTouch.matches || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
 
   if (!run) {
     if (page === 'title') {
@@ -918,7 +919,7 @@ function inputVector() {
 }
 
 function stepBattle(active: Run, dt: number, view: BattleView) {
-  if (active !== run || dt <= 0) return;
+  if (active !== run || dt <= 0 || portraitTouch.matches) return;
   const previousXp = active.xp;
   const previousCoins = active.rewardCoins;
   const previousGuard = active.guardCaptain;
@@ -939,3 +940,13 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
   renderStageMetrics();
   renderPhase(active);
 }
+
+mountLandscapeGate((blocked) => {
+  if (blocked) {
+    clearInput();
+    pointerAim = undefined;
+    if (run?.phase === 'playing') togglePause();
+    dungeon.pauseForInterruption();
+  }
+  syncMusic();
+});
