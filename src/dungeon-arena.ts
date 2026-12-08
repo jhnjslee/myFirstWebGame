@@ -1,18 +1,19 @@
-import captainWest from './assets/captain/walk/west.png';
 import jailerSheet from './assets/guard-captain/motion.png';
 import { sailors } from './game/characters';
-import { createEnemySheet, createSailorSheet, enemyFrame, sailorFrame } from './game/pixel-art';
+import { createEnemySheet, enemyFrame } from './game/pixel-art';
 import { navyIdlePortrait } from './game/navy-art';
 import { enemyFor, type CrewId, type EnemyId } from './game/dungeon/chapter';
 import { elements } from './game/dungeon/cards';
 import { rowAt, statusLabels, type CombatEvent, type DungeonRun } from './game/dungeon/run';
+import type { DungeonScene } from './dungeon-scenes';
+import { heroEffect } from './dungeon-hero-art';
 
 const art = new Map<string, string>();
 let assets: Promise<void> | undefined;
 
 export const sailorFor = (id: CrewId) => sailors.find((sailor) => sailor.id === id)!;
 
-function crop(image: CanvasImageSource, x: number, y: number, width: number, height: number, flip = false) {
+function crop(image: CanvasImageSource, x: number, y: number, width: number, height: number, flip = false, stripShadow = false) {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -23,77 +24,98 @@ function crop(image: CanvasImageSource, x: number, y: number, width: number, hei
     ctx.scale(-1, 1);
   }
   ctx.drawImage(image, x, y, width, height, 0, 0, width, height);
-  return canvas.toDataURL('image/png');
+  const pixels = ctx.getImageData(0, 0, width, height);
+  let left = width;
+  let right = -1;
+  let top = height;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const alpha = (y * width + x) * 4 + 3;
+      if (stripShadow && pixels.data[alpha] < 255) pixels.data[alpha] = 0;
+      if (!pixels.data[alpha]) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < left) return canvas.toDataURL();
+  const trimmed = document.createElement('canvas');
+  trimmed.width = right - left + 1;
+  trimmed.height = bottom - top + 1;
+  trimmed.getContext('2d')!.putImageData(pixels, -left, -top);
+  return trimmed.toDataURL();
 }
 
 export function loadDungeonArt() {
   if (assets) return assets;
-  const crops = [
-    ['party:captain', captainWest, 96, 0, 48, 48, true],
-    ['enemy:jailer', jailerSheet, 104, 365, 100, 112, true],
-  ] as const;
-  const leadArt = crops.map(async ([key, url, x, y, width, height, flip]) => {
+  const jailerArt = async () => {
     const source = new Image();
-    source.src = url;
+    source.src = jailerSheet;
     await source.decode();
-    art.set(key, crop(source, x, y, width, height, flip));
-  });
+    art.set('jailer', crop(source, 104, 365, 100, 112, true));
+  };
   const navyArt = (['conscript', 'recruit'] as const).map(async (kind) => {
     const frame = await navyIdlePortrait(kind);
-    art.set(`enemy:${kind}`, frame.toDataURL());
+    art.set(kind, crop(frame, 0, 0, frame.width, frame.height));
   });
-  assets = Promise.allSettled([...leadArt, ...navyArt]).then(() => {});
+  assets = Promise.allSettled([jailerArt(), ...navyArt]).then(() => {});
   return assets;
 }
 
-export function dungeonSprite(side: 'party' | 'enemy', id: CrewId | EnemyId) {
-  const key = `${side}:${id}`;
-  let url = art.get(key);
+function enemySprite(id: EnemyId) {
+  const source = id === 'navy' ? 'recruit' : id === 'rifle' ? 'conscript' : id;
+  let url = art.get(source);
   if (!url) {
-    const crew = side === 'party';
-    const frame = crew ? sailorFrame : enemyFrame;
-    const sheet = crew ? createSailorSheet(sailorFor(id as CrewId)) : createEnemySheet(enemyFor(id as EnemyId).art);
-    url = crop(sheet, 0, 0, frame.width, frame.height, !crew);
-    art.set(key, url);
+    const sheet = createEnemySheet(enemyFor(source).art);
+    url = crop(sheet, 0, 0, enemyFrame.width, enemyFrame.height, true, true);
+    art.set(source, url);
   }
   return `<img src="${url}" alt="" draggable="false" />`;
 }
 
-const partyPositions = [[33, 64], [39, 83], [18, 57], [21, 75]] as const;
-const enemyPositions = [[67, 64], [61, 83], [82, 57], [79, 75]] as const;
-
 function effectText(events: CombatEvent[]) {
   const hit = events.filter(({ kind }) => kind === 'damage').reduce((sum, event) => sum + (event.amount ?? 0), 0);
   const heal = events.filter(({ kind }) => kind === 'heal').reduce((sum, event) => sum + (event.amount ?? 0), 0);
-  if (heal) return `<span class="dungeon-float is-heal">+${heal}</span>`;
-  if (hit) return `<span class="dungeon-float">−${hit}</span>`;
-  if (events.some(({ kind }) => kind === 'damage')) return '<span class="dungeon-float is-heal">방어</span>';
-  return '';
+  if (!hit && !heal && !events.some(({ kind }) => kind === 'damage')) return '';
+  return `<span class="dungeon-float">${hit ? `<span>−${hit}</span>` : ''}
+    ${heal ? `<span class="is-heal">+${heal}</span>` : !hit ? '<span class="is-heal">방어</span>' : ''}</span>`;
 }
 
-export function formationMarkup(run: DungeonRun) {
+export interface SceneHero { crew: CrewId; placement: string }
+
+export function battleLayers(run: DungeonRun, scene: DungeonScene) {
   const units = [
     ...run.party.map((unit) => ({ side: 'party' as const, unit, kind: unit.crew, name: sailorFor(unit.crew).name, large: false })),
     ...run.enemies.map((unit) => ({ side: 'enemy' as const, unit, kind: unit.kind, name: enemyFor(unit.kind).name, large: Boolean(enemyFor(unit.kind).large) })),
   ];
-  return units.map(({ side, unit, kind, name, large }) => {
-    const positions = side === 'party' ? partyPositions : enemyPositions;
-    const [x, y] = large ? [64, 74] : positions[unit.slot];
+  const layers = { shadows: '', enemies: '', spells: '', feedback: '' };
+  const heroes: SceneHero[] = [];
+  for (const { side, unit, kind, name, large } of units) {
+    const { x, y, size } = large ? scene.boss : scene[side][unit.slot];
     const events = run.events.filter((event) => event.side === side && event.slot === unit.slot);
     const action = events.find(({ kind }) => kind === 'skill') ?? events.find(({ kind }) => kind === 'attack');
     const impact = events.find(({ kind }) => kind === 'damage');
     const glow = action?.element ? elements[action.element].color : '#dcaa70';
     const statuses = statusLabels(unit);
-    return `<div class="dungeon-unit" data-side="${side}" data-row="${rowAt(unit.slot)}" data-large="${large}" data-defeated="${!unit.hp}"
-      style="--x:${x}%;--y:${y}%;--depth:${y};--glow:${glow}">
-      <span class="dungeon-foot-shadow"></span>
+    const role = side === 'party' ? `data-crew="${kind}"` : `data-enemy="${kind}"`;
+    const placement = `class="dungeon-unit" data-side="${side}" ${role} data-row="${rowAt(unit.slot)}" data-slot="${unit.slot}" data-large="${large}" data-defeated="${!unit.hp}"
+      style="--x:${x * 100}%;--y:${y * 100}%;--depth:${Math.round(y * 1000)};--scale:${size};--glow:${glow}"`;
+    layers.shadows += `<div ${placement}><span class="dungeon-foot-shadow"></span></div>`;
+    if (side === 'party') heroes.push({ crew: kind as CrewId, placement });
+    else layers.enemies += `<div ${placement}>
       <div class="dungeon-actor" ${action ? `data-action="${action.kind}"` : ''} ${impact ? 'data-hit' : ''}>
-        ${dungeonSprite(side, kind)}${action?.kind === 'skill' ? '<span class="dungeon-burst" aria-hidden="true"></span>' : ''}
-      </div>
-      <div class="dungeon-unit-meter"><strong>${name}</strong><progress max="${unit.maxHp}" value="${unit.hp}" aria-label="${name} 체력 ${unit.hp} / ${unit.maxHp}"></progress>
-        <small>${statuses.join(' · ')}</small></div>${effectText(events)}
-    </div>`;
-  }).join('');
+        ${enemySprite(kind as EnemyId)}
+      </div></div>`;
+    const effect = side === 'party' && action ? heroEffect(kind as CrewId, action.kind === 'skill' ? 'cast' : 'attack') : undefined;
+    if (effect || action?.kind === 'skill') layers.spells += `<div ${placement}>${effect
+      ? `<img class="dungeon-spell-asset" src="${effect}" alt="" />` : '<span class="dungeon-burst"></span>'}</div>`;
+    layers.feedback += `<div ${placement}><div class="dungeon-unit-meter"><strong>${name}</strong>
+      <progress max="${unit.maxHp}" value="${unit.hp}" aria-label="${name} 체력 ${unit.hp} / ${unit.maxHp}"></progress>
+      ${statuses.length ? `<small>${statuses.join(' · ')}</small>` : ''}</div>${effectText(events)}</div>`;
+  }
+  return { layers, heroes };
 }
 
 const colors = ['#323f45', '#283b42', '#423b38', '#393842', '#3c423a', '#493637', '#403047'];

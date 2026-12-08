@@ -1,5 +1,8 @@
-import { dungeonSprite, formationMarkup, loadDungeonArt, paintDungeonBackdrop, sailorFor } from './dungeon-arena';
+import { battleLayers, loadDungeonArt, paintDungeonBackdrop, sailorFor } from './dungeon-arena';
 import { actionButton, boardMarkup, bookMarkup, cardIcon, escapeMarkup, missingPreset, presetsMarkup } from './dungeon-board-ui';
+import { heroPortrait } from './dungeon-hero-art';
+import { createHeroAnimator } from './dungeon-hero-motion';
+import { dungeonSceneFor } from './dungeon-scenes';
 import { cardIds, cards, emptyBoard, placeRecipe, recipeFor, recipeIds, resolveBoard, type Board, type CardId, type RecipeId } from './game/dungeon/cards';
 import { crewIds, crewStats, dungeonName, rooms, type CrewId, type Formation } from './game/dungeon/chapter';
 import { favoriteLimit, presetLimit, readDungeonProgress, updateDungeonProgress } from './game/dungeon/progress';
@@ -18,6 +21,7 @@ function finished(run: DungeonRun) {
 }
 
 export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
+  const heroAnimator = createHeroAnimator();
   let progress = readDungeonProgress();
   let formation: Formation = [...progress.formation];
   let selected: CrewId = 'captain';
@@ -56,7 +60,7 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
   function researchMarkup() {
     const slots = formation.map((assigned, index) => `<label class="dungeon-position">
       <span>${index < 2 ? '전열' : '후열'} ${index % 2 + 1}</span>
-      ${assigned ? dungeonSprite('party', assigned) : '<span class="dungeon-empty-position" aria-hidden="true">◌</span>'}
+      ${assigned ? heroPortrait(assigned, false) : '<span class="dungeon-empty-position" aria-hidden="true">◌</span>'}
       <select id="dungeon-formation-${index}" data-formation="${index}" aria-label="${index < 2 ? '전열' : '후열'} ${index % 2 + 1}">
         <option value="">빈 자리</option>
         ${crewIds.map((crew) => `<option value="${crew}" ${assigned === crew ? 'selected' : ''}>${sailorFor(crew).name}</option>`).join('')}
@@ -80,7 +84,9 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
   }
 
   function renderResearch() {
+    heroAnimator.clear();
     root.dataset.mode = 'research';
+    delete root.dataset.illustrated;
     focusAfter(root, () => { root.innerHTML = researchMarkup(); });
     paintDungeonBackdrop(root.querySelector('canvas')!, 0);
     renderPanel();
@@ -97,10 +103,15 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
         ${actionButton('settings', '설정', 'class="dungeon-tool"')}
       </div>
     </header>
-    <div id="dungeon-arena" class="dungeon-arena" aria-label="던전 전투 공간">
-      <canvas id="dungeon-backdrop" width="576" height="286" aria-hidden="true"></canvas><div class="dungeon-fog" aria-hidden="true"></div>
-      <div id="dungeon-units" class="dungeon-units"></div>
-      <p id="dungeon-discovery" class="dungeon-discovery" role="status" aria-live="polite"></p>
+    <div id="dungeon-arena" class="dungeon-arena" role="region" aria-label="던전 전투 공간">
+      <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"></div>
+      <div id="dungeon-environment" class="dungeon-layer" aria-hidden="true"></div>
+      <div id="dungeon-shadows" class="dungeon-layer" aria-hidden="true"></div>
+      <div id="dungeon-units" class="dungeon-layer" aria-hidden="true"><div id="dungeon-enemies" class="dungeon-enemy-actors"></div></div>
+      <div id="dungeon-spells" class="dungeon-layer" aria-hidden="true"></div>
+      <div id="dungeon-feedback" class="dungeon-layer"></div>
+      <div id="dungeon-foreground" class="dungeon-layer" aria-hidden="true"></div>
+      <div class="dungeon-stage-hud"><p id="dungeon-discovery" class="dungeon-discovery" role="status" aria-live="polite"></p></div>
     </div>
     <div id="dungeon-room-actions" class="dungeon-room-actions"></div>
     <div id="dungeon-party" class="dungeon-party" role="group" aria-label="선원 보드 선택"></div>
@@ -117,16 +128,32 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
     if (!run) return;
     const active = run;
     const room = rooms[active.room];
+    const scene = dungeonSceneFor(room.scene);
+    const arena = get('arena');
     if (backdropRoom !== active.room) {
-      paintDungeonBackdrop(get('backdrop') as HTMLCanvasElement, active.room);
+      const picture = scene.backdrop;
+      root.dataset.illustrated = String(Boolean(picture));
+      arena.style.setProperty('--shadow-width', String(scene.shadow.width));
+      arena.style.setProperty('--shadow-height', String(scene.shadow.height));
+      if (picture) {
+        root.style.setProperty('--scene-ratio', String(picture.width / picture.height));
+        get('backdrop').innerHTML = `<img src="${picture.url}" width="${picture.width}" height="${picture.height}" alt="" />`;
+        get('environment').replaceChildren();
+      } else {
+        get('backdrop').innerHTML = '<canvas width="576" height="286"></canvas>';
+        paintDungeonBackdrop(get('backdrop').querySelector('canvas')!, active.room);
+        get('environment').innerHTML = '<div class="dungeon-fog"></div>';
+      }
       backdropRoom = active.room;
     }
     get('title').textContent = room.name;
     get('progress').textContent = `방 ${active.room + 1} / ${rooms.length}${active.phase === 'fighting' ? ` · ${active.combatTicks}턴${paused ? ' · 일시정지' : ''}` : ''}`;
     get('gold').textContent = `◉ ${active.gold}`;
     get('speed').textContent = `속도 ×${speed}`;
-    get('arena').dataset.effects = String(effects);
-    get('units').innerHTML = formationMarkup(active);
+    arena.dataset.effects = String(effects);
+    const { layers, heroes } = battleLayers(active, scene);
+    for (const [layer, markup] of Object.entries(layers)) get(layer).innerHTML = markup;
+    heroAnimator.update(get('units'), active, heroes, turnMs / speed, paused, effects);
     const discoveries = active.events.filter(({ kind }) => kind === 'discovery');
     if (discoveries.length) get('discovery').textContent = `✦ 새 스킬 발견 · ${discoveries.map(({ label }) => label).join(' / ')}`;
     if (!discoveries.length && (active.phase !== 'fighting' || active.combatTicks % 4 === 0)) get('discovery').textContent = '';
@@ -140,7 +167,7 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
     if (battleLog) battleLog.textContent = active.log[0] ?? '';
     focusAfter(get('party'), () => {
       get('party').innerHTML = active.party.map((fighter) => actionButton(`crew-${fighter.crew}`,
-        `${dungeonSprite('party', fighter.crew)}<span><strong>${sailorFor(fighter.crew).name}</strong>
+        `${heroPortrait(fighter.crew, true)}<span><strong>${sailorFor(fighter.crew).name}</strong>
           <small>${rowAt(fighter.slot) === 'front' ? '전열' : '후열'} · ♥ ${fighter.hp}/${fighter.maxHp}</small>
           <small>${fighter.hp ? statusLabels(fighter).join(' · ') || `활성 스킬 ${fighter.skills.length}` : '쓰러짐'}</small></span>`,
         `class="dungeon-crew" aria-pressed="${selected === fighter.crew}"`)).join('');
@@ -533,6 +560,7 @@ export function mountDungeon(root: HTMLElement, soundEnabled: () => boolean) {
     },
     hide() {
       stop();
+      heroAnimator.clear();
       run = undefined;
       proposal = undefined;
       drag = undefined;

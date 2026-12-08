@@ -2,6 +2,7 @@ import { cardIds, cards, elements, emptyBoard, neededElements, placeRecipe, reci
 import type { CrewId } from './game/dungeon/chapter';
 import { favoriteLimit, presetLimit, type DungeonProgress } from './game/dungeon/progress';
 import { availableCards, mayEditBoard, rowAt, type DungeonRun, type Fighter } from './game/dungeon/run';
+import { elementIcon } from './dungeon-hero-art';
 
 export const actionButton = (action: string, label: string, attrs = '') =>
   `<button type="button" id="dungeon-${action}" data-dungeon-action="${action}" ${attrs}>${label}</button>`;
@@ -12,8 +13,8 @@ export function escapeMarkup(value: string) {
 
 export function cardIcon(card: CardId) {
   const { element, power } = cards[card];
-  const { glyph, color } = elements[element];
-  return `<i class="dungeon-element" data-refined="${Boolean(power)}" style="--element:${color}" aria-hidden="true">${glyph}</i>`;
+  return `<img class="dungeon-element" data-refined="${Boolean(power)}" style="--element:${elements[element].color}"
+    src="${elementIcon(element)}" width="48" height="53" alt="" draggable="false" />`;
 }
 
 const cellNames = ['위 왼쪽', '위 가운데', '위 오른쪽', '중간 왼쪽', '중앙', '중간 오른쪽', '아래 왼쪽', '아래 가운데', '아래 오른쪽'];

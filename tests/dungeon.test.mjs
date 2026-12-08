@@ -127,3 +127,30 @@ test('targeting falls back to the remaining row, and leaving discards the sessio
   profile.presets.captain = [{ name: '불꽃', board: starterBoard(next.party[0], 'fire') }];
   assert.deepEqual(normalizeProgress(JSON.parse(JSON.stringify(profile))), profile);
 });
+
+test('dungeon art uses the source frame counts and a safe idle for the flagged hit clip', async () => {
+  const { heroAssetId, heroAnimation, heroFrame, elementIcon } = await vite.ssrLoadModule('/src/dungeon-hero-art.ts');
+  assert.deepEqual(heroFrame, { width: 128, height: 96, x: 64, y: 82 });
+  assert.deepEqual(heroAssetId, { captain: 'junghoon', wanderer: 'byeonggeon', diva: 'chanmi', giant: 'gyeonghun' });
+  assert.equal(heroAnimation('captain', 'attack').frames, 6);
+  assert.equal(heroAnimation('wanderer', 'attack').frames, 5);
+  assert.equal(heroAnimation('diva', 'cast').frames, 6);
+  assert.equal(heroAnimation('giant', 'cast').frames, 5);
+  const hit = heroAnimation('wanderer', 'hit');
+  assert.equal(hit.substitutesIdle, true);
+  assert.equal(hit.url, heroAnimation('wanderer', 'idle').url);
+  assert.ok(elementIcon('shadow'));
+});
+
+test('hero artwork selects distinct state clips without influencing the battle rules', async () => {
+  const { heroMotions } = await vite.ssrLoadModule('/src/dungeon-hero-motion.ts');
+  const run = createDungeonRun(defaultFormation, []);
+  const captain = run.party[0];
+  const event = (kind, amount) => ({ side: 'party', slot: captain.slot, kind, amount });
+  assert.deepEqual(heroMotions(captain, 'prepare', false, []), ['idle']);
+  assert.deepEqual(heroMotions(captain, 'fighting', true, [event('attack')]), ['attack']);
+  assert.deepEqual(heroMotions(captain, 'fighting', true, [event('skill'), event('shield'), event('damage', 3)]), ['cast', 'defend', 'hit']);
+  assert.deepEqual(heroMotions(captain, 'won-room', true, [event('attack')]), ['attack', 'victory']);
+  captain.hp = 0;
+  assert.deepEqual(heroMotions(captain, 'fighting', true, [event('damage', 12)]), ['down']);
+});

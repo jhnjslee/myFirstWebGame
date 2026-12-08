@@ -1,0 +1,152 @@
+import type { SceneHero } from './dungeon-arena';
+import { heroAnimation, heroFrame, paintHero, warmHeroArt, type HeroMotion } from './dungeon-hero-art';
+import type { CrewId } from './game/dungeon/chapter';
+import type { CombatEvent, DungeonRun, Fighter } from './game/dungeon/run';
+
+interface Clip { motion: HeroMotion; duration: number }
+interface Actor {
+  crew: CrewId;
+  node: HTMLElement;
+  canvas: HTMLCanvasElement;
+  clips: Clip[];
+  elapsed: number;
+  painted: string;
+}
+
+export function heroMotions(fighter: Fighter, phase: DungeonRun['phase'], combatRoom: boolean, events: CombatEvent[]): HeroMotion[] {
+  if (!fighter.hp) return ['down'];
+  const victorious = combatRoom && (phase === 'won-room' || phase === 'cleared');
+  if (phase !== 'fighting' && !victorious) return ['idle'];
+  const own = events.filter((event) => event.side === 'party' && event.slot === fighter.slot);
+  const moves: HeroMotion[] = [];
+  if (own.some(({ kind }) => kind === 'skill')) moves.push('cast');
+  else if (own.some(({ kind }) => kind === 'attack')) moves.push('attack');
+  if (own.some(({ kind, amount }) => kind === 'shield' || kind === 'damage' && amount === 0)) moves.push('defend');
+  if (own.some(({ kind, amount }) => kind === 'damage' && amount && amount > 0)) moves.push('hit');
+  if (victorious) moves.push('victory');
+  return moves.length ? moves : ['idle'];
+}
+
+function timeline(crew: CrewId, motions: HeroMotion[], budget: number): Clip[] {
+  const clips = motions.map((motion) => {
+    const animation = heroAnimation(crew, motion);
+    const duration = animation.substitutesIdle ? 225 : animation.frames / animation.fps * 1000;
+    return { motion, duration };
+  });
+  if (motions[0] === 'down' || motions.includes('victory') || motions[0] === 'idle') return clips;
+  const total = clips.reduce((sum, clip) => sum + clip.duration, 0);
+  const scale = Math.min(1, budget * .94 / total);
+  return clips.map((clip) => ({ ...clip, duration: clip.duration * scale }));
+}
+
+export function createHeroAnimator() {
+  const actors = new Map<CrewId, Actor>();
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const bodyPixels = 48;
+  const frameStyle = `--frame-width:${heroFrame.width / bodyPixels};--frame-height:${heroFrame.height / bodyPixels};--foot-offset:${(heroFrame.height - heroFrame.y) / bodyPixels}`;
+  let request = 0;
+  let last = 0;
+  let arena: HTMLElement | undefined;
+  let current: DungeonRun | undefined;
+  let room = -1;
+  let snapshot = '';
+  let paused = false;
+  let showEffects = true;
+
+  function stopFrames() {
+    cancelAnimationFrame(request);
+    request = 0;
+    last = 0;
+  }
+
+  function renderActor(actor: Actor) {
+    let time = actor.elapsed;
+    let clip = actor.clips.find((entry) => {
+      if (time < entry.duration) return true;
+      time -= entry.duration;
+      return false;
+    });
+    if (!clip) {
+      const final = actor.clips.at(-1)!;
+      if (final.motion === 'down' || final.motion === 'victory') {
+        clip = final;
+        time = final.duration;
+      } else {
+        const idle = heroAnimation(actor.crew, 'idle');
+        const duration = idle.frames / idle.fps * 1000;
+        clip = { motion: 'idle', duration };
+        time %= duration;
+      }
+    }
+    const { motion, duration } = clip;
+    const animation = heroAnimation(actor.crew, motion);
+    const fallbackHit = motion === 'hit' && animation.substitutesIdle;
+    const frame = reducedMotion.matches && (motion === 'idle' || fallbackHit) ? 0
+      : Math.min(animation.frames - 1, Math.floor(time / duration * animation.frames));
+    const flash = fallbackHit && showEffects && time / duration < .52;
+    const key = `${motion}:${frame}:${flash}`;
+    if (actor.painted === key) return;
+    actor.node.dataset.motion = motion;
+    actor.node.dataset.frame = String(frame);
+    actor.node.dataset.spriteSource = animation.substitutesIdle ? 'idle' : motion;
+    if (paintHero(actor.canvas, actor.crew, motion, frame, flash)) actor.painted = key;
+  }
+
+  function frame(time: number) {
+    const elapsed = paused ? 0 : last ? Math.min(64, time - last) : 0;
+    last = time;
+    for (const actor of actors.values()) {
+      actor.elapsed += elapsed;
+      renderActor(actor);
+    }
+    request = actors.size && !paused ? requestAnimationFrame(frame) : 0;
+  }
+
+  return {
+    update(container: HTMLElement, run: DungeonRun, heroes: SceneHero[], budget: number, freeze: boolean, effects: boolean) {
+      if (arena !== container || current !== run || room !== run.room) {
+        for (const actor of actors.values()) actor.node.remove();
+        actors.clear();
+        stopFrames();
+        arena = container;
+        current = run;
+        room = run.room;
+        snapshot = '';
+        for (const { crew, placement } of heroes) {
+          warmHeroArt(crew);
+          container.insertAdjacentHTML('beforeend', `<div ${placement}><canvas class="dungeon-hero-canvas" style="${frameStyle}"
+            width="${heroFrame.width * 2}" height="${heroFrame.height * 2}"></canvas></div>`);
+          const node = container.lastElementChild as HTMLElement;
+          actors.set(crew, { crew, node, canvas: node.querySelector('canvas')!, clips: [], elapsed: 0, painted: '' });
+        }
+      }
+      const state = `${run.phase}:${run.tick}`;
+      if (state !== snapshot) {
+        snapshot = state;
+        for (const fighter of run.party) {
+          const actor = actors.get(fighter.crew)!;
+          const actions = heroMotions(fighter, run.phase, run.enemies.length > 0, run.events);
+          const samePose = ['idle', 'down', 'victory'].includes(actions[0])
+            && actions.length === 1 && actor.clips.length === 1 && actor.clips[0].motion === actions[0];
+          if (!samePose) {
+            actor.elapsed = 0;
+            actor.clips = timeline(fighter.crew, actions, budget);
+          }
+          actor.node.dataset.defeated = String(!fighter.hp);
+        }
+      }
+      paused = freeze;
+      showEffects = effects;
+      if (paused) stopFrames();
+      for (const actor of actors.values()) renderActor(actor);
+      if (!paused && !request && actors.size) request = requestAnimationFrame(frame);
+    },
+    clear() {
+      stopFrames();
+      actors.clear();
+      arena = undefined;
+      current = undefined;
+      snapshot = '';
+    },
+  };
+}

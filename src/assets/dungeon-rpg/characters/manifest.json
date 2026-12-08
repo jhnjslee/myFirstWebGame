@@ -1,0 +1,407 @@
+{
+  "source": "a_detailed_pixel_art_game_asset_sheet_in_a_dark_pa.png",
+  "frameSize": [
+    128,
+    96
+  ],
+  "anchor": [
+    64,
+    82
+  ],
+  "facing": "right",
+  "heroes": {
+    "junghoon": {
+      "name": "이정훈",
+      "battle": "heroes/junghoon/battle.png",
+      "portrait": "heroes/junghoon/portrait.png",
+      "animations": {
+        "idle": {
+          "sheet": "heroes/junghoon/spritesheets/idle.png",
+          "frames": 4,
+          "frameFiles": [
+            "heroes/junghoon/frames/idle/00.png",
+            "heroes/junghoon/frames/idle/01.png",
+            "heroes/junghoon/frames/idle/02.png",
+            "heroes/junghoon/frames/idle/03.png"
+          ],
+          "fps": 5,
+          "loop": true,
+          "reviewRequired": false
+        },
+        "attack": {
+          "sheet": "heroes/junghoon/spritesheets/attack.png",
+          "frames": 6,
+          "frameFiles": [
+            "heroes/junghoon/frames/attack/00.png",
+            "heroes/junghoon/frames/attack/01.png",
+            "heroes/junghoon/frames/attack/02.png",
+            "heroes/junghoon/frames/attack/03.png",
+            "heroes/junghoon/frames/attack/04.png",
+            "heroes/junghoon/frames/attack/05.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "cast": {
+          "sheet": "heroes/junghoon/spritesheets/cast.png",
+          "frames": 6,
+          "frameFiles": [
+            "heroes/junghoon/frames/cast/00.png",
+            "heroes/junghoon/frames/cast/01.png",
+            "heroes/junghoon/frames/cast/02.png",
+            "heroes/junghoon/frames/cast/03.png",
+            "heroes/junghoon/frames/cast/04.png",
+            "heroes/junghoon/frames/cast/05.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "defend": {
+          "sheet": "heroes/junghoon/spritesheets/defend.png",
+          "frames": 3,
+          "frameFiles": [
+            "heroes/junghoon/frames/defend/00.png",
+            "heroes/junghoon/frames/defend/01.png",
+            "heroes/junghoon/frames/defend/02.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "hit": {
+          "sheet": "heroes/junghoon/spritesheets/hit.png",
+          "frames": 2,
+          "frameFiles": [
+            "heroes/junghoon/frames/hit/00.png",
+            "heroes/junghoon/frames/hit/01.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "down": {
+          "sheet": "heroes/junghoon/spritesheets/down.png",
+          "frames": 5,
+          "frameFiles": [
+            "heroes/junghoon/frames/down/00.png",
+            "heroes/junghoon/frames/down/01.png",
+            "heroes/junghoon/frames/down/02.png",
+            "heroes/junghoon/frames/down/03.png",
+            "heroes/junghoon/frames/down/04.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "victory": {
+          "sheet": "heroes/junghoon/spritesheets/victory.png",
+          "frames": 3,
+          "frameFiles": [
+            "heroes/junghoon/frames/victory/00.png",
+            "heroes/junghoon/frames/victory/01.png",
+            "heroes/junghoon/frames/victory/02.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        }
+      }
+    },
+    "chanmi": {
+      "name": "유찬미",
+      "battle": "heroes/chanmi/battle.png",
+      "portrait": "heroes/chanmi/portrait.png",
+      "animations": {
+        "idle": {
+          "sheet": "heroes/chanmi/spritesheets/idle.png",
+          "frames": 4,
+          "frameFiles": [
+            "heroes/chanmi/frames/idle/00.png",
+            "heroes/chanmi/frames/idle/01.png",
+            "heroes/chanmi/frames/idle/02.png",
+            "heroes/chanmi/frames/idle/03.png"
+          ],
+          "fps": 5,
+          "loop": true,
+          "reviewRequired": false
+        },
+        "attack": {
+          "sheet": "heroes/chanmi/spritesheets/attack.png",
+          "frames": 5,
+          "frameFiles": [
+            "heroes/chanmi/frames/attack/00.png",
+            "heroes/chanmi/frames/attack/01.png",
+            "heroes/chanmi/frames/attack/02.png",
+            "heroes/chanmi/frames/attack/03.png",
+            "heroes/chanmi/frames/attack/04.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "cast": {
+          "sheet": "heroes/chanmi/spritesheets/cast.png",
+          "frames": 6,
+          "frameFiles": [
+            "heroes/chanmi/frames/cast/00.png",
+            "heroes/chanmi/frames/cast/01.png",
+            "heroes/chanmi/frames/cast/02.png",
+            "heroes/chanmi/frames/cast/03.png",
+            "heroes/chanmi/frames/cast/04.png",
+            "heroes/chanmi/frames/cast/05.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "defend": {
+          "sheet": "heroes/chanmi/spritesheets/defend.png",
+          "frames": 3,
+          "frameFiles": [
+            "heroes/chanmi/frames/defend/00.png",
+            "heroes/chanmi/frames/defend/01.png",
+            "heroes/chanmi/frames/defend/02.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "hit": {
+          "sheet": "heroes/chanmi/spritesheets/hit.png",
+          "frames": 2,
+          "frameFiles": [
+            "heroes/chanmi/frames/hit/00.png",
+            "heroes/chanmi/frames/hit/01.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "down": {
+          "sheet": "heroes/chanmi/spritesheets/down.png",
+          "frames": 5,
+          "frameFiles": [
+            "heroes/chanmi/frames/down/00.png",
+            "heroes/chanmi/frames/down/01.png",
+            "heroes/chanmi/frames/down/02.png",
+            "heroes/chanmi/frames/down/03.png",
+            "heroes/chanmi/frames/down/04.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "victory": {
+          "sheet": "heroes/chanmi/spritesheets/victory.png",
+          "frames": 3,
+          "frameFiles": [
+            "heroes/chanmi/frames/victory/00.png",
+            "heroes/chanmi/frames/victory/01.png",
+            "heroes/chanmi/frames/victory/02.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        }
+      }
+    },
+    "byeonggeon": {
+      "name": "임병건",
+      "battle": "heroes/byeonggeon/battle.png",
+      "portrait": "heroes/byeonggeon/portrait.png",
+      "animations": {
+        "idle": {
+          "sheet": "heroes/byeonggeon/spritesheets/idle.png",
+          "frames": 4,
+          "frameFiles": [
+            "heroes/byeonggeon/frames/idle/00.png",
+            "heroes/byeonggeon/frames/idle/01.png",
+            "heroes/byeonggeon/frames/idle/02.png",
+            "heroes/byeonggeon/frames/idle/03.png"
+          ],
+          "fps": 5,
+          "loop": true,
+          "reviewRequired": false
+        },
+        "attack": {
+          "sheet": "heroes/byeonggeon/spritesheets/attack.png",
+          "frames": 5,
+          "frameFiles": [
+            "heroes/byeonggeon/frames/attack/00.png",
+            "heroes/byeonggeon/frames/attack/01.png",
+            "heroes/byeonggeon/frames/attack/02.png",
+            "heroes/byeonggeon/frames/attack/03.png",
+            "heroes/byeonggeon/frames/attack/04.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "cast": {
+          "sheet": "heroes/byeonggeon/spritesheets/cast.png",
+          "frames": 5,
+          "frameFiles": [
+            "heroes/byeonggeon/frames/cast/00.png",
+            "heroes/byeonggeon/frames/cast/01.png",
+            "heroes/byeonggeon/frames/cast/02.png",
+            "heroes/byeonggeon/frames/cast/03.png",
+            "heroes/byeonggeon/frames/cast/04.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "defend": {
+          "sheet": "heroes/byeonggeon/spritesheets/defend.png",
+          "frames": 3,
+          "frameFiles": [
+            "heroes/byeonggeon/frames/defend/00.png",
+            "heroes/byeonggeon/frames/defend/01.png",
+            "heroes/byeonggeon/frames/defend/02.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "hit": {
+          "sheet": "heroes/byeonggeon/spritesheets/hit.png",
+          "frames": 2,
+          "frameFiles": [
+            "heroes/byeonggeon/frames/hit/00.png",
+            "heroes/byeonggeon/frames/hit/01.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": true
+        },
+        "down": {
+          "sheet": "heroes/byeonggeon/spritesheets/down.png",
+          "frames": 5,
+          "frameFiles": [
+            "heroes/byeonggeon/frames/down/00.png",
+            "heroes/byeonggeon/frames/down/01.png",
+            "heroes/byeonggeon/frames/down/02.png",
+            "heroes/byeonggeon/frames/down/03.png",
+            "heroes/byeonggeon/frames/down/04.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "victory": {
+          "sheet": "heroes/byeonggeon/spritesheets/victory.png",
+          "frames": 3,
+          "frameFiles": [
+            "heroes/byeonggeon/frames/victory/00.png",
+            "heroes/byeonggeon/frames/victory/01.png",
+            "heroes/byeonggeon/frames/victory/02.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        }
+      }
+    },
+    "gyeonghun": {
+      "name": "한경훈",
+      "battle": "heroes/gyeonghun/battle.png",
+      "portrait": "heroes/gyeonghun/portrait.png",
+      "animations": {
+        "idle": {
+          "sheet": "heroes/gyeonghun/spritesheets/idle.png",
+          "frames": 4,
+          "frameFiles": [
+            "heroes/gyeonghun/frames/idle/00.png",
+            "heroes/gyeonghun/frames/idle/01.png",
+            "heroes/gyeonghun/frames/idle/02.png",
+            "heroes/gyeonghun/frames/idle/03.png"
+          ],
+          "fps": 5,
+          "loop": true,
+          "reviewRequired": false
+        },
+        "attack": {
+          "sheet": "heroes/gyeonghun/spritesheets/attack.png",
+          "frames": 6,
+          "frameFiles": [
+            "heroes/gyeonghun/frames/attack/00.png",
+            "heroes/gyeonghun/frames/attack/01.png",
+            "heroes/gyeonghun/frames/attack/02.png",
+            "heroes/gyeonghun/frames/attack/03.png",
+            "heroes/gyeonghun/frames/attack/04.png",
+            "heroes/gyeonghun/frames/attack/05.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "cast": {
+          "sheet": "heroes/gyeonghun/spritesheets/cast.png",
+          "frames": 5,
+          "frameFiles": [
+            "heroes/gyeonghun/frames/cast/00.png",
+            "heroes/gyeonghun/frames/cast/01.png",
+            "heroes/gyeonghun/frames/cast/02.png",
+            "heroes/gyeonghun/frames/cast/03.png",
+            "heroes/gyeonghun/frames/cast/04.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "defend": {
+          "sheet": "heroes/gyeonghun/spritesheets/defend.png",
+          "frames": 3,
+          "frameFiles": [
+            "heroes/gyeonghun/frames/defend/00.png",
+            "heroes/gyeonghun/frames/defend/01.png",
+            "heroes/gyeonghun/frames/defend/02.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "hit": {
+          "sheet": "heroes/gyeonghun/spritesheets/hit.png",
+          "frames": 2,
+          "frameFiles": [
+            "heroes/gyeonghun/frames/hit/00.png",
+            "heroes/gyeonghun/frames/hit/01.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "down": {
+          "sheet": "heroes/gyeonghun/spritesheets/down.png",
+          "frames": 5,
+          "frameFiles": [
+            "heroes/gyeonghun/frames/down/00.png",
+            "heroes/gyeonghun/frames/down/01.png",
+            "heroes/gyeonghun/frames/down/02.png",
+            "heroes/gyeonghun/frames/down/03.png",
+            "heroes/gyeonghun/frames/down/04.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        },
+        "victory": {
+          "sheet": "heroes/gyeonghun/spritesheets/victory.png",
+          "frames": 3,
+          "frameFiles": [
+            "heroes/gyeonghun/frames/victory/00.png",
+            "heroes/gyeonghun/frames/victory/01.png",
+            "heroes/gyeonghun/frames/victory/02.png"
+          ],
+          "fps": 8,
+          "loop": false,
+          "reviewRequired": false
+        }
+      }
+    }
+  },
+  "notes": "Extracted from generated concept sheet; actual counts, approximate transparency; review poses before production."
+}

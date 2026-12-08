@@ -41,6 +41,7 @@ interface Room {
   name: string;
   brief: string;
   kind: 'combat' | 'treasure' | 'event' | 'rest';
+  scene?: string;
   enemies?: readonly (EnemyId | null)[];
   gold: number;
   drop: number;
@@ -48,7 +49,7 @@ interface Room {
 
 export const rooms: readonly Room[] = [
   { name: '감옥 입구', brief: '바닷물 냄새가 밴 입구. 잡역병과 훈련병이 좁은 길을 막고 있습니다.', kind: 'combat', enemies: ['conscript', 'recruit', 'conscript'], gold: 5, drop: .76 },
-  { name: '수감자 통로', brief: '철창 너머로 해군 보병이 몰려옵니다. 소총병은 후열을 노립니다.', kind: 'combat', enemies: ['navy', 'navy', 'rifle', 'recruit'], gold: 8, drop: .8 },
+  { name: '수감자 통로', brief: '철창 너머로 해군 보병이 몰려옵니다. 소총병은 후열을 노립니다.', kind: 'combat', scene: 'prison-corridor', enemies: ['navy', 'navy', 'rifle', 'recruit'], gold: 8, drop: .8 },
   { name: '지하 창고', brief: '봉인된 군수품 상자가 남아 있습니다. 열면 각 선원이 원소 카드를 한 장 얻습니다.', kind: 'treasure', gold: 4, drop: 1 },
   { name: '버려진 감방', brief: '원소의 흔적이 남은 철창입니다. 조사하면 카드를 찾거나 경비대의 기습을 받을 수 있습니다.', kind: 'event', enemies: ['navy', 'recruit', 'rifle'], gold: 7, drop: .78 },
   { name: '간수 휴게실', brief: '비어 있는 휴게실에서 체력을 회복합니다. 쓰러진 선원도 체력 일부를 되찾습니다.', kind: 'rest', gold: 0, drop: 0 },
