@@ -3,6 +3,7 @@ import { capturePoint, cooldownTicks, dungeonStepSeconds, effect, fieldDistance,
   type DungeonRun, type Fighter, type Opponent, type Status } from './combat-state';
 import { rowAt, type FieldPoint } from './formation';
 import type { EnemyGrid } from './enemy-field';
+import { depthOf, raidConfig, skillFor, type RaidSkill } from './raid-board';
 
 interface SkillRange {
   shape: 'cone' | 'homing' | 'pierce' | 'chain' | 'area' | 'ward' | 'support';
@@ -118,7 +119,8 @@ function cast(run: DungeonRun, grid: EnemyGrid, caster: Fighter, skill: Skill) {
       const distance = Math.max(.001, fieldDistance(caster, target));
       run.projectiles.push({ id: ++run.serial, ...capturePoint(caster), origin: capturePoint(caster), target: target.slot,
         dx: (target.x - caster.x) / distance, dy: (target.y - caster.y) / distance, speed: .54, radius: range.radius, damage,
-        element, owner: caster.crew, ends: run.tick + ticksFor(1.65), kind: range.shape, status: recipe.status, push: range.push, hit: new Set(),
+        element, owner: caster.crew, ends: run.tick + ticksFor(1.65), kind: range.shape, status: recipe.status, push: range.push,
+        lifeSteal: skill.id === 'leech' ? 13 : undefined, hit: new Set(),
       });
     }
   }
@@ -131,11 +133,74 @@ function cast(run: DungeonRun, grid: EnemyGrid, caster: Fighter, skill: Skill) {
   return true;
 }
 
+function castRaidSkill(run: DungeonRun, grid: EnemyGrid, caster: Fighter, id: RaidSkill, row: number) {
+  const board = run.raid!;
+  const skill = skillFor(id);
+  const { element, reach, power } = skill;
+  if (skill.effect === 'shield' || skill.effect === 'buff') {
+    if (!run.enemies.length) return false;
+    const allies = run.party.filter((ally) => ally.hp > 0 && board.formation.slice(row * 2, row * 2 + 2).includes(ally.crew)
+      && fieldDistance(caster, ally) <= reach);
+    if (skill.effect === 'shield') {
+      const target = allies.filter((ally) => ally.shield < power).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (!target) return false;
+      target.shield = power;
+      run.events.push({ side: 'party', slot: target.slot, kind: 'shield', amount: power });
+      effect(run, 'field', caster, target, .06, .55, element);
+    } else {
+      for (const ally of allies) {
+        ally.statuses.inspired = run.tick + ticksFor(power);
+        effect(run, 'field', caster, ally, .06, .55, element);
+      }
+    }
+  } else {
+    const target = bestTarget(grid.nearby(caster, reach), caster, 'front');
+    if (!target) return false;
+    const damage = power + (caster.statuses.inspired ? raidConfig.buffDamage : 0);
+    const radius = skill.radius ?? .032;
+    if (skill.effect === 'summon') {
+      run.zones.push({ ...capturePoint(target), id: ++run.serial, radius, damage, element, status: 'slow',
+        ends: run.tick + ticksFor(2.1), pulse: run.tick });
+    } else if (skill.effect === 'shot' || id === 'cannon') {
+      const distance = Math.max(.001, fieldDistance(caster, target));
+      run.projectiles.push({ id: ++run.serial, ...capturePoint(caster), origin: capturePoint(caster), target: target.slot,
+        dx: (target.x - caster.x) / distance, dy: (target.y - caster.y) / distance, speed: .63, radius: .032,
+        damage, element, owner: caster.crew, ends: run.tick + ticksFor(1.65), kind: 'homing',
+        splash: id === 'cannon' ? radius : undefined, hit: new Set() });
+    } else if (skill.effect === 'blast') {
+      grid.forNearby(target, radius, (enemy) => strike(run, enemy, damage, element, undefined, .013));
+      effect(run, 'boss', caster, target, radius, .42, element);
+    } else {
+      strike(run, target, damage, element);
+      effect(run, 'slash', caster, target, radius, .33, element);
+    }
+  }
+  const motion = skill.effect === 'slash' || skill.effect === 'blast' ? 'attack' : 'cast';
+  run.events.push({ side: 'party', slot: caster.slot, kind: 'skill', element, label: skill.name, motion });
+  effect(run, 'field', caster, caster, .04, .45, undefined, caster.crew);
+  if (!board.revealed.includes(id)) {
+    board.revealed.push(id);
+    run.events.push({ side: 'party', slot: caster.slot, kind: 'discovery', element, label: skill.name });
+  }
+  return true;
+}
+
 export function actParty(run: DungeonRun, grid: EnemyGrid) {
   if (!run.auto) return;
   for (const fighter of run.party) {
     if (fighter.hp <= 0 || fighter.statuses.root) continue;
     let skillCast = false;
+    const board = run.raid;
+    if (board) {
+      const row = depthOf(board.formation.indexOf(fighter.crew), 2);
+      for (const id of board.skills.slice(row * 3, row * 3 + 3)) {
+        if (!id || skillFor(id).crew !== fighter.crew || run.tick < (board.cooldowns[id] ?? 0)) continue;
+        if (castRaidSkill(run, grid, fighter, id, row)) {
+          board.cooldowns[id] = run.tick + ticksFor(skillFor(id).cooldown);
+          skillCast = true;
+        }
+      }
+    }
     for (const skill of fighter.skills) {
       if (run.tick >= (fighter.ready[skill.id] ?? 0) && cast(run, grid, fighter, skill)) {
         fighter.ready[skill.id] = run.tick + cooldownTicks(recipeFor(skill.id).cooldown);
@@ -146,7 +211,7 @@ export function actParty(run: DungeonRun, grid: EnemyGrid) {
     const front = rowAt(fighter.slot) === 'front';
     const target = bestTarget(grid.nearby(fighter, front ? .245 : .43), fighter, 'front');
     if (!target) continue;
-    hit(run, 'enemy', target, fighter.damage * (front ? 1.18 : .86));
+    hit(run, 'enemy', target, (fighter.damage + (fighter.statuses.inspired ? raidConfig.buffDamage : 0)) * (front ? 1.18 : .86));
     fighter.attackReady = run.tick + ticksFor(front ? .59 : .72);
     run.events.push({ side: 'party', slot: fighter.slot, kind: 'attack' });
     effect(run, 'slash', fighter, target, .019, .27, undefined, fighter.crew);
@@ -181,10 +246,13 @@ export function moveEffects(run: DungeonRun, grid: EnemyGrid) {
     for (const victim of victims) {
       if (shot.hit.has(victim.slot)) continue;
       shot.hit.add(victim.slot);
-      strike(run, victim, shot.damage, shot.element, shot.status, shot.push);
+      if (shot.splash) {
+        grid.forNearby(victim, shot.splash, (enemy) => strike(run, enemy, shot.damage, shot.element, undefined, .018));
+        effect(run, 'boss', shot.origin, victim, shot.splash, .48, shot.element);
+      } else strike(run, victim, shot.damage, shot.element, shot.status, shot.push);
       if (shot.kind === 'homing') {
         const caster = run.party.find(({ crew, hp }) => crew === shot.owner && hp > 0);
-        if (caster) heal(run, caster, 13);
+        if (caster && shot.lifeSteal) heal(run, caster, shot.lifeSteal);
         shot.ends = run.tick;
         break;
       }

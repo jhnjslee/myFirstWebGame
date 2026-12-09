@@ -3,7 +3,7 @@ import { elementIcon, heroEffect } from './dungeon-hero-art';
 import type { Element } from './game/dungeon/cards';
 import { statusLabels, type AttackEffect, type DungeonRun, type Opponent } from './game/dungeon/combat-state';
 import type { FieldPoint } from './game/dungeon/formation';
-import type { DungeonScene } from './dungeon-scenes';
+import { floorSpriteScale, type DungeonScene } from './dungeon-scenes';
 
 interface EnemyView {
   node: HTMLElement;
@@ -73,7 +73,7 @@ export function createWaveView() {
       }
       const sprite = enemyArtUrl(enemy.kind);
       if (view.image.src !== sprite) view.image.src = sprite;
-      const scale = scene.enemySize * (.89 + (enemy.y - .5) * .76) * (enemy.stats.behavior === 'boss' ? 1.68 : notable ? 1.24 : 1);
+      const scale = scene.enemySize * floorSpriteScale(enemy.y) * (enemy.stats.behavior === 'boss' ? 1.58 : notable ? 1.17 : 1);
       view.node.style.cssText = `--x:${enemy.x * 100}%;--y:${enemy.y * 100}%;--depth:${Math.round(enemy.y * 1000)};--scale:${scale}`;
       view.node.dataset.slot = String(enemy.slot);
       view.node.dataset.facing = enemy.facing;
@@ -115,7 +115,7 @@ export function createWaveView() {
       x: effect.from.x + (effect.to.x - effect.from.x) * t,
       y: effect.from.y + (effect.to.y - effect.from.y) * t,
     });
-    for (const shot of run.projectiles) draw(shot, shot.element, Math.max(18, width * .024), .93);
+    for (const shot of run.projectiles) draw(shot, shot.element, Math.max(8, width * .016), .93);
     for (const zone of run.zones) {
       draw(zone, zone.element, Math.max(24, width * zone.radius * .44), .57);
       if (triggered) {

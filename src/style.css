@@ -53,7 +53,7 @@ kbd { display: inline-grid; place-items: center; min-width: 1.42rem; height: 1.4
 .touch-hint { display: none; }
 
 .menu-copy { margin: .7rem 0 0; color: #cfc1b2; line-height: 1.65; }
-.title-screen, .ship-home {
+.title-screen {
   display: grid;
   place-items: center;
   min-height: 100svh;
@@ -130,16 +130,17 @@ body[data-page="title"] .title-touch { animation: title-touch-breathe 3.8s ease-
 .title-start:focus-visible { outline-offset: -5px; }
 .title-start .title-touch { display: none; }
 
+body[data-page="home"] { overflow: hidden; min-width: 0; min-height: 0; }
 .ship-home {
-  padding: max(3rem, env(safe-area-inset-top)) 0 max(1rem, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, #080d18e6, #100d169e), url('./assets/title-harbor.webp') 68% center / cover;
+  position: relative; isolation: isolate; overflow: hidden;
+  width: 100%; height: 100svh; height: 100dvh;
+  -webkit-user-select: none; user-select: none;
 }
 body:is([data-page="home"], [data-page="lobby"]) .masthead {
   position: absolute; top: 0; right: 0; z-index: 1; width: auto; min-height: 46px;
   padding-inline: clamp(.9rem, 4vw, 3rem);
 }
-.ship-map { width: min(calc(100% - 2rem), calc((100svh - 7.1rem) * 1.777), 92rem); box-shadow: 0 22px 76px #05070bcc; }
-.ship-scene { position: relative; border: 1px solid #936739; overflow: hidden; aspect-ratio: 1672 / 941; }
+body[data-page="home"] .masthead { pointer-events: none; filter: drop-shadow(0 1px 3px #110b06); }
 #ship-deck { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; image-rendering: pixelated; cursor: grab; }
 #ship-deck:active { cursor: grabbing; }
 #ship-deck:focus-visible { outline-offset: -3px; }
@@ -187,7 +188,8 @@ body:is([data-page="home"], [data-page="lobby"]) .masthead {
 .facility-guide[data-edge="top"]::after { top: 0; transform: rotate(-135deg); }
 .facility-guide[data-edge="bottom"]::after { bottom: 1px; transform: rotate(45deg); }
 #ship-minimap {
-  position: absolute; right: .65rem; bottom: .65rem; width: clamp(112px, 18vw, 155px); height: auto;
+  position: absolute; right: max(.65rem, env(safe-area-inset-right)); bottom: max(.65rem, env(safe-area-inset-bottom));
+  width: clamp(112px, 18vw, 155px); height: auto;
   border: 1px solid #cfa974; background: #121c24; pointer-events: none;
 }
 .facility-guide:is(:focus-visible, [data-nearby="true"], [data-target="true"]) {
@@ -199,15 +201,12 @@ body:is([data-page="home"], [data-page="lobby"]) .masthead {
 @media (hover: hover) {
   .facility-guide:hover { opacity: 1; color: #fff2cd; }
 }
-.ship-controls {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem;
-  padding: .33rem clamp(.43rem, 1.7vw, 1.25rem);
-  border: 1px solid #8d6643; border-top: 0; background: linear-gradient(180deg, #241910bf, #21140cf0), var(--deck-wood) center / cover;
+.deck-back {
+  position: absolute; z-index: 2; top: max(.45rem, env(safe-area-inset-top)); left: max(.45rem, env(safe-area-inset-left));
+  display: grid; place-items: center; padding: 0 0 .16rem; width: 44px; height: 44px;
+  border: 1px solid #a4814f80; border-radius: 3px; background: #15100cd9;
+  color: var(--gold); font: 1.85rem/1 Georgia, serif;
 }
-.ship-controls p { margin: 0; color: #e2c9a4; font-size: clamp(.67rem, 2.6vw, .86rem); text-shadow: 0 2px 3px #160d09; }
-.ship-controls .deck-back { display: grid; place-items: center; padding: 0; width: 44px; height: 44px; border: 0; background: none; color: var(--gold); font: 1.85rem Georgia, serif; }
-.ship-controls .primary { font-size: clamp(.69rem, 2.6vw, .92rem); white-space: nowrap; padding-inline: .24rem; }
-.ship-controls .primary:disabled { color: #c7ad89; opacity: .72; border-bottom-color: transparent; }
 
 .menu-page { width: min(820px, 100%); margin-inline: auto; padding: clamp(1rem, 3.4vw, 2.15rem); border: 1px solid #98704d; border-radius: 2px; background: var(--deck-shade), var(--deck-wood) center / 100% auto, var(--panel); box-shadow: 0 18px 55px #09050386, inset 0 0 0 5px #1b100c61; }
 .menu-page-heading { display: flex; flex-wrap: wrap; gap: .65rem 1.2rem; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; padding-bottom: .5rem; border-bottom: 1px solid var(--line); }
@@ -500,7 +499,6 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
   .voyage-table { grid-template-columns: minmax(0, 1fr); }
   .voyage-main { grid-row: 1; }
   .loadout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ship-map { width: min(calc(100% - 1rem), calc((100svh - 6.7rem) * 1.777)); }
 }
 
 @media (any-pointer: coarse) {
@@ -513,16 +511,4 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 
 @media (max-width: 620px) and (orientation: portrait) {
   .route-chart { min-height: 148px; }
-}
-
-@media (max-width: 740px) and (orientation: portrait) {
-  .ship-home { display: block; padding: 0; min-height: 0; }
-  .ship-map { position: relative; width: 100%; height: 100svh; height: 100dvh; box-shadow: none; overflow: hidden; }
-  .ship-scene { position: absolute; inset: 0; border: 0; aspect-ratio: auto; }
-  .ship-controls {
-    position: absolute; inset: auto .55rem max(.6rem, env(safe-area-inset-bottom)) .55rem; min-height: 50px;
-    border: 1px solid #8d6643; box-shadow: 0 3px 12px #0c100d80;
-  }
-  #ship-minimap { bottom: calc(max(.6rem, env(safe-area-inset-bottom)) + 58px); width: 124px; }
-  body[data-page="home"] .masthead { filter: drop-shadow(0 1px 3px #110b06); }
 }

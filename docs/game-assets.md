@@ -4,13 +4,31 @@
 
 ## 배경 음악
 
-[Into the Uncharted Dark](../src/assets/audio/into-the-uncharted-dark.mp3)는 사용자가 게임에 적용하도록 제공한 48kHz 스테레오 PCM WAV를 변환한 곡이다. 웹 빌드에는 메뉴 재생 음량에 맞춰 6dB 낮춘 128kbps 스테레오 MP3를 사용한다. 타이틀, 갑판, 항해실 등 출항 전 화면 사이에서 한 곡이 반복 재생된다. 전투에 들어가면 재생을 멈추고, 갑판으로 돌아오면 이어서 재생한다. 타이틀의 음악 버튼과 설정의 전체 소리 항목이 재생을 제어한다. 별도 라이선스 정보는 전달받지 않았다.
+[Into the Uncharted Dark](../src/assets/audio/into-the-uncharted-dark.mp3)는 사용자가 게임에 적용하도록 제공한 48kHz 스테레오 PCM WAV를 변환한 곡이다. 웹 빌드에는 메뉴 재생 음량에 맞춰 6dB 낮춘 128kbps 스테레오 MP3를 사용한다. 타이틀과 갑판에서 들어가는 시설 메뉴에서 반복 재생된다. 타이틀의 음악 버튼과 설정의 전체 소리 항목이 재생을 제어한다. 별도 라이선스 정보는 전달받지 않았다.
+
+[Our Ship, Our Home](../src/assets/audio/our-ship-our-home.mp3)은 사용자가 제공한 48kHz 스테레오 MP3를 변환한 갑판 전용곡이다. 타이틀 곡과 음량 차이를 줄이기 위해 원본보다 7.5dB 낮춘 128kbps 스테레오 MP3를 사용한다. 갑판에서 반복 재생하며 시설 메뉴나 전투에서 돌아오면 이전 위치에서 이어진다. 별도 라이선스 정보는 전달받지 않았다.
 
 선장실의 배경음악 음량 슬라이더로 메뉴, 일반 전투, 보스 음악의 음량을 0–100%로 조절할 수 있다. 처음에는 100%이며 마지막에 선택한 음량을 현재 브라우저의 프로필에 저장한다. 전체 소리 스위치는 음악과 전투 효과음에 함께 적용한다. 배경음악 음량만 0%로 두면 효과음을 들으면서 플레이할 수 있다.
 
 [Harbor of Chaos — Dawn of Adventure](../src/assets/audio/harbor-of-chaos-dawn-of-adventure.mp3)는 사용자가 제공한 48kHz 스테레오 PCM WAV를 변환한 일반 생존 전투용 BGM이다. 효과음을 듣기 쉽도록 원본보다 8dB 낮춘 128kbps 스테레오 MP3를 사용한다. 정식 전투와 같은 전장의 훈련에서 출항할 때 처음부터 재생하고 반복한다. 일시정지 시 멈추고 전투를 계속하면 같은 위치에서 이어진다. 별도 라이선스 정보는 전달받지 않았다.
 
 [Harbor of Chaos — Admiral's Last Stand](../src/assets/audio/harbor-of-chaos-admirals-last-stand.mp3)는 사용자가 제공한 48kHz 스테레오 PCM WAV의 보스 BGM이다. 1탄 왕실 해군 요새의 마지막 보스인 경비대장이 실제로 등장할 때 일반 전투 곡에서 이 곡으로 전환한다. 훈련에서 경비대장을 소환해도 같은 곡을 사용한다. 웹 빌드에는 8dB 낮춘 128kbps 스테레오 MP3를 사용한다. 별도 라이선스 정보는 전달받지 않았다.
+
+던전의 출항 준비에서는 타이틀 곡을 사용한다. 던전에 입장하면 일반 전투곡이 시작되어 방 사이 편성에도 이어진다. 간수장이 등장하면 보스곡으로 전환한다. 숨은 보스 전장도 보스곡을 사용한다. 던전 상단의 음악 메뉴와 선장실의 음량·음소거는 같은 설정을 쓴다. 일반 전투곡에는 Web Audio에서 최대 약 3dB를 더해 조용한 구간을 보완한다.
+
+### 던전 전투 스프라이트 v2
+
+[combat-atlas-v2.png](../src/assets/dungeon-rpg/characters/combat-atlas-v2.png)는 2026-12-09 내장 OpenAI ImageGen으로 만든 투명 PNG다. 프로젝트에 제공된 네 선원의 `battle.png`를 디자인 참고로 사용했다. 각 행은 이정훈, 임병건, 유찬미, 한경훈이며 열은 대기, 공격, 시전, 피격 포즈다.
+
+생성 프롬프트는 네 선원의 기존 얼굴, 의상과 장비를 유지하고 우측을 보는 약간 높은 3/4 시점에서 자세별 픽셀 아트를 그리도록 지정했다. 따뜻한 횃불의 색과 차가운 그림자를 사용하고, 배경·바닥 그림자·효과·텍스트가 없는 투명 시트로 출력하도록 했다.
+
+<details>
+<summary>ImageGen 원본 프롬프트</summary>
+
+Use case: stylized-concept.
+Asset type: transparent 4-column by 4-row cutout sprite atlas for a playable original pixel-art dungeon auto battler. All cells exactly equal, clearly separated by fully transparent gutters. Render all 16 cells, four distinct original pirates with one pirate per row and four distinct poses per pirate. References in order are the four existing character designs by row, preserve each identity, hat/hair, face, clothing palette, proportions and signature tools. Row 1: dark-haired crimson sword captain, visible steel cutlass. Row 2: teal coat young summoner, round gold-trimmed hat, blue crystal staff. Row 3: red-haired crimson support musician in tricorne with tall pale feather, small lute. Row 4: imposing older gray-bearded heavy gunner, gold-trimmed dark officer coat, red crest, handheld short naval cannon. Columns across every row: ready stance, an active attack pose, spell/support pose, braced hit reaction. Every figure is shown in full with visible soles, battle-facing right in a 3/4 side view and a mildly elevated camera, never straight-on. Match the palette and style of the references: sophisticated finely hand-clustered 32-bit RPG pixel art, ~75 design pixels tall when downsampled, natural human proportions with restrained stylization, credible fabric and metal shading, dark burgundy midtones and amber torch highlights with cool blue shadow. Make faces and equipped items readable at small size. Frame around each entire sprite with generous transparent breathing room, keep all four poses aligned to a consistent foot baseline within each row, no artwork in the gutters. Output on genuinely transparent background, characters only. No scene, independent ground shadow, glow, particles, slash trails, typography, grid lines, logos, labels, UI, black fill, extra figures, no touching between sprites.
+
+</details>
 
 ## 타이틀 화면 배경
 

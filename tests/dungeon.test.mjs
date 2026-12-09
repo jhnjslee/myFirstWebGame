@@ -12,12 +12,126 @@ after(() => vite.close());
 const { boardFits, emptyBoard, neededElements, placeRecipe, recipeFor, resolveBoard } = await vite.ssrLoadModule('/src/game/dungeon/cards.ts');
 const { crewStats, defaultFormation, rooms } = await vite.ssrLoadModule('/src/game/dungeon/chapter.ts');
 const { freshProgress, normalizeProgress } = await vite.ssrLoadModule('/src/game/dungeon/progress.ts');
-const { advanceRoom, changeBoard, createDungeonRun, dungeonTick, endDungeon, enterRoom, moveFighter, nextWave, boardChangeCooldown } =
+const { advanceRoom, changeBoard, createDungeonRun, createRaidRun, dungeonTick, endDungeon, enterRoom, moveFighter, moveRaidFighter, nextWave, boardChangeCooldown } =
   await vite.ssrLoadModule('/src/game/dungeon/run.ts');
+const { autoFuse, boardIssue, claimRaidReward, createRaidBoard, floorPoint, fuse, fusionMatches, putCrew, putSkill, rowSP } =
+  await vite.ssrLoadModule('/src/game/dungeon/raid-board.ts');
 
 const { enemyTarget } = await vite.ssrLoadModule('/src/game/dungeon/enemy-field.ts');
 
 const empty = () => Array(9).fill(null);
+
+test('the shared formation has six projected cells and SP is spent once per occupied skill slot', () => {
+  const board = createRaidBoard();
+  assert.equal(board.formation.length, 6);
+  assert.equal(board.skills.length, 9);
+  assert.equal(board.formation.filter(Boolean).length, 4);
+  assert.equal(putCrew(board, 'captain', 5), true);
+  assert.equal(board.formation.filter((crew) => crew === 'captain').length, 1);
+  const run = createRaidRun(board);
+  const { x, y } = run.party.find(({ crew }) => crew === 'captain');
+  assert.deepEqual({ x, y }, floorPoint(1.5, 2.5));
+  assert.equal(rowSP(board, 0), 4);
+  assert.match(putSkill(board, 'spirit', 2), /SP/);
+  assert.equal(board.skills[2], null);
+  assert.equal(putSkill(board, 'pistol', 2), '');
+  assert.equal(rowSP(board, 0), 6);
+  assert.equal(putSkill(board, 'pistol', 0, 2), '');
+  assert.equal(rowSP(board, 0), 6);
+  assert.equal(board.skills[2], 'water');
+  board.rowLimits[0] = 5;
+  assert.match(boardIssue(board), /SP/);
+  enterRoom(run, true, () => .5);
+  assert.equal(run.phase, 'prepare');
+});
+
+test('only a living owner in the matching row can cast a skill during a wave', () => {
+  const board = createRaidBoard();
+  board.skills = empty();
+  assert.equal(putSkill(board, 'pistol', 2), '');
+  assert.equal(putSkill(board, 'spirit', 4), '');
+  const run = createRaidRun(board);
+  enterRoom(run, true, () => .5);
+  assert.equal(moveRaidFighter(run, 'captain', 4), false);
+  assert.equal(changeBoard(run, run.party[0], ['fire', ...Array(8).fill(null)]), false);
+  const casts = [];
+  for (let tick = 0; tick < 120 && run.phase === 'fighting'; tick++) {
+    dungeonTick(run, () => .5);
+    casts.push(...run.events.filter(({ kind }) => kind === 'skill'));
+  }
+  assert.ok(casts.length > 0);
+  assert.ok(casts.every(({ slot, label }) => slot === 0 && label === '권총 사격'));
+  assert.equal(board.revealed.includes('spirit'), false);
+});
+
+test('shared board fusion consumes ingredients atomically and cannot be repeated without new copies', () => {
+  const board = createRaidBoard();
+  assert.equal(putSkill(board, 'pistol', 2), '');
+  const match = fusionMatches(board).find(({ id }) => id === 'precision');
+  assert.ok(match);
+  assert.equal(fuse(board, match), true);
+  assert.equal(board.stock.cut, 0);
+  assert.equal(board.stock.pistol, 0);
+  assert.equal(board.stock.precision, 1);
+  assert.equal(board.skills[2], null);
+  assert.equal(rowSP(board, 0), 5);
+  assert.equal(fuse(board, match), false);
+  const state = structuredClone(board);
+  assert.equal(autoFuse(board, 'precision'), false);
+  assert.deepEqual(board, state);
+});
+
+test('automatic fusion can reposition a material but leaves unrelated skills in place', () => {
+  const board = createRaidBoard(['captain', null, 'diva', 'giant', 'wanderer', null]);
+  assert.equal(putSkill(board, 'pistol', 6), '');
+  assert.equal(autoFuse(board, 'precision'), true);
+  assert.equal(board.skills[0], 'precision');
+  assert.equal(board.skills[6], null);
+  assert.equal(board.skills[3], 'shield');
+  assert.equal(board.skills[4], 'sweep');
+});
+
+test('the original route awards a shared skill once and the next room preserves the selected reward', () => {
+  const board = createRaidBoard();
+  const run = createRaidRun(board);
+  enterRoom(run, true, () => .5);
+  for (let ticks = 0; ticks < 500 && run.phase === 'fighting'; ticks++) dungeonTick(run, () => .5);
+  assert.equal(run.phase, 'won-room');
+  assert.equal(board.reward.length, 3);
+  advanceRoom(run);
+  assert.equal(run.room, 0);
+  const choice = board.reward[0];
+  const before = board.stock[choice];
+  assert.equal(claimRaidReward(board, choice), true);
+  assert.equal(claimRaidReward(board, choice), false);
+  advanceRoom(run);
+  assert.equal(run.room, 1);
+  assert.equal(board.stock[choice], before + 1);
+});
+
+test('a fused three-row party can clear the full dungeon and reach a jailer wave', () => {
+  const board = createRaidBoard(['wanderer', null, 'diva', 'giant', null, 'captain']);
+  assert.equal(putSkill(board, 'cannon', 4), '');
+  assert.equal(putSkill(board, 'pistol', 8), '');
+  assert.equal(putSkill(board, 'spirit', 1), '');
+  for (const match of fusionMatches(board)) assert.equal(fuse(board, match), true);
+  const run = createRaidRun(board);
+  const random = () => .5;
+  let sawJailer = false;
+  for (let turns = 0; turns < 10_000 && run.phase !== 'cleared' && run.phase !== 'defeat'; turns++) {
+    if (run.phase === 'prepare') enterRoom(run, true, random);
+    else if (run.phase === 'between-waves') nextWave(run);
+    else if (run.phase === 'won-room') {
+      if (board.reward.length) claimRaidReward(board, board.reward[0]);
+      advanceRoom(run);
+    }
+    dungeonTick(run, random);
+    sawJailer ||= run.enemies.some(({ kind }) => kind === 'jailer');
+  }
+  assert.equal(sawJailer, true);
+  assert.equal(run.phase, 'cleared');
+  assert.equal(run.room, rooms.length - 1);
+});
 function starterBoard(formation, first, second) {
   const board = empty();
   board.fill(first, 0, 3);
@@ -255,7 +369,16 @@ test('hero artwork selects distinct state clips without influencing the battle r
   assert.deepEqual(heroMotions(captain, 'prepare', false, []), ['idle']);
   assert.deepEqual(heroMotions(captain, 'fighting', true, [event('attack')]), ['attack']);
   assert.deepEqual(heroMotions(captain, 'fighting', true, [event('skill'), event('shield'), event('damage', 3)]), ['cast', 'defend', 'hit']);
+  assert.deepEqual(heroMotions(captain, 'fighting', true, [{ ...event('skill'), motion: 'attack' }]), ['attack']);
   assert.deepEqual(heroMotions(captain, 'won-room', true, [event('attack')]), ['attack', 'victory']);
   captain.hp = 0;
   assert.deepEqual(heroMotions(captain, 'fighting', true, [event('damage', 12)]), ['down']);
+});
+
+test('the dungeon floor uses a bounded perspective scale for both sides', async () => {
+  const { dungeonSceneFor, floorSpriteScale } = await vite.ssrLoadModule('/src/dungeon-scenes.ts');
+  assert.equal(floorSpriteScale(.47), floorSpriteScale(.505));
+  assert.equal(floorSpriteScale(.92), floorSpriteScale(.865));
+  assert.ok(floorSpriteScale(.65) > floorSpriteScale(.56));
+  assert.ok(dungeonSceneFor().heroSize > dungeonSceneFor().enemySize);
 });

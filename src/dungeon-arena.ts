@@ -4,7 +4,7 @@ import { createEnemySheet, enemyFrame } from './game/pixel-art';
 import { navySidePortrait } from './game/navy-art';
 import { enemyFor, type CrewId, type EnemyId } from './game/dungeon/chapter';
 import { rowAt, statusLabels, type DungeonRun } from './game/dungeon/run';
-import type { DungeonScene } from './dungeon-scenes';
+import { floorSpriteScale, type DungeonScene } from './dungeon-scenes';
 
 const art = new Map<string, string>();
 let assets: Promise<void> | undefined;
@@ -75,7 +75,7 @@ export function battleLayers(run: DungeonRun, scene: DungeonScene) {
   const layers = { shadows: '', feedback: '' };
   const heroes: SceneHero[] = [];
   for (const unit of run.party) {
-    const size = scene.heroSize * (.74 + (unit.y - .5) * 1.16);
+    const size = scene.heroSize * floorSpriteScale(unit.y);
     const placement = `class="dungeon-unit" data-side="party" data-crew="${unit.crew}" data-row="${rowAt(unit.slot)}" data-slot="${unit.slot}" data-defeated="${!unit.hp}"
       style="--x:${unit.x * 100}%;--y:${unit.y * 100}%;--depth:${Math.round(unit.y * 1000)};--scale:${size}"`;
     heroes.push({ crew: unit.crew, placement });

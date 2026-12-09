@@ -1,7 +1,7 @@
 import deckUrl from './assets/arrival/deck.webp';
 import deckCaptainUrl from './assets/arrival/deck-captain.webp';
 import deckCarpetUrl from './assets/arrival/deck-carpet.webp';
-import { createFacilityGuide, edgeGuideSize, type GuideEdge } from './facility-guide';
+import { createFacilityGuide, edgeGuideSize, projectGuide, type GuideEdge } from './facility-guide';
 import { captainFrameSize, captainWalkPose, captainWalkSheets } from './game/captain-art';
 import { moveOnShip, nearbyStation, rooms, routeToRoom, shipFloors, shipSize, shipStart, stepOnShipRoute, type Destination } from './game/ship';
 import { clamp, type Point } from './game/stages';
@@ -11,6 +11,7 @@ const deckCaptainFoot = { x: 836, y: 510 };
 const deckCarpetOrigin = { x: 758, y: 399 };
 const stationLabelLift = 12;
 const stationLabelHalfSize = { x: 29, y: 10 };
+const deckViewSize = { landscape: { width: 1250, height: 760 }, portrait: { width: 382, height: 705 } };
 
 function positionAwayFromLabels(preferred: number, min: number, max: number, labels: number[], clearance: number) {
   const candidates = [preferred, min, max, ...labels.flatMap((label) => [label - clearance, label + clearance])];
@@ -46,7 +47,7 @@ function prepareCarpetPatch(image: HTMLImageElement) {
   return patch;
 }
 
-export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, minimap: HTMLCanvasElement, interactButton: HTMLButtonElement,
+export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, minimap: HTMLCanvasElement,
   keyboardInput: () => Point, choose: (destination: Destination) => void) {
   const ctx = canvas.getContext('2d')!;
   const mini = minimap.getContext('2d')!;
@@ -75,15 +76,13 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
     if (!room || entering || (target && route.length && target !== room)) return;
     route = [];
     entering = room;
-    syncControls();
+    syncMarkers();
     if (reduceMotion.matches) {
       choose(room.destination);
       return;
     }
     entryTimer = window.setTimeout(() => choose(room.destination), 320);
   };
-  interactButton.addEventListener('click', interact);
-
   const markers = rooms.map((room) => {
     const guide = createFacilityGuide(room.label, room.action, () => select(room));
     guide.button.dataset.destination = room.destination;
@@ -99,16 +98,12 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
       return;
     }
     route = routeToRoom(player, room);
-    syncControls();
+    canvas.focus({ preventScroll: true });
+    syncMarkers();
   }
 
-  function syncControls() {
+  function syncMarkers() {
     const room = nearbyStation(player);
-    const travelling = route.length && target !== room ? target : undefined;
-    const label = entering ? `${entering.label} 입장 중`
-      : travelling ? `${travelling.label}로 이동 중` : room ? `${room.action} 열기` : '방의 표식으로 이동';
-    if (interactButton.textContent !== label) interactButton.textContent = label;
-    interactButton.disabled = !room || Boolean(entering || travelling);
     stations.dataset.entering = String(Boolean(entering));
     for (const marker of markers) {
       marker.button.dataset.nearby = String(marker.room === room);
@@ -117,18 +112,14 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   }
 
   function followCamera(ease: number) {
-    const mobile = portrait.matches;
-    const scale = mobile
-      ? Math.max(view.width / 382, view.height / 705)
-      : Math.min(view.width / shipSize.width, view.height / shipSize.height);
+    const ideal = portrait.matches ? deckViewSize.portrait : deckViewSize.landscape;
+    const scale = Math.max(view.width / ideal.width, view.height / ideal.height);
     const zoom = scale * (entering ? 1.18 : 1);
     const focus = entering?.station ?? player;
-    const x = mobile || entering ? view.width / 2 - focus.x * zoom : (view.width - shipSize.width * zoom) / 2;
-    const y = mobile || entering ? view.height * .53 - focus.y * zoom : (view.height - shipSize.height * zoom) / 2;
-    const fit = (offset: number, screen: number, source: number) =>
-      screen >= source * zoom ? (screen - source * zoom) / 2 : clamp(offset, screen - source * zoom, 0);
-    const nextX = camera.x + (fit(x, view.width, shipSize.width) - camera.x) * ease;
-    const nextY = camera.y + (fit(y, view.height, shipSize.height) - camera.y) * ease;
+    const x = clamp(view.width / 2 - focus.x * zoom, view.width - shipSize.width * zoom, 0);
+    const y = clamp(view.height * .53 - focus.y * zoom, view.height - shipSize.height * zoom, 0);
+    const nextX = camera.x + (x - camera.x) * ease;
+    const nextY = camera.y + (y - camera.y) * ease;
     const nextScale = camera.scale + (zoom - camera.scale) * ease;
     const moved = Math.abs(nextX - camera.x) > .12 || Math.abs(nextY - camera.y) > .12 || Math.abs(nextScale - camera.scale) > .0002;
     if (moved || ease === 1) Object.assign(camera, { x: nextX, y: nextY, scale: nextScale });
@@ -136,7 +127,6 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   }
 
   function positionMarkers() {
-    const mobile = portrait.matches;
     const { width: guideWidth, height: guideHeight } = edgeGuideSize;
     const guideHalfSize = { x: guideWidth / 2, y: guideHeight / 2 };
     const padding = 7;
@@ -147,31 +137,24 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
     const labelInset = 42;
     const labelTop = 59;
     const labelBottom = Math.max(labelTop, view.minimapTop - 14);
-    const cx = view.width / 2;
-    const cy = (labelTop + labelBottom) / 2;
-    const width = Math.max(1, cx - labelInset);
-    const height = Math.max(1, (labelBottom - labelTop) / 2);
+    const labelBounds = { left: labelInset, right: view.width - labelInset, top: labelTop, bottom: labelBottom };
     const groups: Record<GuideEdge, { marker: (typeof markers)[number]; x: number; y: number }[]> = { top: [], right: [], bottom: [], left: [] };
     const labels: Point[] = [];
     for (const marker of markers) {
       const x = camera.x + marker.room.station.x * camera.scale;
       const y = camera.y + marker.room.station.y * camera.scale;
-      if (!mobile || (x >= labelInset && x <= view.width - labelInset && y >= labelTop && y <= labelBottom)) {
+      const { edge, x: projectedX, y: projectedY } = projectGuide({ x, y }, labelBounds);
+      if (!edge) {
         const label = { x, y: y - stationLabelLift };
         marker.place(label.x, label.y);
-        if (mobile) labels.push(label);
+        labels.push(label);
         continue;
       }
-      const dx = x - cx;
-      const dy = y - cy;
-      const horizontal = Math.abs(dx / width) >= Math.abs(dy / height);
-      if (horizontal) {
-        const edge = dx > 0 ? 'right' : 'left';
-        groups[edge].push({ marker, x: edge === 'left' ? left : right, y: cy + dy * width / Math.abs(dx) });
-      } else {
-        const edge = dy > 0 ? 'bottom' : 'top';
-        groups[edge].push({ marker, x: cx + dx * height / Math.abs(dy), y: edge === 'top' ? top : bottom });
-      }
+      groups[edge].push({
+        marker,
+        x: edge === 'left' ? left : edge === 'right' ? right : projectedX,
+        y: edge === 'top' ? top : edge === 'bottom' ? bottom : projectedY,
+      });
     }
     for (const edge of ['top', 'right', 'bottom', 'left'] as const) {
       const group = groups[edge];
@@ -308,10 +291,15 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   }
 
   function resetInput() {
+    const hadRoute = route.length > 0;
     if (pointer && canvas.hasPointerCapture(pointer.id)) canvas.releasePointerCapture(pointer.id);
     pointer = undefined;
     route = [];
     target = undefined;
+    if (frame && hadRoute) {
+      syncMarkers();
+      draw(performance.now());
+    }
   }
 
   function tick(time: number) {
@@ -334,7 +322,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
     walking = moving;
     if (redraw) {
       draw(time);
-      syncControls();
+      syncMarkers();
     }
     last = time;
     frame = requestAnimationFrame(tick);
@@ -380,7 +368,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
       last = 0;
       walking = false;
       resetInput();
-      syncControls();
+      syncMarkers();
       resize();
       frame = requestAnimationFrame(tick);
     },

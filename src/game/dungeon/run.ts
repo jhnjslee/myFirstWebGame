@@ -6,6 +6,7 @@ import { EnemyGrid, moveEnemies, spawnEnemy } from './enemy-field';
 import { awardCard, dropFromEnemy } from './loot';
 import { actParty, moveEffects } from './skill-combat';
 import { encounters, spawnOrder } from './waves';
+import { boardIssue, floorPoint, putCrew, queueRaidReward, type RaidBoard } from './raid-board';
 
 export type { CombatEvent, DungeonRun, Fighter } from './combat-state';
 export { dungeonStepSeconds, secondsFor, statusLabels } from './combat-state';
@@ -38,8 +39,34 @@ export function createDungeonRun(formation: Formation, known: readonly RecipeId[
 
 export const mayReorganize = (run: DungeonRun) => run.phase === 'prepare' || run.phase === 'between-waves' || run.phase === 'won-room';
 
+export function applyRaidPlacement(run: DungeonRun) {
+  for (const fighter of run.party) {
+    const cell = run.raid!.formation.indexOf(fighter.crew);
+    const row = Math.floor(cell / 2);
+    fighter.slot = row + (cell % 2 === 0 ? 4 : 0);
+    Object.assign(fighter, floorPoint(cell % 2 + .5, row + .5));
+  }
+}
+
+export function createRaidRun(board: RaidBoard) {
+  const formation: Formation = Array(formationSlots).fill(null);
+  board.formation.forEach((crew, cell) => { formation[Math.floor(cell / 2) + (cell % 2 === 0 ? 4 : 0)] = crew; });
+  const run = createDungeonRun(formation, []);
+  run.raid = board;
+  run.rules.allowCombatEdits = false;
+  applyRaidPlacement(run);
+  return run;
+}
+
+export function moveRaidFighter(run: DungeonRun, crew: CrewId, slot: number) {
+  if (!run.raid || !mayReorganize(run) || !run.party.some((fighter) => fighter.crew === crew)
+    || !putCrew(run.raid, crew, slot)) return false;
+  applyRaidPlacement(run);
+  return true;
+}
+
 export function moveFighter(run: DungeonRun, crew: CrewId, slot: number, owner = 'local') {
-  if (!mayReorganize(run) || !Number.isInteger(slot) || slot < 0 || slot >= formationSlots) return false;
+  if (run.raid || !mayReorganize(run) || !Number.isInteger(slot) || slot < 0 || slot >= formationSlots) return false;
   const fighter = run.party.find((member) => member.crew === crew && member.owner === owner);
   if (!fighter || fighter.slot === slot) return false;
   const displaced = run.party.find((member) => member.slot === slot);
@@ -55,7 +82,7 @@ export function moveFighter(run: DungeonRun, crew: CrewId, slot: number, owner =
 }
 
 export function mayEditBoard(run: DungeonRun, fighter: Fighter, owner = 'local') {
-  return owner === fighter.owner && run.party.includes(fighter) && (mayReorganize(run)
+  return !run.raid && owner === fighter.owner && run.party.includes(fighter) && (mayReorganize(run)
     || (run.rules.allowCombatEdits && run.phase === 'fighting' && fighter.hp > 0 && run.tick >= fighter.boardReady));
 }
 
@@ -91,7 +118,8 @@ function clearField(run: DungeonRun) {
 function winRoom(run: DungeonRun, random: () => number, refined = false) {
   const room = rooms[run.room];
   run.gold += room.gold;
-  for (const fighter of run.party) if (random() < room.drop) awardCard(run, fighter, random, refined);
+  if (run.raid) queueRaidReward(run.raid, random);
+  else for (const fighter of run.party) if (random() < room.drop) awardCard(run, fighter, random, refined);
   run.phase = run.room === rooms.length - 1 ? 'cleared' : 'won-room';
   log(run, `${room.name} · 확보`);
 }
@@ -109,7 +137,7 @@ function beginWave(run: DungeonRun) {
 }
 
 export function nextWave(run: DungeonRun) {
-  if (run.phase !== 'between-waves') return;
+  if (run.phase !== 'between-waves' || (run.raid && boardIssue(run.raid))) return;
   run.wave++;
   for (const fighter of run.party) {
     if (fighter.hp > 0) fighter.hp = Math.min(fighter.maxHp, fighter.hp + Math.ceil(fighter.maxHp * .17));
@@ -118,7 +146,7 @@ export function nextWave(run: DungeonRun) {
 }
 
 export function enterRoom(run: DungeonRun, investigate: boolean, random = Math.random) {
-  if (run.phase !== 'prepare') return;
+  if (run.phase !== 'prepare' || (run.raid && boardIssue(run.raid))) return;
   const room = rooms[run.room];
   run.drops = [];
   if ((room.kind === 'combat' || (room.kind === 'event' && investigate && random() < .45)) && room.encounters) {
@@ -141,7 +169,7 @@ export function enterRoom(run: DungeonRun, investigate: boolean, random = Math.r
 }
 
 export function advanceRoom(run: DungeonRun) {
-  if (run.phase !== 'won-room') return;
+  if (run.phase !== 'won-room' || run.raid?.reward.length) return;
   run.room++;
   run.phase = 'prepare';
   run.wave = 0;
@@ -169,7 +197,7 @@ export function dungeonTick(run: DungeonRun, random = Math.random): RunPhase {
   for (const enemy of run.enemies) {
     if (enemy.hp > 0) run.enemies[alive++] = enemy;
     else {
-      dropFromEnemy(run, enemy, random);
+      if (!run.raid) dropFromEnemy(run, enemy, random);
       run.spareEnemies.push(enemy);
     }
   }

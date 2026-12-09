@@ -1,5 +1,5 @@
 import type { SceneHero } from './dungeon-arena';
-import { heroAnimation, heroFrame, paintHero, warmHeroArt, type HeroMotion } from './dungeon-hero-art';
+import { heroAnimation, heroBodyPixels, heroFrame, paintHero, warmHeroArt, type HeroMotion } from './dungeon-hero-art';
 import type { CrewId } from './game/dungeon/chapter';
 import type { CombatEvent, DungeonRun, Fighter } from './game/dungeon/run';
 
@@ -19,7 +19,8 @@ export function heroMotions(fighter: Fighter, phase: DungeonRun['phase'], combat
   if (phase !== 'fighting' && !victorious) return ['idle'];
   const own = events.filter((event) => event.side === 'party' && event.slot === fighter.slot);
   const moves: HeroMotion[] = [];
-  if (own.some(({ kind }) => kind === 'skill')) moves.push('cast');
+  const skill = own.find(({ kind }) => kind === 'skill');
+  if (skill) moves.push(skill.motion ?? 'cast');
   else if (own.some(({ kind }) => kind === 'attack')) moves.push('attack');
   if (own.some(({ kind, amount }) => kind === 'shield' || kind === 'damage' && amount === 0)) moves.push('defend');
   if (own.some(({ kind, amount }) => kind === 'damage' && amount && amount > 0)) moves.push('hit');
@@ -42,7 +43,7 @@ function timeline(crew: CrewId, motions: HeroMotion[], budget: number): Clip[] {
 export function createHeroAnimator() {
   const actors = new Map<CrewId, Actor>();
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const bodyPixels = 48;
+  const bodyPixels = heroBodyPixels;
   const frameStyle = `--frame-width:${heroFrame.width / bodyPixels};--frame-height:${heroFrame.height / bodyPixels};--foot-offset:${(heroFrame.height - heroFrame.y) / bodyPixels}`;
   let request = 0;
   let last = 0;
@@ -145,6 +146,7 @@ export function createHeroAnimator() {
     },
     clear() {
       stopFrames();
+      for (const actor of actors.values()) actor.node.remove();
       actors.clear();
       arena = undefined;
       current = undefined;

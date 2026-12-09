@@ -1,5 +1,5 @@
 import './style.css';
-import { mountLandscapeGate, portraitTouch } from './landscape-gate';
+import { mountLandscapeHint } from './landscape-hint';
 import { showBattleMap } from './battle-map';
 import { mountDungeon } from './dungeon-ui';
 import { equipmentResultMarkup, equipmentSetsMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
@@ -104,9 +104,16 @@ let disposeChart: (() => void) | undefined;
 let pointer: { id: number; x: number; y: number; dx: number; dy: number; dragged: boolean } | undefined;
 let pointerAim: Point | undefined;
 const keys = new Set<string>();
-const dungeon = mountDungeon(document.querySelector<HTMLElement>('#dungeon')!, () => profile.settings.sound);
+const dungeon = mountDungeon(document.querySelector<HTMLElement>('#dungeon')!, {
+  sync: () => syncMusic(),
+  sound: () => pendingSound?.value ?? profile.settings.sound,
+  volume: () => pendingBgmVolume?.value ?? profile.settings.bgmVolume,
+  setSound,
+  previewVolume: previewBgmVolume,
+  saveVolume: saveBgmVolume,
+});
 const ship = mountShip(shipCanvas, document.querySelector<HTMLElement>('#ship-stations')!, document.querySelector<HTMLCanvasElement>('#ship-minimap')!,
-  document.querySelector<HTMLButtonElement>('#ship-interact')!, inputVector, (destination) => {
+  inputVector, (destination) => {
   if (destination === 'practice' || destination === 'stages') {
     practiceMode = destination === 'practice';
     if (!practiceMode && !stageUnlocked(selectedStage, readProfile().clearedStages)) selectedStage = survivalStages[0];
@@ -273,18 +280,22 @@ function refreshProfile() {
 const battleMusicPhases = new Set<Run['phase']>(['loading', 'playing', 'level-up', 'treasure', 'map']);
 
 function syncMusic(sound = profile.settings.sound) {
-  const audible = sound && !document.hidden && !portraitTouch.matches;
+  const audible = sound && !document.hidden;
   if (page === 'game') {
-    const combat = run?.stage.kind === 'survival' ? run : undefined;
+    const combat = run;
     const changedRun = musicRun !== combat;
     musicRun = combat;
-    const track = combat?.stage.number === 1 && combat.guardCaptain ? 'guardCaptain' : 'battle';
+    const track = combat?.stage.kind === 'boss' || (combat?.stage.number === 1 && combat.guardCaptain) ? 'guardCaptain' : 'battle';
     if (combat?.phase === 'paused') return music.update(track, false);
     if (combat && battleMusicPhases.has(combat.phase)) return music.update(track, audible, changedRun);
     return music.update(undefined, false);
   }
   musicRun = undefined;
-  music.update(page === 'ending' ? undefined : 'menu', audible);
+  if (page === 'dungeon') {
+    const cue = dungeon.music();
+    return music.update(cue.track, audible && !cue.paused);
+  }
+  music.update(page === 'ending' ? undefined : page === 'home' ? 'deck' : 'menu', audible);
 }
 
 function showEnding(stage: Stage) {
@@ -462,7 +473,7 @@ async function startRun() {
     )));
     if (run === active) await battle.prepareStage(active.stage);
     if (run === active) {
-      active.phase = portraitTouch.matches || document.hidden ? 'paused' : 'playing';
+      active.phase = document.hidden ? 'paused' : 'playing';
       battle.setRun(active);
       renderPhase(active);
     }
@@ -717,11 +728,12 @@ titleSoundButton.addEventListener('click', () => setSound(musicPlayer.paused));
 soundSetting.addEventListener('change', () => {
   setSound(soundSetting.checked);
 });
-bgmVolumeSetting.addEventListener('input', () => {
-  pendingBgmVolume = { value: bgmVolumeSetting.valueAsNumber };
+function previewBgmVolume(value: number) {
+  pendingBgmVolume = { value };
   renderBgmVolume(pendingBgmVolume.value);
-});
-bgmVolumeSetting.addEventListener('change', () => {
+}
+
+function saveBgmVolume() {
   const pending = pendingBgmVolume;
   if (!pending) return;
   const settle = () => {
@@ -733,7 +745,12 @@ bgmVolumeSetting.addEventListener('change', () => {
     ...current,
     settings: { ...current.settings, bgmVolume: pending.value },
   })).then(settle, settle);
-});
+}
+
+bgmVolumeSetting.addEventListener('input', () => previewBgmVolume(bgmVolumeSetting.valueAsNumber));
+bgmVolumeSetting.addEventListener('change', saveBgmVolume);
+document.addEventListener('pointerdown', () => music.retry(), { capture: true });
+document.addEventListener('keydown', () => music.retry(), { capture: true });
 effectsSetting.addEventListener('change', () => changeSetting('reducedEffects', effectsSetting.checked));
 window.addEventListener('storage', (event) => {
   if (event.key === profileKey || event.key === null) refreshProfile();
@@ -770,7 +787,7 @@ function handleUpgradeKey(event: KeyboardEvent) {
 }
 
 window.addEventListener('keydown', (event) => {
-  if (portraitTouch.matches || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
 
   if (!run) {
     if (page === 'title') {
@@ -919,7 +936,7 @@ function inputVector() {
 }
 
 function stepBattle(active: Run, dt: number, view: BattleView) {
-  if (active !== run || dt <= 0 || portraitTouch.matches) return;
+  if (active !== run || dt <= 0) return;
   const previousXp = active.xp;
   const previousCoins = active.rewardCoins;
   const previousGuard = active.guardCaptain;
@@ -941,12 +958,4 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
   renderPhase(active);
 }
 
-mountLandscapeGate((blocked) => {
-  if (blocked) {
-    clearInput();
-    pointerAim = undefined;
-    if (run?.phase === 'playing') togglePause();
-    dungeon.pauseForInterruption();
-  }
-  syncMusic();
-});
+mountLandscapeHint();

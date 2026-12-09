@@ -40,18 +40,11 @@
       </section>
 
       <section id="home" class="ship-home" aria-label="붉은장미해적단 갑판" data-screen="home" hidden>
-        <div class="ship-map">
-          <div class="ship-scene">
-            <canvas id="ship-deck" width="1672" height="941" tabindex="0" aria-describedby="ship-guide" aria-label="갑판에서 선장 이동"></canvas>
-            <div id="ship-stations" class="ship-stations" role="group" aria-label="갑판의 시설"></div>
-            <canvas id="ship-minimap" width="196" height="112" role="img" aria-label="갑판 미니맵. 흰 점은 선장, 금색 표식은 시설을 나타냅니다."></canvas>
-          </div>
-          <div class="ship-controls">
-            <button type="button" class="deck-back" data-page="title" aria-label="타이틀로">‹</button>
-            <p id="ship-guide"><span class="keyboard-hint">방향키·WASD 이동 · E·스페이스 입장</span><span class="touch-hint">표식을 탭해 이동 · 도착 후 열기</span></p>
-            <button type="button" id="ship-interact" class="primary" aria-keyshortcuts="E Space" disabled>방의 표식으로 이동</button>
-          </div>
-        </div>
+        <canvas id="ship-deck" width="1672" height="941" tabindex="0" aria-describedby="ship-guide" aria-label="갑판에서 선장 이동"></canvas>
+        <p id="ship-guide" class="visually-hidden">방향키, WASD 또는 끌기로 이동합니다. 시설 표식을 선택하면 그곳까지 걸어갑니다. 도착하면 표식을 다시 선택하거나 E 또는 스페이스바로 들어갑니다.</p>
+        <div id="ship-stations" class="ship-stations" role="group" aria-label="갑판의 시설"></div>
+        <canvas id="ship-minimap" width="196" height="112" role="img" aria-label="갑판 미니맵. 흰 점은 선장, 금색 표식은 시설을 나타냅니다."></canvas>
+        <button type="button" class="deck-back" data-page="title" aria-label="타이틀로" aria-keyshortcuts="Escape">‹</button>
       </section>
 
       <section id="shop" class="menu-page" aria-labelledby="shop-title" data-screen="shop" hidden>

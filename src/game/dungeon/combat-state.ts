@@ -2,12 +2,13 @@ import type { Board, CardId, Element, RecipeId, Skill, Stock } from './cards';
 import type { CrewId, EnemyId, EnemyStats } from './chapter';
 import type { FieldPoint } from './formation';
 import type { Spawn, Wave } from './waves';
+import type { RaidBoard } from './raid-board';
 
 export const dungeonStepSeconds = .05;
 export const ticksFor = (seconds: number) => Math.max(1, Math.round(seconds / dungeonStepSeconds));
 export const cooldownTicks = (units: number) => ticksFor(units * .8);
 export const secondsFor = (ticks: number) => Math.ceil(Math.max(0, ticks) * dungeonStepSeconds * 10) / 10;
-export const statusNames = { burn: '화상', wet: '젖음', weak: '약화', root: '속박', slow: '둔화', taunt: '도발' } as const;
+export const statusNames = { burn: '화상', wet: '젖음', weak: '약화', root: '속박', slow: '둔화', taunt: '도발', inspired: '공격 강화' } as const;
 export type Status = keyof typeof statusNames;
 export type RunPhase = 'prepare' | 'fighting' | 'between-waves' | 'won-room' | 'cleared' | 'defeat' | 'retreated';
 
@@ -69,6 +70,8 @@ export interface Projectile extends FieldPoint {
   kind: 'homing' | 'pierce';
   status?: Status;
   push?: number;
+  lifeSteal?: number;
+  splash?: number;
   hit: Set<number>;
 }
 
@@ -89,9 +92,11 @@ export interface CombatEvent {
   amount?: number;
   element?: Element;
   label?: string;
+  motion?: 'attack' | 'cast';
 }
 
 export interface DungeonRun {
+  raid?: RaidBoard;
   party: Fighter[];
   enemies: Opponent[];
   spareEnemies: Opponent[];

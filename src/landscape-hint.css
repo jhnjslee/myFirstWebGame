@@ -1,0 +1,19 @@
+.landscape-hint {
+  position: fixed;
+  z-index: 10;
+  left: 50%;
+  top: max(.55rem, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  margin: 0;
+  border: 1px solid #c4965c8c;
+  border-radius: 4px;
+  padding: .43rem .62rem;
+  background: #19141aeb;
+  color: #f4e1bc;
+  font-size: .83rem;
+  text-align: center;
+  pointer-events: none;
+}
+.landscape-hint:empty { visibility: hidden; }

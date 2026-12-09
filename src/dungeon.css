@@ -1,87 +1,3 @@
-body[data-page="dungeon"] { background: #10161a; }
-body[data-page="dungeon"] .masthead { display: none; }
-body[data-page="dungeon"] .page { width: min(1280px, calc(100% - 2.5rem)); margin: 0 auto; }
-.dungeon-screen {
-  --dungeon-line: #b1925c65;
-  --dungeon-gold: #e2c18c;
-  --dungeon-muted: #c5b5a0;
-  --dungeon-wood: linear-gradient(120deg, #261e1bd9, #14191ce8), var(--deck-wood) center / 750px;
-  padding: max(1rem, env(safe-area-inset-top)) 0 max(1.5rem, env(safe-area-inset-bottom));
-  line-height: 1.45;
-}
-.dungeon-screen :is(h1, h2, h3, p, ul, ol) { margin: 0; }
-.dungeon-screen ul, .dungeon-screen ol { list-style: none; padding: 0; }
-.dungeon-screen :is(button, select, input) { touch-action: manipulation; }
-.dungeon-screen :is(button, select, input):focus-visible { outline-offset: 2px; }
-.dungeon-screen img { image-rendering: pixelated; }
-.dungeon-heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: .5rem 1rem;
-  flex-wrap: wrap;
-  margin-bottom: .6rem;
-}
-.dungeon-heading h1 { font: 700 clamp(1.8rem, 4.8vw, 3rem)/1.12 "Nanum Myeongjo", Georgia, serif; }
-.dungeon-kicker, .dungeon-heading p { color: var(--dungeon-gold); font-size: .83rem; font-weight: 700; letter-spacing: .06em; }
-.dungeon-combat-header { gap: .35rem .8rem; margin-bottom: .34rem; align-items: center; }
-.dungeon-combat-header h1 { font-size: clamp(1.16rem, 2.5vw, 1.66rem); }
-.dungeon-combat-header p { font-size: .72rem; letter-spacing: 0; }
-.dungeon-nav { display: flex; flex-wrap: wrap; gap: .38rem; align-items: center; }
-.dungeon-tool, .dungeon-primary, .dungeon-screen :is(select, input) {
-  min-height: 42px;
-  padding: .28rem .7rem;
-  border: 1px solid var(--dungeon-line);
-  border-radius: 0;
-  color: inherit;
-  background: #232122;
-  font: inherit;
-}
-.dungeon-tool:hover, .dungeon-tool[aria-pressed="true"] { border-color: var(--dungeon-gold); background: #3d2b26; }
-.dungeon-primary {
-  background: linear-gradient(180deg, #751f29, #40171d);
-  border-color: #d3a55d;
-  font-weight: 700;
-}
-.dungeon-primary:not(:disabled):hover { background: #7d2c37; }
-.dungeon-research { display: grid; grid-template-columns: minmax(0, 1.23fr) minmax(300px, 1fr); gap: .8rem; }
-.dungeon-entry, .dungeon-formation-panel, .dungeon-panel {
-  min-width: 0;
-  border: 1px solid var(--dungeon-line);
-  background: var(--dungeon-wood);
-}
-.dungeon-entry-art { position: relative; height: clamp(170px, 29vw, 328px); overflow: hidden; }
-.dungeon-entry-art img { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
-.dungeon-entry-art span { position: absolute; inset: 0; background: linear-gradient(transparent 64%, #251c19); }
-.dungeon-entry > div:last-child, .dungeon-formation-panel { padding: clamp(.8rem, 2vw, 1.35rem); }
-.dungeon-entry h2 { font: 700 clamp(1.45rem, 3vw, 2.2rem)/1.25 "Nanum Myeongjo", Georgia, serif; margin: .23rem 0 .4rem; }
-.dungeon-entry p:last-child, .dungeon-formation-panel p { color: var(--dungeon-muted); }
-.dungeon-formation-panel h2 { font-size: 1.2rem; }
-.dungeon-formation-setup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: .7rem 0; }
-.dungeon-position {
-  display: grid;
-  place-items: center;
-  min-width: 0;
-  padding: .44rem;
-  gap: .29rem;
-  border: 1px solid var(--dungeon-line);
-  background: #131619b8;
-  color: var(--dungeon-gold);
-  font-size: .83rem;
-}
-.dungeon-position img, .dungeon-empty-position { width: 53px; height: 53px; object-fit: contain; }
-.dungeon-empty-position { display: grid; place-items: center; color: #99784b; }
-.dungeon-position select { width: 100%; padding-inline: .3rem; color: var(--text); }
-
-.dungeon-arena {
-  isolation: isolate;
-  container-type: inline-size;
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  background: #171a20;
-}
 .dungeon-layer { position: absolute; inset: 0; pointer-events: none; isolation: isolate; }
 .dungeon-layer :is(img, canvas) { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .dungeon-enemy-actors { display: contents; }
@@ -93,10 +9,9 @@ body[data-page="dungeon"] .page { width: min(1280px, calc(100% - 2.5rem)); margi
   width: 0;
   height: 0;
   color: #f5e4c6;
-  --sprite-size: clamp(45px, calc(var(--scale) * 100cqw * var(--figure-scale, 1)), 183px);
+  --sprite-size: calc(var(--scale) * 100cqw * var(--figure-scale, 1));
 }
-.dungeon-unit[data-large="true"] { --sprite-size: clamp(68px, calc(var(--scale) * 100cqw), 196px); }
-.dungeon-unit[data-crew="giant"] { --figure-scale: 1.24; }
+.dungeon-unit[data-crew="giant"] { --figure-scale: 1.17; }
 .dungeon-unit[data-defeated="true"] { opacity: .33; }
 .dungeon-unit[data-motion="down"] { opacity: .76; }
 .dungeon-foot-shadow {
@@ -116,247 +31,6 @@ body[data-page="dungeon"] .page { width: min(1280px, calc(100% - 2.5rem)); margi
   height: calc(var(--sprite-size) * var(--frame-height));
   transform: translateX(-50%);
 }
-.dungeon-notice:empty { display: none; }
-
-.dungeon-room-actions, .dungeon-panel, .dungeon-notice {
-  background: var(--dungeon-wood);
-  border: 1px solid var(--dungeon-line);
-  padding: .6rem .72rem;
-  margin: .5rem 0;
-}
-.dungeon-room-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .45rem 1rem; }
-.dungeon-room-actions { margin: 0; border-top: 0; padding: .32rem .55rem; }
-.dungeon-room-actions p, .dungeon-screen small, .dungeon-panel p, .dungeon-inventory p, .dungeon-skills > p { color: var(--dungeon-muted); }
-.dungeon-room-actions p { font-size: .84rem; }
-.dungeon-party { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--dungeon-line); }
-.dungeon-crew {
-  width: 100%;
-  min-height: 52px;
-  display: flex;
-  gap: .4rem;
-  align-items: center;
-  padding: .2rem .5rem;
-  background: var(--dungeon-wood);
-  border: 1px solid var(--dungeon-line);
-  text-align: left;
-}
-.dungeon-crew img { width: 36px; height: 38px; object-fit: contain; }
-.dungeon-crew small { display: block; font-size: .73rem; }
-.dungeon-crew[aria-pressed="true"], .dungeon-crew:hover { border-color: var(--dungeon-gold); background: #4b2625; }
-
-.dungeon-editor { display: grid; grid-template-columns: minmax(160px, .8fr) minmax(0, 1.15fr) minmax(176px, 1fr); gap: 1px; border: 1px solid var(--dungeon-line); background: var(--dungeon-line); }
-.dungeon-party + .dungeon-notice:empty + .dungeon-panel[hidden] + .dungeon-editor { border-top: 0; }
-.dungeon-editor > section { min-width: 0; padding: .6rem; background: var(--dungeon-wood); }
-.dungeon-editor h2 { font-size: 1rem; }
-.dungeon-editor h2 small { margin-left: .35rem; font-size: .68rem; }
-.dungeon-inventory p, .dungeon-skills > p { font-size: .78rem; margin-bottom: .5rem; }
-.dungeon-cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .28rem; width: min(100%, 246px); margin: .4rem auto; }
-.dungeon-screen[data-mode="play"] .dungeon-cells { width: min(100%, 204px); }
-.dungeon-cell, .dungeon-stock, .dungeon-quick {
-  min-width: 0;
-  padding: .2rem;
-  background: linear-gradient(#302124, #1a191b);
-  border: 1px solid var(--dungeon-line);
-  color: var(--text);
-}
-.dungeon-cell {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: .1rem;
-  aspect-ratio: 1;
-  min-height: 44px;
-  font-size: .72rem;
-}
-.dungeon-cell[data-linked="true"] { background: radial-gradient(#663a23, #241b20); border-color: #dbaa60; }
-.dungeon-cell[data-moving="true"] { outline: 2px dashed #dfbd8c; outline-offset: -5px; }
-.dungeon-cell[aria-pressed="true"], .dungeon-stock[aria-pressed="true"], .dungeon-stock:hover { border-color: #f1d6a5; box-shadow: inset 0 0 0 1px #e7b36b; }
-.dungeon-board-actions { display: flex; flex-wrap: wrap; gap: .3rem; justify-content: center; }
-.dungeon-stocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: .35rem; }
-.dungeon-stock { min-height: 65px; display: grid; place-content: center; justify-items: center; font-size: .74rem; }
-.dungeon-element { display: inline-block; width: 1.18em; height: 1.3em; object-fit: contain; vertical-align: -.28em; }
-.dungeon-stock .dungeon-element, .dungeon-cell .dungeon-element { width: clamp(20px, 5vw, 32px); height: clamp(23px, 5.5vw, 35px); }
-.dungeon-element[data-refined="true"] { filter: drop-shadow(0 0 4px var(--element)); }
-.dungeon-skills ul { margin: .2rem 0 .4rem; }
-.dungeon-skills li { display: flex; justify-content: space-between; gap: .3rem; font-size: .78rem; color: var(--element, var(--dungeon-muted)); }
-.dungeon-quick-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .28rem; margin: .35rem 0; }
-.dungeon-quick { min-height: 42px; display: flex; flex-wrap: wrap; gap: .25rem; align-items: center; padding: .2rem .28rem; font-size: .72rem; }
-.dungeon-quick small { font-size: .66rem; }
-.dungeon-quick kbd { background: #312526; border-color: var(--dungeon-line); }
-.dungeon-panel-heading { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .4rem; }
-.dungeon-panel :is(h2, h3) { font-size: 1rem; }
-.dungeon-known { display: grid; gap: .35rem; margin-top: .4rem !important; }
-.dungeon-known-entry {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: .65rem;
-  align-items: center;
-  padding: .45rem;
-  border-top: 1px solid var(--dungeon-line);
-  font-size: .85rem;
-}
-.dungeon-pattern { display: grid; grid-template-columns: repeat(3, 1.2rem); gap: .14rem; }
-.dungeon-pattern span { display: grid; place-items: center; aspect-ratio: 1; background: #121315; border: 1px solid var(--dungeon-line); }
-.dungeon-book-actions, .dungeon-preset-save { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
-.dungeon-preset-save input { min-width: 90px; flex: 1; }
-.dungeon-preset-list li { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-top: .4rem; }
-.dungeon-preset-icons { display: flex; gap: .2rem; align-items: center; }
-.dungeon-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: .28rem; font-size: .83rem; }
-.dungeon-map li { padding: .3rem; border: 1px solid var(--dungeon-line); }
-.dungeon-map b { display: inline-block; margin-right: .3rem; color: var(--dungeon-gold); }
-.dungeon-map li[aria-current] { background: #6b3630; }
-.dungeon-notice, .dungeon-missing { color: #ffb6a3 !important; }
-
-@media (max-width: 730px) {
-  body[data-page="dungeon"] .page { width: calc(100% - 1rem); }
-  .dungeon-research { grid-template-columns: minmax(0, 1fr); }
-  .dungeon-party { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dungeon-editor { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dungeon-editor .dungeon-skills { grid-column: 1 / -1; }
-  .dungeon-stocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dungeon-cell { font-size: .66rem; }
-  .dungeon-book-actions { grid-column: 2; }
-  .dungeon-known-entry { grid-template-columns: auto minmax(0, 1fr); }
-  .dungeon-tool, .dungeon-primary { min-height: 44px; font-size: .85rem; }
-}
-body[data-page="dungeon"]:has(.dungeon-screen[data-mode="play"]:not([hidden])) { overflow: hidden; }
-.dungeon-screen[data-mode="play"] {
-  position: fixed;
-  inset: 0;
-  isolation: isolate;
-  height: 100dvh;
-  box-sizing: border-box;
-  margin: 0;
-  display: grid;
-  place-items: center;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background: #101317;
-}
-.dungeon-screen[data-mode="play"][hidden] { display: none; }
-.dungeon-battle-layout {
-  position: relative;
-  width: min(100%, calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 16 / 9));
-}
-#dungeon-backdrop img { object-fit: contain; }
-.dungeon-hud {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  pointer-events: none;
-  --hud-shadow: 0 2px 4px #0a0b10, 0 0 8px #100b10;
-}
-.dungeon-hud :is(button, .dungeon-room-label) { pointer-events: auto; }
-.dungeon-hud .dungeon-tool {
-  background: #141418e0;
-  border-color: transparent;
-  border-radius: 5px;
-  padding: .22rem .52rem;
-  min-height: 37px;
-  font-size: .79rem;
-  color: #fff1d4;
-}
-.dungeon-hud .dungeon-tool:not(:disabled):is(:hover, [data-highlight="true"]) {
-  background: #352722ed;
-  border-color: #e8ba73;
-}
-.dungeon-hud .dungeon-icon-tool { display: grid; place-items: center; min-width: 42px; min-height: 42px; color: #f3ce91; }
-.dungeon-icon-tool svg { width: 1.25rem; height: 1.25rem; }
-.dungeon-hud [data-highlight="true"] { box-shadow: inset 0 0 0 1px #f6bd7355, 0 0 12px #e4a75a40; }
-.dungeon-hud .dungeon-primary { min-height: 44px; font-size: .85rem; padding-inline: .7rem; border-radius: 5px; }
-.dungeon-combat-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(min(200px, 24vw), 290px) minmax(0, 1fr);
-  align-items: start;
-  gap: .6rem 1rem;
-  padding: .72rem .85rem .55rem;
-  color: #f6e3c3;
-  text-shadow: var(--hud-shadow);
-}
-.dungeon-room-label { align-self: start; }
-.dungeon-room-label h1 { font: 700 clamp(1.16rem, 2.7vw, 1.85rem)/1.14 "Nanum Myeongjo", Georgia, serif; }
-.dungeon-room-label p { color: #f1d198; }
-.dungeon-top-controls { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: .28rem; }
-.dungeon-top-controls #dungeon-gold { color: #f1cb81; font-size: .76rem; margin-inline: .2rem; }
-.dungeon-wave-progress { text-align: center; font-size: .76rem; line-height: 1.2; font-weight: 750; }
-.dungeon-wave-progress progress, .dungeon-crew progress {
-  appearance: none;
-  -webkit-appearance: none;
-  border: 1px solid #b59a6b80;
-  overflow: hidden;
-  border-radius: 2px;
-  background: #18161b;
-  color: #e2aa62;
-}
-.dungeon-wave-progress progress { display: block; width: 100%; height: .35rem; margin: .25rem 0; }
-.dungeon-wave-progress progress[hidden] { display: none; }
-.dungeon-wave-progress progress::-webkit-progress-bar, .dungeon-crew progress::-webkit-progress-bar { background: #18161b; }
-.dungeon-wave-progress progress::-webkit-progress-value { background: #d99b56; }
-.dungeon-wave-progress progress::-moz-progress-bar { background: #d99b56; }
-.dungeon-wave-progress #dungeon-discovery { color: #ffe0a0; margin-top: .3rem; }
-.dungeon-battle-footer {
-  position: absolute;
-  inset-inline: .75rem;
-  bottom: .65rem;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(104px, auto) minmax(0, 1fr);
-  align-items: end;
-  gap: .58rem;
-  text-shadow: var(--hud-shadow);
-}
-.dungeon-battle-footer .dungeon-party { background: none; grid-template-columns: repeat(4, minmax(0, 86px)); gap: .28rem; }
-.dungeon-battle-footer .dungeon-crew {
-  display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
-  gap: .25rem;
-  align-items: center;
-  background: #151519d1;
-  border-color: transparent;
-  border-radius: 5px;
-  min-height: 48px;
-  padding: .22rem;
-  text-align: start;
-  font-size: .69rem;
-}
-.dungeon-battle-footer .dungeon-crew[aria-pressed="true"] { border-color: #f0ba64; background: #372326ef; }
-.dungeon-battle-footer .dungeon-crew span { min-width: 0; }
-.dungeon-battle-footer .dungeon-crew img { width: 30px; height: 32px; }
-.dungeon-battle-footer .dungeon-crew strong { display: block; white-space: nowrap; }
-.dungeon-battle-footer .dungeon-crew small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .58rem; }
-.dungeon-crew progress { display: block; width: 100%; height: .3rem; margin: .13rem 0; }
-.dungeon-crew progress::-webkit-progress-value { background: #a8bd87; }
-.dungeon-crew progress::-moz-progress-bar { background: #a8bd87; }
-.dungeon-compose { display: grid; justify-items: center; gap: .15rem; }
-#dungeon-skill-summary { display: flex; justify-content: center; gap: .32rem; font-size: .65rem; color: #f1d198; max-width: 14rem; }
-.dungeon-right-hud { display: grid; align-items: end; justify-items: end; gap: .3rem; }
-.dungeon-right-hud .dungeon-nav { justify-content: end; }
-.dungeon-right-hud .dungeon-room-actions {
-  display: flex;
-  gap: .4rem;
-  justify-content: end;
-  align-items: center;
-  background: none;
-  border: 0;
-  padding: 0;
-  color: #ffe4b0;
-  font-size: .77rem;
-}
-.dungeon-room-actions:empty { display: none; }
-.dungeon-loot-toast {
-  position: absolute;
-  left: max(.85rem, env(safe-area-inset-left));
-  top: clamp(5.2rem, 15%, 9rem);
-  color: #ffe8bf;
-  font-size: .81rem;
-  text-shadow: var(--hud-shadow);
-  background: #15161abf;
-  padding: .31rem .53rem;
-  border-inline-start: 2px solid #e3b364;
-}
-.dungeon-loot-toast:empty { display: none; }
-
-.dungeon-screen[data-mode="play"] .dungeon-unit { --sprite-size: calc(var(--scale) * 100cqw * var(--figure-scale, 1)); }
-.dungeon-unit[data-row="front"][data-motion="attack"] .dungeon-hero-canvas { animation: dungeon-front-step .42s ease-out; }
-@keyframes dungeon-front-step { 42% { translate: calc(var(--sprite-size) * .25) 0; } }
 .dungeon-wave-enemy .dungeon-wave-sprite {
   position: absolute;
   left: 0;
@@ -410,60 +84,310 @@ body[data-page="dungeon"]:has(.dungeon-screen[data-mode="play"]:not([hidden])) {
 #dungeon-spells { width: 100%; height: 100%; }
 @media (prefers-reduced-motion: reduce) { .dungeon-unit .dungeon-hero-canvas { animation: none !important; } }
 
-.dungeon-overlay {
+
+body[data-page="dungeon"] { overflow: hidden; background: #111316; }
+body[data-page="dungeon"] .masthead { display: none; }
+body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
+.dungeon-screen {
   position: fixed;
-  z-index: 5;
   inset: 0;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  --raid-gold: #ecd09b;
+  --raid-dim: #c5ae93;
+  --raid-line: #d6ae694f;
+  --raid-fill: #221b1b;
+}
+
+.raid-shell {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  background: radial-gradient(ellipse at 50% 47%, #272124, #101215 76%);
+  color: #f7e8cb;
+  isolation: isolate;
+}
+.raid-shell :is(h1, h2, p, ol) { margin: 0; }
+.raid-shell img { display: block; image-rendering: pixelated; }
+.raid-shell button {
+  border: 1px solid var(--raid-line);
+  border-radius: 3px;
+  background: linear-gradient(#332829, #211a1b);
+  color: #f4dfbb;
+  padding: .36rem .65rem;
+  min-height: 38px;
+  white-space: nowrap;
+  touch-action: manipulation;
+  font-size: .83rem;
+  line-height: 1.2;
+}
+.raid-shell button:focus-visible { outline-offset: 1px; }
+.raid-shell button:not(:disabled):is(:hover,[aria-pressed="true"]) { border-color: #e6bd78; background: #49312b; }
+.raid-shell .raid-primary { background: linear-gradient(#752d35, #411c24); border-color: #bf8d51; font-weight: 750; }
+.raid-shell .raid-fuse { border-color: #c3a270; }
+.raid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .55rem;
+  padding: .48rem clamp(.5rem, 2.6vw, 2rem);
+  border-bottom: 1px solid var(--raid-line);
+  background: #17151bea;
+}
+.raid-heading { min-width: 0; }
+.raid-heading h1 {
+  font: 400 clamp(1.3rem, 3.1vw, 2.25rem)/1 var(--display-font);
+  letter-spacing: .015em;
+  white-space: nowrap;
+}
+.raid-heading small { color: var(--raid-dim); font-size: .73rem; }
+.raid-actions, .raid-tabs, .raid-prep-actions, .raid-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .24rem;
+}
+.raid-actions { justify-content: end; }
+#dungeon-gold { color: var(--raid-gold); white-space: nowrap; }
+.raid-wave {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  place-content: center;
+  gap: .08rem .45rem;
+  min-width: 8rem;
+  font-size: .73rem;
+  color: var(--raid-gold);
+}
+.raid-wave progress { grid-column: 1 / -1; grid-row: 2; }
+.raid-shell progress { width: 100%; height: .35rem; accent-color: #c68b4a; }
+.raid-stage { position: relative; display: grid; place-items: center; min-height: 0; container-type: size; }
+.dungeon-arena {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #171a20;
+}
+#dungeon-backdrop img { object-fit: contain; }
+.raid-floor { position: absolute; z-index: 2; inset: 0; }
+.raid-floor-lines { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.raid-floor-lines :is(polygon, line) {
+  vector-effect: non-scaling-stroke;
+  stroke: #f0d49a92;
+  stroke-width: 1;
+  fill: #1b151a66;
+}
+.raid-floor-lines [data-selected="true"] { stroke: #f8db9f; fill: #764e374a; }
+.raid-floor-lines [data-fit="true"] { stroke: #f8db9f; fill: #9a673875; }
+.raid-floor-lines [data-blocked="true"] { stroke: #eb9985; fill: #782b3455; }
+.raid-rank, .raid-sp, .raid-shell .raid-slot {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%, -50%);
+}
+.raid-rank, .raid-sp {
+  color: #ffdfa5;
+  font-weight: 800;
+  text-align: center;
+  text-shadow: 0 2px 1px #1b1415, 0 0 5px #08080a;
+  pointer-events: none;
+}
+.raid-rank { font-size: clamp(.61rem, 1.7cqw, .86rem); white-space: nowrap; }
+.raid-sp { display: grid; gap: .08rem; font-size: clamp(.62rem, 1.6cqw, .9rem); line-height: 1; }
+.raid-sp small { font-size: .65em; }
+.raid-shell .raid-slot {
+  width: 9.8%;
+  height: 10%;
+  min-height: 0;
   display: grid;
   place-items: center;
-  padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
-  background: #0c0d14a3;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  touch-action: none;
 }
-.dungeon-overlay-card {
-  width: min(1170px, 100%);
-  max-height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
-  min-width: 0;
-  border: 1px solid #ca9c61;
-  box-shadow: 0 24px 80px #060608b9, inset 0 0 0 3px #251712;
-  padding: clamp(.6rem, 1.4vw, 1.15rem);
-  background: linear-gradient(#211a1aee, #241a1ae8), var(--deck-wood) center / 650px;
+.raid-shell .raid-slot:hover { border: 1px solid #f6d695; background: #b17e4d38; }
+.raid-shell .raid-slot:focus-visible { outline: 1px solid #ffe3a8; outline-offset: -2px; }
+.raid-slot > img, .raid-slot > .raid-skill-icon {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: auto;
+  height: 94%;
+  max-height: 3.5rem;
+  max-width: 94%;
+  object-fit: contain;
 }
-.dungeon-overlay-card .dungeon-panel { margin: .35rem 0 0; }
-.dungeon-overlay-card .dungeon-editor { grid-template-columns: minmax(150px, .84fr) minmax(170px, 1fr) minmax(260px, 1.7fr); margin-top: .6rem; }
-.dungeon-overlay-card .dungeon-inventory { order: -1; }
-.dungeon-overlay-card .dungeon-skills { grid-column: auto; }
-.dungeon-overlay-card .dungeon-editor > section { background: #171519a3; }
-.dungeon-overlay-card .dungeon-cells { max-width: 230px; }
-.dungeon-overlay-card .dungeon-stocks { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); }
-.dungeon-overlay-card .dungeon-stock small { font-size: .65rem; }
-.dungeon-active-list { margin-top: .5rem; font-size: .8rem; }
-.dungeon-active-list li { display: flex; justify-content: space-between; gap: .25rem; color: var(--element, var(--dungeon-muted)); }
-.dungeon-formation-setup, .dungeon-formation-slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .38rem; }
-.dungeon-formation-slots { margin-top: .62rem; }
-.dungeon-formation-setup .dungeon-position { padding-inline: .2rem; }
-.dungeon-formation-setup select { font-size: .76rem; }
+.raid-slot > small { position: absolute; right: .13rem; bottom: .04rem; text-shadow: 0 1px 3px black; font-size: .7rem; }
+.raid-slot[data-inactive="true"] { opacity: .65; }
+.raid-slot[data-inactive="true"]::after { content: '!'; position: absolute; top: 0; right: .18rem; color: #ffd3bb; font-weight: 800; }
+.raid-shell .raid-slot[data-drop] { outline: 2px solid #f9d99a; outline-offset: -2px; background: #a66a4659; }
+.raid-tray button:is([data-drag-crew], [data-drag-skill]):not(:disabled) { touch-action: pan-x; cursor: grab; }
+.raid-drag {
+  position: fixed;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -84%);
+  width: 38px;
+  height: 38px;
+  background: #211a1aef;
+  border: 1px solid #efd099;
+  box-shadow: 0 2px 8px #08070b;
+  pointer-events: none;
+}
+.raid-drag img { width: 32px; height: 34px; object-fit: contain; }
+.raid-empty { color: #f1d5a58c; }
+.raid-skill-icon { color: #fae2ac; font: 800 clamp(1.05rem, 4cqw, 2rem)/1 system-ui, sans-serif; text-shadow: 0 2px #2c151b, 0 0 7px #bc844f8f; align-content: center; }
+.raid-skill-icon[data-element="fire"] { color: #ffc283; }
+.raid-skill-icon[data-element="wind"] { color: #cee6bb; }
+.raid-skill-icon[data-element="earth"] { color: #e3c393; }
 
-@media (max-width: 760px) {
-  .dungeon-overlay-card .dungeon-editor { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); }
-  .dungeon-overlay-card .dungeon-stocks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dungeon-overlay-card .dungeon-skills { grid-column: 1 / -1; }
-  .dungeon-overlay-card .dungeon-stock { font-size: .69rem; min-height: 57px; overflow-wrap: anywhere; }
-  .dungeon-overlay-card .dungeon-stock small { font-size: .57rem; }
+.raid-notice {
+  position: absolute;
+  z-index: 4;
+  top: max(.2rem, 4%);
+  left: 50%;
+  max-width: 94%;
+  width: max-content;
+  transform: translateX(-50%);
+  padding: .36rem .65rem;
+  color: #ffe4b6;
+  background: #21191ae8;
+  border: 1px solid var(--raid-line);
+  font-size: .8rem;
+  text-align: center;
+  pointer-events: none;
 }
+.raid-notice:empty, .raid-drawer-notice:empty { display: none; }
+.raid-end { position: absolute; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .45rem; padding: .7rem; border: 1px solid var(--raid-line); background: #141217ee; }
 
-@media (pointer: coarse) {
-  .dungeon-hud .dungeon-tool { min-width: 44px; min-height: 44px; }
+.raid-toolbar { position: relative; border-top: 1px solid var(--raid-line); padding: .33rem clamp(.38rem, 2vw, 1.25rem); background: #1d191be8; }
+.raid-toolbar:empty { display: none; }
+.raid-prep { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(7rem, auto) auto; align-items: center; gap: .4rem; }
+.raid-tabs { max-width: 9.8rem; }
+.raid-tray { min-width: 0; display: flex; gap: .28rem; align-items: center; overflow-x: auto; overscroll-behavior-inline: contain; padding: .14rem; scrollbar-width: thin; }
+.raid-tray > strong { font-size: .77rem; white-space: nowrap; color: var(--raid-gold); }
+.raid-shell .raid-card, .raid-vital {
+  display: flex;
+  align-items: center;
+  gap: .27rem;
+  padding: .23rem .4rem;
+  font-size: .76rem;
+  text-align: left;
 }
+.raid-tray .raid-card { flex: 0 0 auto; }
+.raid-card img, .raid-vital img { width: 28px; height: 30px; object-fit: contain; }
+.raid-card small, .raid-detail small, .raid-catalog small, .raid-vital small { display: block; color: var(--raid-dim); font-size: .67rem; }
+.raid-detail { display: grid; align-content: center; min-width: 0; max-width: 18rem; gap: .08rem; font-size: .81rem; }
+.raid-detail span, .raid-catalog strong span { color: var(--raid-gold); font-size: .78em; }
+.raid-vitals { display: grid; grid-template-columns: repeat(4, minmax(0, 11rem)); justify-content: center; gap: .32rem; }
+.raid-vital { border-inline-start: 1px solid var(--raid-line); }
+.raid-vital > div { min-width: 0; flex: 1; }
+.raid-vital small { min-height: .7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raid-vital progress { display: block; margin-block: .18rem; accent-color: #adc98f; }
+.raid-vital[data-down="true"] { opacity: .6; }
 
-@media (max-height: 540px) and (orientation: landscape) {
-  .dungeon-combat-header { grid-template-columns: minmax(0, 1fr) minmax(0, .65fr) minmax(0, 1.65fr); gap: .3rem; padding: .36rem .45rem; }
-  .dungeon-room-label h1 { font-size: 1.04rem; }
-  .dungeon-top-controls { gap: .14rem; }
-  .dungeon-hud .dungeon-tool { padding-inline: .28rem; font-size: .72rem; }
-  .dungeon-battle-footer { gap: .3rem; inset-inline: .38rem; bottom: .33rem; }
-  .dungeon-battle-footer .dungeon-crew { grid-template-columns: 23px minmax(0, 1fr); gap: .12rem; }
-  .dungeon-battle-footer .dungeon-crew img { width: 23px; height: 25px; }
-  .dungeon-right-hud .dungeon-nav { gap: .15rem; }
+.raid-drawer {
+  width: min(43rem, calc(100% - 1.3rem));
+  max-height: min(33rem, calc(100dvh - 1.3rem));
+  padding: 0;
+  color: #f7e8cb;
+  background: #211a1a;
+  border: 1px solid #c09a60;
+  border-radius: 5px;
+  box-shadow: 0 12px 54px #000b, inset 0 0 0 2px #110e0e;
+  overflow: hidden;
+}
+.raid-drawer::backdrop { background: #0d0e14a3; }
+.raid-drawer-inner { display: flex; flex-direction: column; max-height: min(33rem, calc(100dvh - 1.3rem)); }
+.raid-drawer-inner > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .25rem;
+  padding: .55rem;
+  background: #2b2023;
+  border-bottom: 1px solid var(--raid-line);
+}
+.raid-drawer h2 { font: 400 1.4rem/1 var(--display-font); color: var(--raid-gold); }
+.raid-drawer-body { min-height: 0; padding: .55rem; overflow-y: auto; overscroll-behavior: contain; }
+.raid-drawer-notice { padding: .35rem .55rem; font-size: .82rem; color: var(--raid-gold); }
+.raid-filters { margin-bottom: .35rem; }
+.raid-drawer[data-panel="pack"] { width: min(49rem, calc(100% - 1.3rem)); }
+.raid-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(11rem, 1fr);
+  gap: .75rem;
+  align-items: start;
+}
+.raid-workbench-skills { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(6.1rem, 100%), 1fr)); gap: .3rem; }
+.raid-workbench-skills .raid-card { min-width: 0; justify-content: flex-start; white-space: normal; }
+.raid-workbench-skills .raid-skill-icon { width: 1.7rem; flex: 0 0 1.7rem; text-align: center; object-fit: contain; }
+.raid-workbench-skills .raid-card > span { min-width: 0; }
+.raid-workbench-detail {
+  display: grid;
+  justify-items: start;
+  gap: .55rem;
+  padding: .3rem 0 .45rem .72rem;
+  border-inline-start: 1px solid var(--raid-line);
+}
+.raid-workbench-preview { display: flex; align-items: center; gap: .55rem; }
+.raid-workbench-preview .raid-skill-icon { font-size: 1.8rem; width: 2rem; height: auto; flex: 0 0 2rem; text-align: center; }
+.raid-workbench-preview strong { display: block; font-size: .97rem; }
+.raid-workbench-preview strong span { color: var(--raid-gold); font-size: .76em; }
+.raid-workbench-preview small { display: block; color: var(--raid-dim); font-size: .79rem; line-height: 1.38; }
+.raid-audio { display: grid; gap: .42rem; justify-items: start; padding: .25rem; }
+.raid-audio label { display: flex; width: min(100%, 20rem); justify-content: space-between; gap: .45rem; }
+.raid-audio input { width: min(100%, 20rem); accent-color: var(--raid-gold); }
+.raid-catalog { display: grid; gap: .28rem; }
+.raid-catalog article { display: flex; align-items: center; gap: .5rem; padding: .34rem .32rem; border-bottom: 1px solid var(--raid-line); }
+.raid-catalog article > div { flex: 1; font-size: .85rem; }
+.raid-catalog article > img { width: 26px; height: 31px; object-fit: contain; }
+.raid-map { padding: 0; list-style: none; display: grid; gap: .28rem; }
+.raid-map li { padding: .26rem .42rem; }
+.raid-map li[aria-current] { color: #ffd997; border-inline-start: 2px solid #dfb57b; background: #452d27; }
+.raid-map span { margin-inline-end: .65rem; color: var(--raid-dim); }
+
+@media (any-pointer: coarse) {
+  .raid-shell button:not(.raid-slot) { min-height: 44px; }
+}
+@media (max-width: 950px), (max-height: 520px) {
+  .raid-shell button { padding-inline: .35rem; font-size: .75rem; }
+  .raid-header { padding: .26rem .42rem; }
+  .raid-heading h1 { font-size: clamp(1.16rem, 2.8vw, 1.6rem); }
+  .raid-heading small, .raid-wave { font-size: .63rem; }
+  .raid-wave { min-width: 0; }
+  .raid-prep { gap: .22rem; grid-template-columns: auto minmax(0, 1fr) auto; }
+  .raid-detail {
+    position: absolute;
+    right: .4rem;
+    bottom: calc(100% + .32rem);
+    z-index: 3;
+    max-width: min(9rem, 25vw);
+    border-inline-end: 1px solid var(--raid-line);
+    padding: .22rem .34rem;
+    background: #17151ae6;
+    pointer-events: none;
+  }
+  .raid-detail small { font-size: .62rem; }
+  .raid-card img { width: 23px; height: 25px; }
+}
+@media (max-width: 540px) and (orientation: portrait) {
+  .raid-header { flex-wrap: wrap; }
+  .raid-heading { flex: 1 0 100%; }
+  .raid-prep { grid-template-columns: minmax(0, 1fr) auto; }
+  .raid-tray { grid-row: 2; grid-column: 1 / -1; }
+  .raid-prep-actions { justify-self: end; }
+  .raid-detail { max-width: 9rem; }
+  .raid-catalog article { flex-wrap: wrap; }
+  .raid-workbench { grid-template-columns: 1fr; }
+  .raid-workbench-detail { border-inline-start: 0; border-top: 1px solid var(--raid-line); padding: .55rem .15rem .15rem; }
 }
