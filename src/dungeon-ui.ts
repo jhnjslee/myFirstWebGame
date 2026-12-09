@@ -1,7 +1,9 @@
-import { battleLayers, loadDungeonArt, sailorFor } from './dungeon-arena';
+import { battleLayers, loadDungeonArt } from './dungeon-arena';
 import { heroPortrait } from './dungeon-hero-art';
 import { createHeroAnimator } from './dungeon-hero-motion';
-import { activeDepth, crewCard, crewDetail, floorMarkup, raidButton, skillCard, skillDetail, skillIcon, type Pick } from './dungeon-raid-view';
+import { hudButton, partyHudMarkup, rewardCards, updatePartyHud } from './dungeon-hud-view';
+import { activeDepth, crewCard, crewDetail, floorMarkup, jobMark, raidButton, skillCard, skillDetail, skillHint, skillIcon, type Pick } from './dungeon-raid-view';
+import { dungeonProjection, setDungeonProjection } from './dungeon-projection';
 import { dungeonSceneFor } from './dungeon-scenes';
 import { createWaveView } from './dungeon-wave-view';
 import { crewIds, dungeonName, rooms, type CrewId } from './game/dungeon/chapter';
@@ -9,7 +11,7 @@ import { autoFuse, availableSkill, boardIssue, claimRaidReward, createRaidBoard,
   putCrew, putSkill, raidConfig, skillFor, skillIds, starterSkills, type RaidSkill } from './game/dungeon/raid-board';
 import { readRaidProgress, saveRaidProgress } from './game/dungeon/raid-progress';
 import { advanceRoom, createRaidRun, dungeonTick, dungeonStepSeconds, endDungeon, enterRoom, mayReorganize,
-  moveRaidFighter, nextWave, statusLabels, type DungeonRun } from './game/dungeon/run';
+  moveRaidFighter, nextWave, type DungeonRun } from './game/dungeon/run';
 import { playCue, playEnemyHits } from './game/sound';
 import { menuControls } from './menu-input';
 import './dungeon.css';
@@ -41,6 +43,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   let saved = readRaidProgress();
   let board = createRaidBoard();
   let run: DungeonRun | undefined;
+  let launchPreview: DungeonRun | undefined;
+  let launchFormation = '';
   let pick: Pick | undefined;
   let dragged: Drag | undefined;
   let detailCrew: CrewId = 'captain';
@@ -55,11 +59,15 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   let frame = 0;
   let previousFrame = 0;
   let accumulator = 0;
-  let flashUntil = 0;
+  let noticeTimer = 0;
+  let rewardDeferred = false;
   let musicKey = '';
   let backdropRoom = -2;
+  let projection = dungeonProjection(1, 1, 16, 9);
   const resize = new ResizeObserver(() => {
-    if (run && !root.hidden) field.paintEffects(get('spells') as HTMLCanvasElement, run, true);
+    if (root.hidden) return;
+    updateProjection();
+    if (run?.phase === 'fighting') field.paintEffects(get('spells') as HTMLCanvasElement, run, projection, true);
   });
 
   const music = () => {
@@ -79,59 +87,75 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
 
   function shell() {
     root.innerHTML = `<div class="raid-shell">
-      <header class="raid-header">
-        <div class="raid-heading"><small id="dungeon-mode"></small><h1 id="dungeon-title" tabindex="-1"></h1></div>
-        <div id="dungeon-wave" class="raid-wave"><span id="dungeon-progress"></span>
-          <progress id="dungeon-meter" aria-label="웨이브 처치 진행도"></progress><span id="dungeon-remaining"></span></div>
-        <div class="raid-actions">
-          <span id="dungeon-gold"></span>
-          ${raidButton('speed', '×1', 'id="dungeon-speed" aria-label="전투 속도"')}
-          ${raidButton('pause', '일시정지', 'id="dungeon-pause" aria-keyshortcuts="Escape"')}
-          ${raidButton('map', '지도')}
-          ${raidButton('book', '스킬북')}
-          ${raidButton('audio', '음악', 'aria-haspopup="dialog"')}
-          ${raidButton('leave', '‹ 갑판', 'id="dungeon-leave"')}<button type="button" data-page="home" hidden>갑판으로</button>
-        </div>
-      </header>
       <div id="dungeon-stage" class="raid-stage">
         <div id="dungeon-arena" class="dungeon-arena" role="region" aria-label="던전 전장">
           <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"></div>
+          <div id="dungeon-floor-art" class="raid-floor-art" aria-hidden="true"></div>
           <div id="dungeon-shadows" class="dungeon-layer" aria-hidden="true"></div>
           <div id="dungeon-units" class="dungeon-layer" aria-hidden="true"><div id="dungeon-enemies" class="dungeon-enemy-actors"></div></div>
           <canvas id="dungeon-spells" class="dungeon-layer" aria-hidden="true"></canvas>
           <div id="dungeon-feedback" class="dungeon-layer" aria-hidden="true"></div>
           <div id="dungeon-floor" class="raid-floor" aria-label="진형 및 공용 스킬 보드"></div>
         </div>
-        <p id="dungeon-notice" class="raid-notice" role="status"></p>
-        <div id="dungeon-end" class="raid-end" hidden></div>
       </div>
+      <header class="raid-header">
+        <div class="raid-heading"><small id="dungeon-mode"></small><h1 id="dungeon-title" tabindex="-1"></h1></div>
+        <div id="dungeon-wave" class="raid-wave"><span id="dungeon-progress"></span>
+          <progress id="dungeon-meter" aria-label="웨이브 처치 진행도"></progress><span id="dungeon-remaining"></span></div>
+        <div class="raid-actions">
+          <span id="dungeon-gold"></span>
+          ${hudButton('speed', '전투 속도 1배', '×1', 'id="dungeon-speed" data-icon-only')}
+          ${hudButton('pause', '일시정지', 'Ⅱ', 'id="dungeon-pause" aria-keyshortcuts="Escape"')}
+          ${hudButton('pack', '스킬 조합', '✧', 'id="dungeon-pack" aria-haspopup="dialog"')}
+          ${hudButton('map', '지도', '◇')}
+          ${hudButton('book', '스킬북', '▤', 'id="dungeon-book"')}
+          ${hudButton('audio', '음악', '♪', 'aria-haspopup="dialog"')}
+          ${hudButton('leave', '갑판', '‹', 'id="dungeon-leave"')}<button type="button" data-page="home" hidden>갑판으로</button>
+        </div>
+      </header>
+      <div id="dungeon-range-info" class="raid-range-info" hidden></div>
+      <p id="dungeon-notice" class="raid-notice" role="status"></p>
+      <div id="dungeon-end" class="raid-end" hidden></div>
       <footer id="dungeon-toolbar" class="raid-toolbar"></footer>
       <span id="dungeon-drag" class="raid-drag" aria-hidden="true" hidden></span>
       <dialog id="dungeon-drawer" class="raid-drawer" aria-labelledby="dungeon-drawer-title"></dialog>
+      <dialog id="dungeon-reward" class="raid-reward" aria-labelledby="dungeon-reward-title"></dialog>
     </div>`;
     const modal = get('drawer') as HTMLDialogElement;
     modal.addEventListener('cancel', (event) => { event.preventDefault(); closeDrawer(); });
     modal.addEventListener('click', (event) => { if (event.target === modal) closeDrawer(); });
+    get('reward').addEventListener('cancel', (event) => { event.preventDefault(); deferReward(); });
     resize.disconnect();
     resize.observe(get('arena'));
     get('title').focus({ preventScroll: true });
   }
 
   const editable = () => !run || mayReorganize(run);
+  const currentScene = () => dungeonSceneFor(rooms[run?.room ?? -1]?.scene);
+
+  function updateProjection() {
+    const arena = get('arena');
+    if (!arena.clientWidth || !arena.clientHeight) return;
+    const { width, height } = currentScene().backdrop;
+    projection = dungeonProjection(arena.clientWidth, arena.clientHeight, width, height);
+    setDungeonProjection(arena, projection);
+  }
 
   function updateBackdrop() {
     const room = run?.room ?? -1;
     if (room === backdropRoom) return;
     backdropRoom = room;
-    const scene = dungeonSceneFor(rooms[room]?.scene);
+    const scene = currentScene();
     const { url, width, height } = scene.backdrop;
     get('backdrop').innerHTML = `<img src="${url}" width="${width}" height="${height}" alt="" draggable="false">`;
     get('arena').style.setProperty('--shadow-width', String(scene.shadow.width));
     get('arena').style.setProperty('--shadow-height', String(scene.shadow.height));
+    updateProjection();
   }
 
   function prepAction() {
     if (!run) return raidButton('embark', '던전 입장', 'class="raid-primary"');
+    if (board.reward.length) return raidButton('reward-open', '전리품 선택', 'class="raid-primary"');
     if (run.phase === 'between-waves') return raidButton('next-wave', '다음 웨이브', 'class="raid-primary"');
     if (run.phase === 'won-room') return raidButton('next-room', '다음 방', `class="raid-primary" ${board.reward.length ? 'disabled' : ''}`);
     const room = rooms[run.room];
@@ -141,25 +165,26 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
 
   function paintFloor(highlight = pick) {
     const down = run?.party.filter(({ hp }) => hp <= 0).map(({ crew }) => crew) ?? [];
-    get('floor').innerHTML = floorMarkup(board, highlight, activeDepth(highlight, board), down);
+    const holder = document.createElement('template');
+    holder.innerHTML = floorMarkup(board, highlight, activeDepth(highlight, board), down);
+    get('floor-art').replaceChildren(holder.content.firstElementChild!);
+    get('floor').replaceChildren(holder.content);
+    const range = get('range-info');
+    range.innerHTML = skillHint(board, highlight);
+    range.hidden = !range.textContent;
   }
 
   function paintToolbar() {
     const host = get('toolbar');
     if (run?.phase === 'fighting') {
-      host.innerHTML = `<div class="raid-vitals">${run.party.map((fighter) =>
-        `<div class="raid-vital" id="raid-vital-${fighter.crew}">${heroPortrait(fighter.crew, true)}
-          <div><strong>${sailorFor(fighter.crew).name}</strong><progress aria-label="체력" max="${fighter.maxHp}" value="${fighter.hp}"></progress><small></small></div>
-        </div>`).join('')}</div>`;
-      paintVitals();
+      host.innerHTML = partyHudMarkup(run);
+      updatePartyHud(host, run);
       return;
     }
     if (run && finished(run)) {
       host.replaceChildren();
       return;
     }
-    const reward = board.reward.length ? `<div class="raid-tray"><strong>보상 선택</strong>${board.reward.map((id) =>
-      raidButton(`reward-${id}`, `${skillIcon(id)}${skillFor(id).name}`, 'class="raid-card"')).join('')}</div>` : '';
     const fusible = fusionMatches(board);
     const cards = tray === 'crew'
       ? crewIds.map((id) => crewCard(id, Boolean(pick && 'crew' in pick && pick.crew === id), board.formation.includes(id), Boolean(run && !board.formation.includes(id)))).join('')
@@ -169,10 +194,9 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       <div class="raid-tabs" aria-label="편성 도구">
         ${raidButton('tray-crew', '선원', `aria-pressed="${tray === 'crew'}"`)}
         ${raidButton('tray-skills', '스킬', `aria-pressed="${tray === 'skills'}"`)}
-        ${raidButton('pack', '스킬 조합', 'aria-haspopup="dialog"')}
       </div>
-      ${reward || `<div class="raid-tray" aria-label="${tray === 'crew' ? '선원 선택' : '보유 스킬'}">${cards}</div>`}
-      <div id="dungeon-detail" class="raid-detail">${detail}</div>
+      <div class="raid-tray" aria-label="${tray === 'crew' ? '선원 선택' : '보유 스킬'}">${cards}</div>
+      <div id="dungeon-detail" class="raid-detail">${detail}<small id="dungeon-placement-preview"></small></div>
       <div class="raid-prep-actions">
         ${!run && pick && 'crew' in pick && board.formation.includes(pick.crew) ? raidButton('remove-crew', '출전 해제') : ''}
         ${pick && 'skill' in pick && pick.slot !== undefined ? raidButton('remove-skill', '제거') : ''}
@@ -184,31 +208,20 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     </div>`;
   }
 
-  function paintVitals() {
-    for (const fighter of run?.party ?? []) {
-      const card = root.querySelector<HTMLElement>(`#raid-vital-${fighter.crew}`);
-      if (!card) continue;
-      const meter = card.querySelector('progress')!;
-      meter.max = fighter.maxHp;
-      meter.value = fighter.hp;
-      meter.setAttribute('aria-label', `체력 ${fighter.hp} / ${fighter.maxHp}`);
-      card.querySelector('small')!.textContent = fighter.hp <= 0 ? '쓰러짐' : statusLabels(fighter).join(' · ');
-      card.dataset.down = String(fighter.hp <= 0);
-    }
-  }
-
   function paintHeader() {
     const room = run ? rooms[run.room] : undefined;
     const fighting = run?.phase === 'fighting';
-    get('mode').textContent = run ? `${dungeonName} · ${run.room + 1}/${rooms.length}` : '해적선 최하층 · 출항 준비';
+    get('mode').textContent = run ? `${run.room + 1}/${rooms.length}${fighting ? ' · 교전' : finished(run) ? ' · 결과' : ' · 정비'}` : '해적선 최하층 · 출항 준비';
     get('title').textContent = room?.name ?? dungeonName;
     get('wave').hidden = !fighting;
     get('speed').hidden = !fighting;
     get('pause').hidden = !fighting;
-    get('speed').textContent = `×${speed}`;
-    get('pause').textContent = paused ? '계속' : '일시정지';
+    get('pack').hidden = !editable();
+    get('book').hidden = !saved.discovered.length && !editable();
+    setHudAction('speed', `전투 속도 ${speed}배`, `×${speed}`);
+    setHudAction('pause', paused ? '계속' : '일시정지', paused ? '▶' : 'Ⅱ');
     get('gold').textContent = run ? `◆ ${run.gold}` : '';
-    get('leave').textContent = run && !finished(run) ? '퇴각' : '‹ 갑판';
+    setHudAction('leave', run && !finished(run) ? '퇴각' : '갑판', '‹');
     if (!run || !fighting) return;
     const meter = get('meter') as HTMLProgressElement;
     const total = run.spawn.queue.length;
@@ -220,50 +233,89 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     get('remaining').textContent = `남은 적 ${total - killed}${boss ? ` · 간수장 ${boss.hp}/${boss.maxHp}` : ''}`;
   }
 
-  function paintBattle() {
-    if (!run) return;
-    const scene = dungeonSceneFor(rooms[run.room].scene);
-    const { heroes, layers } = battleLayers(run, scene);
+  function setHudAction(id: string, label: string, glyph: string) {
+    const button = get(id);
+    if (button.title === label) return;
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.querySelector('.raid-hud-label')!.textContent = label;
+    button.querySelector('.raid-hud-glyph')!.textContent = glyph;
+  }
+
+  function paintScene() {
+    const formation = board.formation.join(',');
+    if (!run && (!launchPreview || formation !== launchFormation)) {
+      launchPreview = createRaidRun(board);
+      launchFormation = formation;
+    }
+    const display = run ?? launchPreview!;
+    const scene = currentScene();
+    const { heroes, layers } = battleLayers(display, scene);
     for (const [name, markup] of Object.entries(layers)) {
       if (get(name).innerHTML !== markup) get(name).innerHTML = markup;
     }
-    field.update(get('enemies'), get('spells') as HTMLCanvasElement, run, scene, true);
-    animator.update(get('units'), run, heroes, 590 / speed, paused, true);
+    const spells = get('spells') as HTMLCanvasElement;
+    if (display.phase === 'fighting') field.update(get('enemies'), spells, display, scene, projection, true);
+    else {
+      field.clear();
+      if (spells.width) spells.width = 0;
+    }
+    animator.update(get('units'), display, heroes, 590 / speed, paused && display.phase === 'fighting', true);
   }
 
   function paint() {
     const focused = document.activeElement as HTMLElement | null;
     const action = focused && root.contains(focused) ? focused.dataset.raid : undefined;
     const phase = run?.phase ?? 'launch';
-    root.dataset.mode = editable() ? 'prepare' : phase;
+    const rewardOpen = !rewardDeferred && board.reward.length > 0;
+    root.dataset.mode = rewardOpen ? 'reward' : editable() ? 'prepare' : phase;
     root.dataset.phase = phase;
     updateBackdrop();
     paintHeader();
-    get('floor').hidden = !editable();
-    if (editable()) paintFloor();
-    if (run && !editable()) paintBattle();
-    else {
-      field.clear();
-      animator.clear();
-      get('shadows').replaceChildren();
-      get('feedback').replaceChildren();
-      (get('spells') as HTMLCanvasElement).width = 0;
-    }
+    const showingFloor = editable() && !rewardOpen;
+    get('floor').hidden = !showingFloor;
+    get('floor-art').hidden = !showingFloor;
+    if (showingFloor) paintFloor();
+    else get('range-info').hidden = true;
+    paintScene();
     const end = get('end');
-    end.hidden = !run || !finished(run);
+    end.hidden = !run || !finished(run) || rewardOpen;
     if (run && finished(run)) {
       end.innerHTML = `<strong>${{ cleared: '간수장 격파', defeat: '파티 전멸', retreated: '탐험 종료' }[run.phase as 'cleared' | 'defeat' | 'retreated']}</strong>
-        ${board.reward.map((id) => raidButton(`reward-${id}`, `${skillIcon(id)}${skillFor(id).name}`, 'class="raid-card"')).join('')}
+        ${board.reward.length ? raidButton('reward-open', '전리품 선택', 'class="raid-primary"') : ''}
         ${raidButton('restart', '다시 편성', 'class="raid-primary"')}<button type="button" data-page="home">갑판으로</button>`;
     }
     paintToolbar();
+    paintReward(rewardOpen);
     if (action && !drawer) root.querySelector<HTMLButtonElement>(`[data-raid="${action}"]`)?.focus({ preventScroll: true });
     updateMusic();
   }
 
-  function notify(message = '') {
-    get('notice').textContent = message;
-    flashUntil = (run?.tick ?? 0) + 55;
+  function paintReward(open: boolean) {
+    const modal = get('reward') as HTMLDialogElement;
+    if (open && !modal.open) {
+      if (drawer) closeDrawer();
+      modal.innerHTML = rewardCards(board.reward);
+      modal.showModal();
+    } else if (!open && modal.open) modal.close();
+  }
+
+  function deferReward() {
+    rewardDeferred = true;
+    paint();
+    root.querySelector<HTMLButtonElement>('[data-raid="reward-open"]')?.focus();
+  }
+
+  function notify(message = '', cue: 'info' | 'discovery' | 'fusion' | 'reward' | 'wave' = 'info') {
+    window.clearTimeout(noticeTimer);
+    const notice = get('notice');
+    notice.replaceChildren();
+    if (!message) return;
+    const toast = document.createElement('span');
+    toast.textContent = message;
+    toast.dataset.cue = cue;
+    notice.append(toast);
+    noticeTimer = window.setTimeout(() => notice.replaceChildren(), 2350);
   }
 
   function renderDrawer() {
@@ -279,10 +331,10 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       content = `<div class="raid-workbench">
         <div>
           <div class="raid-filters" aria-label="직업 필터">${raidButton('filter-all', '전체', `aria-pressed="${!filter}"`)}
-            ${crewIds.map((crew) => raidButton(`filter-${crew}`, jobs[crew].job, `aria-pressed="${filter === crew}"`)).join('')}</div>
+          ${crewIds.map((crew) => raidButton(`filter-${crew}`, `${jobMark(crew)} ${jobs[crew].job}`, `data-job="${crew}" aria-pressed="${filter === crew}"`)).join('')}</div>
           <div class="raid-workbench-skills">${visible.map((id) => raidButton(`inspect-${id}`,
             `${skillIcon(id)}<span><strong>${skillFor(id).name}</strong><small>${skillFor(id).sp} SP · ${availableSkill(board, id)}장</small></span>`,
-            `class="raid-card" aria-pressed="${id === selected}"`)).join('')}</div>
+            `class="raid-card" data-job="${skillFor(id).crew}" aria-pressed="${id === selected}"`)).join('')}</div>
         </div>
         <aside class="raid-workbench-detail" aria-label="선택한 스킬">
           ${selected ? `<div class="raid-workbench-preview">${skillIcon(selected)}<div>${skillDetail(selected)}</div></div>
@@ -304,7 +356,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
         `<li ${index === run?.room ? 'aria-current="step"' : ''}><span>${index + 1}</span>${room.name}</li>`).join('')}</ol>`;
     } else if (drawer === 'shop') {
       const candidates = starterSkills.filter((id) => board.formation.includes(skillFor(id).crew));
-      content = `<div class="raid-catalog">${candidates.map((id) => `<article>${skillIcon(id)}<div>${skillDetail(id)}</div>
+      content = `<div class="raid-catalog">${candidates.map((id) => `<article data-job="${skillFor(id).crew}">${skillIcon(id)}<div>${skillDetail(id)}</div>
         ${raidButton(`buy-${id}`, `◆ ${raidConfig.shopPrice}`, (run?.gold ?? 0) < raidConfig.shopPrice ? 'disabled' : '')}</article>`).join('')}</div>`;
     } else {
       const visible = drawer === 'book' ? saved.discovered : saved.favorites;
@@ -313,7 +365,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
         const recipe = fusion ? '<small>' + ingredientsFor(fusion).map((entry) => skillFor(entry).name).join(' + ') + ' · 같은 행 인접</small>' : '';
         const controls = fusion ? `${raidButton(`favorite-${id}`, saved.favorites.includes(fusion) ? '★' : '☆', `aria-label="${skillFor(id).name} 즐겨찾기" aria-pressed="${saved.favorites.includes(fusion)}"`)}
           ${editable() ? raidButton(`auto-${id}`, '자동 융합') : ''}` : '';
-        return `<article>${skillIcon(id)}<div>${skillDetail(id)}${recipe}</div>${controls}</article>`;
+        return `<article data-job="${skillFor(id).crew}">${skillIcon(id)}<div>${skillDetail(id)}${recipe}</div>${controls}</article>`;
       }).join('')}</div>` : `<p>${drawer === 'book' ? '전투에서 스킬을 쓰거나 융합하면 스킬북에 기록됩니다.' : '스킬북의 융합 기록을 즐겨찾기에 등록할 수 있습니다.'}</p>`;
     }
     const host = get('drawer');
@@ -369,23 +421,24 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     }
     if (found || phase === 'cleared') {
       saved = saveRaidProgress(board.revealed, phase === 'cleared');
-      if (found) notify(`스킬 발견 · ${found}`);
+      if (found) notify(`스킬 발견 · ${found}`, 'discovery');
     }
     if (audio.sound()) {
       playEnemyHits(hits);
-      if (found) playCue('level');
-      else if (phase === 'cleared') playCue('clear');
+      if (phase === 'cleared') playCue('clear');
       else if (phase === 'defeat') playCue('defeat');
+      else if (phase !== 'fighting') playCue('wave');
+      else if (found) playCue('discovery');
     }
     if (phase !== 'fighting') {
+      if (phase === 'between-waves') notify('웨이브 격퇴 · 정비', 'wave');
       paint();
       stop();
       return;
     }
-    if (run.tick > flashUntil && get('notice').textContent) notify();
-    paintBattle();
+    paintScene();
     paintHeader();
-    paintVitals();
+    updatePartyHud(get('toolbar'), run);
     updateMusic();
     schedule();
   }
@@ -395,7 +448,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     paused = !paused;
     if (paused) stop();
     paintHeader();
-    paintBattle();
+    paintScene();
     updateMusic();
     schedule();
   }
@@ -420,16 +473,18 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
         ? '' : '같은 행에 사용자가 없어 이 스킬은 발동하지 않습니다.');
     } else return;
     pick = undefined;
-    paintFloor();
-    paintToolbar();
+    paint();
     root.querySelector<HTMLButtonElement>(`[data-raid="${action}"]`)?.focus({ preventScroll: true });
   }
 
   function reset() {
     cancelDrag();
     stop();
+    window.clearTimeout(noticeTimer);
     run = undefined;
     board = createRaidBoard();
+    launchPreview = undefined;
+    rewardDeferred = false;
     paused = false;
     speed = 1;
     drawer = undefined;
@@ -502,6 +557,11 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       openDrawer(action, button);
     } else if (action === 'close') {
       closeDrawer();
+    } else if (action === 'reward-later') {
+      deferReward();
+    } else if (action === 'reward-open' && board.reward.length) {
+      rewardDeferred = false;
+      paint();
     } else if (action === 'toggle-sound') {
       audio.setSound(!audio.sound());
       renderDrawer();
@@ -540,6 +600,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       schedule();
     } else if (action === 'next-room' && run) {
       advanceRoom(run);
+      rewardDeferred = false;
       paint();
     } else if (action === 'grow' && editable()) {
       const row = activeDepth(pick, board);
@@ -553,8 +614,10 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
         if (drawer) closeDrawer();
         saved = saveRaidProgress(board.revealed);
         pick = undefined;
-        notify(`융합 성공 · ${skillFor(match.id).name}`);
-        if (audio.sound()) playCue('level');
+        detailSkill = match.id;
+        tray = 'skills';
+        notify(`융합 성공 · ${skillFor(match.id).name}`, 'fusion');
+        if (audio.sound()) playCue('fusion');
         paint();
       }
     } else {
@@ -563,8 +626,11 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       const favorite = fusionIds.find((id) => action === `favorite-${id}`);
       const auto = fusionIds.find((id) => action === `auto-${id}`);
       if (result && claimRaidReward(board, result)) {
-        notify(`${skillFor(result).name} 획득`);
+        rewardDeferred = false;
+        notify(`${skillFor(result).name} 획득`, 'reward');
+        if (audio.sound()) playCue('reward');
         paint();
+        root.querySelector<HTMLButtonElement>('[data-raid="next-room"], [data-raid="restart"]')?.focus();
       } else if (purchase && run?.phase === 'won-room' && run.gold >= raidConfig.shopPrice) {
         run.gold -= raidConfig.shopPrice;
         board.stock[purchase] = (board.stock[purchase] ?? 0) + 1;
@@ -577,7 +643,10 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       } else if (auto && editable() && saved.discovered.includes(auto)) {
         if (autoFuse(board, auto)) {
           closeDrawer();
-          notify(`융합 성공 · ${skillFor(auto).name}`);
+          detailSkill = auto;
+          tray = 'skills';
+          notify(`융합 성공 · ${skillFor(auto).name}`, 'fusion');
+          if (audio.sound()) playCue('fusion');
           paint();
         } else get('drawer-notice').textContent = '같은 행의 인접 칸, 재료와 SP를 확인하세요.';
       }
@@ -594,6 +663,14 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     if (event.target instanceof HTMLInputElement && event.target.id === 'dungeon-volume') audio.saveVolume();
   });
 
+  function showPlacementHint(target: Element | null) {
+    const hint = get('placement-preview');
+    if (hint) hint.textContent = target?.closest<HTMLElement>('.raid-slot')?.dataset.preview ?? '';
+  }
+  for (const type of ['pointerover', 'focusin'] as const) {
+    root.addEventListener(type, (event) => showPlacementHint(event.target as Element));
+  }
+
   function cancelDrag() {
     const active = dragged;
     if (!active) return;
@@ -601,6 +678,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     active.target?.removeAttribute('data-drop');
     get('drag').hidden = true;
     if (root.hasPointerCapture(active.pointerId)) root.releasePointerCapture(active.pointerId);
+    if (active.active && editable() && !root.hidden) paintFloor();
   }
 
   function dropTarget(event: PointerEvent, selection: Pick) {
@@ -633,6 +711,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       ghost.hidden = false;
       drag.active = true;
       root.setPointerCapture(event.pointerId);
+      paintFloor(selection);
     }
     ghost.style.left = `${event.clientX}px`;
     ghost.style.top = `${event.clientY}px`;
@@ -641,6 +720,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       drag.target?.removeAttribute('data-drop');
       drag.target = slot;
       slot?.setAttribute('data-drop', 'true');
+      showPlacementHint(slot ?? null);
     }
   });
   root.addEventListener('pointerup', (event) => {
@@ -667,10 +747,11 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     show() {
       saved = readRaidProgress();
       reset();
-      void loadDungeonArt().then(() => { if (run && !root.hidden && !editable()) paintBattle(); });
+      void loadDungeonArt().then(() => { if (run && !root.hidden && run.phase === 'fighting') paintScene(); });
     },
     hide() {
       stop();
+      window.clearTimeout(noticeTimer);
       cancelDrag();
       resize.disconnect();
       field.clear();
@@ -682,8 +763,9 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       pick = undefined;
     },
     handleKey(event: KeyboardEvent) {
-      if (event.key === 'Tab' && drawer) {
-        const dialog = get('drawer');
+      const reward = get('reward') as HTMLDialogElement;
+      if (event.key === 'Tab' && (drawer || reward.open)) {
+        const dialog = reward.open ? reward : get('drawer');
         const controls = menuControls(dialog);
         if (controls.length && document.activeElement === controls[event.shiftKey ? 0 : controls.length - 1]) {
           event.preventDefault();
@@ -692,7 +774,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
         }
       }
       if (event.key !== 'Escape' || event.repeat) return false;
-      if (drawer) closeDrawer();
+      if (reward.open) deferReward();
+      else if (drawer) closeDrawer();
       else if (run?.phase === 'fighting') pause();
       else if (pick) {
         pick = undefined;

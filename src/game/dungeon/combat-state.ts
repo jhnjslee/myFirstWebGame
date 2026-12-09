@@ -120,7 +120,8 @@ export interface DungeonRun {
   rules: { allowCombatEdits: boolean; pauseOnOverlay: boolean };
 }
 
-export const fieldDistance = (a: FieldPoint, b: FieldPoint) => Math.hypot(a.x - b.x, (a.y - b.y) * .62);
+export const dungeonDepthWeight = .62;
+export const fieldDistance = (a: FieldPoint, b: FieldPoint) => Math.hypot(a.x - b.x, (a.y - b.y) * dungeonDepthWeight);
 
 export function capturePoint({ x, y }: FieldPoint): FieldPoint { return { x, y }; }
 export function statusLabels(unit: Unit) {

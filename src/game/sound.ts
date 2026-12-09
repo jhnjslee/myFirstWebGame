@@ -1,7 +1,8 @@
-type Cue = 'gem' | 'coin' | 'level' | 'clear' | 'defeat';
+type Cue = 'gem' | 'coin' | 'level' | 'clear' | 'defeat' | 'discovery' | 'fusion' | 'reward' | 'wave';
 
 const notes: Record<Cue, number[]> = {
   gem: [520], coin: [630, 840], level: [522, 659, 785], clear: [523, 659, 785, 1047], defeat: [350, 233],
+  discovery: [493, 740, 988], fusion: [330, 440, 700, 880], reward: [587, 880, 1174], wave: [392, 523, 659],
 };
 let audio: AudioContext | undefined;
 let nextHitSoundAt = 0;

@@ -18,8 +18,51 @@ const { autoFuse, boardIssue, claimRaidReward, createRaidBoard, floorPoint, fuse
   await vite.ssrLoadModule('/src/game/dungeon/raid-board.ts');
 
 const { enemyTarget } = await vite.ssrLoadModule('/src/game/dungeon/enemy-field.ts');
+const { dungeonProjection, projectDungeonPoint } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
+const { floorMarkup, previewSkillSP } = await vite.ssrLoadModule('/src/dungeon-raid-view.ts');
 
 const empty = () => Array(9).fill(null);
+
+test('reprojecting the field changes screen positions while the same battle reaches the same result', () => {
+  const run = createRaidRun(createRaidBoard());
+  const resized = createRaidRun(createRaidBoard());
+  const desktop = dungeonProjection(1280, 800, 1672, 941);
+  const phone = dungeonProjection(568, 320, 1672, 941);
+  const wide = dungeonProjection(844, 390, 1672, 941);
+  const random = () => .5;
+  for (const battle of [run, resized]) enterRoom(battle, true, random);
+  for (const fighter of run.party) {
+    assert.notDeepEqual(projectDungeonPoint(fighter, desktop), projectDungeonPoint(fighter, phone));
+    for (const projection of [desktop, phone, wide]) {
+      const point = projectDungeonPoint(fighter, projection);
+      assert.ok(point.x >= projection.left && point.x <= projection.left + projection.width);
+    }
+  }
+  for (let step = 0; step < 500 && run.phase === 'fighting'; step++) {
+    const projection = [desktop, phone, wide][step % 3];
+    for (const point of [...resized.party, ...resized.enemies]) projectDungeonPoint(point, projection);
+    dungeonTick(run, random);
+    dungeonTick(resized, random);
+  }
+  assert.equal(run.phase, 'won-room');
+  assert.deepEqual(resized, run);
+});
+
+test('a skill swap forecasts both rows without changing the board and shows its range', () => {
+  const board = createRaidBoard();
+  assert.equal(putSkill(board, 'cannon', 4), '');
+  const snapshot = structuredClone(board);
+  const preview = previewSkillSP(board, 'cannon', 0, 4);
+  assert.deepEqual(preview, [5, 4, 0]);
+  const markup = floorMarkup(board, { skill: 'cannon', slot: 4 }, 1, []);
+  assert.equal((markup.match(/data-raid="crew-slot-\d"/g) ?? []).length, 6);
+  assert.equal((markup.match(/data-raid="skill-slot-\d"/g) ?? []).length, 9);
+  assert.match(markup, /raid-range-area/);
+  assert.match(markup, /1행 4→5\/6 SP · 2행 5→4 SP/);
+  assert.deepEqual(board, snapshot);
+  assert.equal(putSkill(board, 'cannon', 0, 4), '');
+  assert.deepEqual([0, 1, 2].map((row) => rowSP(board, row)), preview);
+});
 
 test('the shared formation has six projected cells and SP is spent once per occupied skill slot', () => {
   const board = createRaidBoard();
