@@ -31,6 +31,8 @@ function position(column: number, row: number) {
   return dungeonPointStyle(floorPoint(column, row));
 }
 
+const skillColumn = (column: number) => 2.43 + column * .78;
+
 export function skillIcon(id: RaidSkill) {
   const skill = skillFor(id);
   const glyph = skill.crew === 'wanderer' ? `<img src="${elementIcon(skill.element)}" alt="" draggable="false">` : skill.glyph;
@@ -74,12 +76,12 @@ export function floorMarkup(board: RaidBoard, pick: Pick | undefined, targetRow:
   for (const row of depthRows) {
     const selected = targetRow === row;
     const used = rowSP(board, row);
-    polygons.push(`<polyline class="raid-row-link" points="${tilePoint(.05, row + .5)} ${tilePoint(5.5, row + .5)}" data-row="${row}" data-selected="${selected}" />`);
-    polygons.push(`<polygon class="raid-row-bridge" points="${[tilePoint(2, row + .36), tilePoint(2.55, row + .36),
-      tilePoint(2.55, row + .64), tilePoint(2, row + .64)].join(' ')}" data-selected="${selected}"/>`);
-    for (const [offset, columns] of [[0, 2], [2.55, 3]]) {
+    polygons.push(`<polyline class="raid-row-link" points="${tilePoint(.05, row + .5)} ${tilePoint(skillColumn(3), row + .5)}" data-row="${row}" data-selected="${selected}" />`);
+    polygons.push(`<polygon class="raid-row-bridge" points="${[tilePoint(2, row + .36), tilePoint(skillColumn(0), row + .36),
+      tilePoint(skillColumn(0), row + .64), tilePoint(2, row + .64)].join(' ')}" data-selected="${selected}"/>`);
+    for (const columns of [2, 3]) {
+      const formation = columns === 2;
       for (let col = 0; col < columns; col++) {
-        const formation = columns === 2;
         const index = row * columns + col;
         const crew = formation ? board.formation[index] : null;
         const skill = formation ? null : board.skills[index];
@@ -88,8 +90,9 @@ export function floorMarkup(board: RaidBoard, pick: Pick | undefined, targetRow:
         const prospective = formation ? undefined : skillPick;
         const blocked = prospective ? slotIssue(board, prospective.skill, index, prospective.slot) : '';
         const matched = Boolean(prospective && crewInRow(board, skillFor(prospective.skill).crew, row));
-        const x = offset + col;
-        const quad = [tilePoint(x, row), tilePoint(x + 1, row), tilePoint(x + 1, row + 1), tilePoint(x, row + 1)];
+        const left = formation ? col : skillColumn(col);
+        const right = formation ? col + 1 : skillColumn(col + 1);
+        const quad = [tilePoint(left, row), tilePoint(right, row), tilePoint(right, row + 1), tilePoint(left, row + 1)];
         polygons.push(`<polygon class="raid-tile" points="${quad.join(' ')}" data-row="${row}" data-selected="${selected}" data-blocked="${Boolean(blocked)}" data-fit="${matched && !blocked}"/>`);
         const cellLabel = formation ? `${row + 1}행 ${col ? '전열' : '후열'}` : `${row + 1}행 스킬 ${col + 1}`;
         const itemLabel = crew ? sailorFor(crew).name : skill ? skillFor(skill).name : '빈 칸';
@@ -103,15 +106,15 @@ export function floorMarkup(board: RaidBoard, pick: Pick | undefined, targetRow:
         const token = crew ? `<span class="raid-foot-pin">${jobMark(crew)}</span>` : skill ? skillIcon(skill) : '<span class="raid-empty" aria-hidden="true">◇</span>';
         const forecast = projection ? `<small class="raid-forecast">${blocked ? '!' : ''}${projection[row]}/${board.rowLimits[row]}</small>` : '';
         cells.push(raidButton(`${formation ? 'crew-slot' : 'skill-slot'}-${index}`, token + forecast,
-          `class="raid-slot" style="${position(x + .5, row + .5)}" aria-label="${aria}" title="${aria}" ${hint ? `data-preview="${hint}"` : ''} ${job ? `data-job="${job}"` : ''}
+          `class="raid-slot" style="${position((left + right) / 2, row + .5)}" aria-label="${aria}" title="${aria}" ${hint ? `data-preview="${hint}"` : ''} ${job ? `data-job="${job}"` : ''}
             ${!formation && !prospective ? 'aria-haspopup="dialog"' : ''}
             data-kind="${formation ? 'crew' : 'skill'}" data-empty="${!crew && !skill}" data-fit="${matched && !blocked}" data-inactive="${Boolean(blocked || mismatch || crew && down.includes(crew))}" ${drag}`));
       }
     }
-    rowNotes.push(`<span class="raid-sp" style="${position(5.86, row + .5)}" data-selected="${selected}" aria-label="${row + 1}행 SP ${used} / ${board.rowLimits[row]}"><small>${row + 1}행 SP</small><strong>${used}/${board.rowLimits[row]}</strong></span>`);
+    rowNotes.push(`<span class="raid-sp" style="${position(skillColumn(3.2), row + .5)}" data-selected="${selected}" aria-label="${row + 1}행 SP ${used} / ${board.rowLimits[row]}"><small>${row + 1}행 SP</small><strong>${used}/${board.rowLimits[row]}</strong></span>`);
   }
   return `<svg class="raid-floor-lines" data-job="${tint ?? ''}" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">${rangeMarkup(board, pick)}${polygons.join('')}</svg>
-    <span class="raid-rank" style="${position(1, -.18)}">선원 진형</span><span class="raid-rank" style="${position(4.05, -.18)}">공용 스킬판</span>
+    <span class="raid-rank" style="${position(1, -.18)}">선원 진형</span><span class="raid-rank" style="${position(skillColumn(1.5), -.18)}">공용 스킬판</span>
     ${cells.join('')}${rowNotes.join('')}`;
 }
 

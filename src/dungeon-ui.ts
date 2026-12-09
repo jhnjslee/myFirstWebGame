@@ -7,7 +7,7 @@ import { dungeonProjection, setDungeonProjection } from './dungeon-projection';
 import { dungeonSceneFor } from './dungeon-scenes';
 import { createWaveView } from './dungeon-wave-view';
 import { crewIds, dungeonName, rooms, type CrewId } from './game/dungeon/chapter';
-import { autoFuse, availableSkill, boardIssue, claimRaidReward, createRaidBoard, crewInRow, depthOf, fuse, fusionIds, fusionMatches, ingredientsFor, jobs,
+import { autoFuse, autoPlaceSkills, availableSkill, boardIssue, claimRaidReward, createRaidBoard, crewInRow, depthOf, fuse, fusionIds, fusionMatches, ingredientsFor, jobs,
   putCrew, putSkill, raidConfig, rowSP, skillFor, skillIds, slotIssue, starterSkills, type RaidSkill } from './game/dungeon/raid-board';
 import { readRaidProgress, saveRaidProgress } from './game/dungeon/raid-progress';
 import { advanceRoom, createRaidRun, dungeonTick, dungeonStepSeconds, endDungeon, enterRoom, mayReorganize,
@@ -35,6 +35,7 @@ interface Drag {
   target?: HTMLElement;
 }
 const finished = (run: DungeonRun) => run.phase === 'cleared' || run.phase === 'defeat' || run.phase === 'retreated';
+const skillDrawer = (drawer: Drawer | undefined) => drawer === 'pack' || drawer === 'book' || drawer === 'favorites';
 
 export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   const animator = createHeroAnimator();
@@ -132,6 +133,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   }
 
   const editable = () => !run || mayReorganize(run);
+  const dockedDrawer = () => editable() && skillDrawer(drawer);
   const currentScene = () => dungeonSceneFor(rooms[run?.room ?? -1]?.scene);
 
   function updateProjection() {
@@ -155,7 +157,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   }
 
   function prepAction() {
-    if (!run) return raidButton('embark', '던전 입장', 'class="raid-primary"');
+    if (!run) return raidButton('embark', '준비 완료', 'class="raid-primary"');
     if (board.reward.length) return raidButton('reward-open', '전리품 선택', 'class="raid-primary"');
     if (run.phase === 'between-waves') return raidButton('next-wave', '다음 웨이브', 'class="raid-primary"');
     if (run.phase === 'won-room') return raidButton('next-room', '다음 방', `class="raid-primary" ${board.reward.length ? 'disabled' : ''}`);
@@ -164,10 +166,12 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     return `${room.kind === 'event' ? raidButton('skip', '지나가기') : ''}${raidButton('enter', label, 'class="raid-primary"')}`;
   }
 
+  const downCrew = () => run?.party.filter(({ hp }) => hp <= 0).map(({ crew }) => crew) ?? [];
+
   function paintFloor(highlight = pick) {
-    const down = run?.party.filter(({ hp }) => hp <= 0).map(({ crew }) => crew) ?? [];
     const holder = document.createElement('template');
-    holder.innerHTML = floorMarkup(board, highlight, activeDepth(highlight, board), down);
+    const row = !highlight && drawerSlot !== undefined ? depthOf(drawerSlot, 3) : activeDepth(highlight, board);
+    holder.innerHTML = floorMarkup(board, highlight, row, downCrew());
     get('floor-art').replaceChildren(holder.content.firstElementChild!);
     get('floor').replaceChildren(holder.content);
     const range = get('range-info');
@@ -201,6 +205,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       <div class="raid-prep-actions">
         ${!run && pick && 'crew' in pick && board.formation.includes(pick.crew) ? raidButton('remove-crew', '출전 해제') : ''}
         ${pick && 'skill' in pick && pick.slot !== undefined ? raidButton('remove-skill', '제거') : ''}
+        ${autoPlaceButton()}
         ${fusible.length ? raidButton('fuse', saved.discovered.includes(fusible[0].id) ? skillFor(fusible[0].id).name + ' 융합' : '융합 가능', 'class="raid-fuse"') : ''}
         ${run?.phase === 'won-room' ? raidButton('shop', '보급') : ''}
         ${board.xp >= (board.growth + 1) * raidConfig.xpPerGrowth ? raidButton('grow', '행 SP +1', 'title="선택한 행의 SP 한도를 높입니다"') : ''}
@@ -265,6 +270,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   }
 
   function paint() {
+    if (drawer && get('drawer').dataset.docked === 'true' && !editable()) closeDrawer();
     const focused = document.activeElement as HTMLElement | null;
     const action = focused && root.contains(focused) ? focused.dataset.raid : undefined;
     const phase = run?.phase ?? 'launch';
@@ -288,7 +294,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     }
     paintToolbar();
     paintReward(rewardOpen);
-    if (action && !drawer) root.querySelector<HTMLButtonElement>(`[data-raid="${action}"]`)?.focus({ preventScroll: true });
+    if (dockedDrawer()) renderDrawer();
+    if (action && (!drawer || dockedDrawer())) root.querySelector<HTMLButtonElement>(`[data-raid="${action}"]`)?.focus({ preventScroll: true });
     updateMusic();
   }
 
@@ -319,18 +326,27 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     noticeTimer = window.setTimeout(() => notice.replaceChildren(), 2350);
   }
 
-  function renderDrawer() {
+  const autoPlaceButton = () => raidButton('auto-place', '자동 배치', 'title="같은 행에서 발동 가능한 스킬로 빈 칸을 채웁니다"');
+
+  function renderDrawer(resetScroll = false) {
     if (!drawer) return;
+    const host = get('drawer');
+    const docked = dockedDrawer();
+    const preserveScroll = !resetScroll && host.dataset.panel === drawer;
+    const previousScroll = preserveScroll ? host.querySelector('.raid-drawer-body')?.scrollTop ?? 0 : 0;
+    const skillScroll = preserveScroll ? host.querySelector('.raid-workbench-skills')?.scrollLeft ?? 0 : 0;
     const slot = drawerSlot;
     const equipped = slot === undefined ? null : board.skills[slot];
     const labels = { pack: slot === undefined ? '스킬 조합' : '보유 스킬', book: '스킬북', favorites: '즐겨찾기', map: '던전 지도', shop: '보급 상점', audio: '배경음악' };
     const tabs = drawer === 'map' || drawer === 'shop' || drawer === 'audio' ? '' : (['pack', 'book', 'favorites'] as const).map((id) =>
       raidButton(id, labels[id], `aria-pressed="${id === drawer}"`)).join('');
     let content = '';
+    let dockControls = '';
     if (drawer === 'pack') {
       const visible = skillIds.filter((id) => board.stock[id] && (!filter || filter === skillFor(id).crew));
       const selected = drawerSkill && visible.includes(drawerSkill) ? drawerSkill : visible[0];
-      const fusion = editable() ? fusionMatches(board)[0] : undefined;
+      const actions = selected && editable() ? skillDrawerActions(selected, slot) : undefined;
+      if (actions) dockControls = `<footer class="raid-dock-controls">${actions.controls}</footer>`;
       content = `<div class="raid-workbench">
         <div>
           <div class="raid-filters" aria-label="직업 필터">${raidButton('filter-all', '전체', `aria-pressed="${!filter}"`)}
@@ -341,9 +357,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
         </div>
         <aside class="raid-workbench-detail" aria-label="선택한 스킬">
           ${selected ? `<div class="raid-workbench-preview">${skillIcon(selected)}<div>${skillDetail(selected)}</div></div>
-            ${editable() ? skillDrawerActions(selected, slot) : ''}`
+            ${actions?.info ?? ''}`
             : '<p>이 직업의 보유 스킬이 없습니다.</p>'}
-          ${fusion ? raidButton('fuse', saved.discovered.includes(fusion.id) ? skillFor(fusion.id).name + ' 융합' : '융합 가능', 'class="raid-fuse"') : ''}
         </aside>
       </div>`;
     } else if (drawer === 'audio') {
@@ -371,38 +386,45 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
         return `<article data-job="${skillFor(id).crew}">${skillIcon(id)}<div>${skillDetail(id)}${recipe}</div>${controls}</article>`;
       }).join('')}</div>` : `<p>${drawer === 'book' ? '전투에서 스킬을 쓰거나 융합하면 스킬북에 기록됩니다.' : '스킬북의 융합 기록을 즐겨찾기에 등록할 수 있습니다.'}</p>`;
     }
-    const host = get('drawer');
     host.dataset.panel = drawer;
+    host.dataset.docked = String(docked);
     const slotSummary = slot === undefined ? '' : `<div class="raid-slot-summary">
       <strong>${depthOf(slot, 3) + 1}행 · ${slot % 3 + 1}번 칸</strong>
       <span>${equipped ? `${skillIcon(equipped)} ${skillFor(equipped).name} 장착 중` : '빈 스킬 칸'}</span>
       <small>행 SP ${rowSP(board, depthOf(slot, 3))}/${board.rowLimits[depthOf(slot, 3)]}</small></div>`;
     const title = slot === undefined ? labels[drawer] : '스킬 편성';
     host.innerHTML = `<div class="raid-drawer-inner"><header><h2 id="dungeon-drawer-title">${title}</h2>
-      <div class="raid-actions">${tabs}${raidButton('close', '닫기')}</div></header>
-      ${slotSummary}<p id="dungeon-drawer-notice" class="raid-drawer-notice" role="status"></p><div class="raid-drawer-body">${content}</div></div>`;
+      <div class="raid-actions">${tabs}${raidButton('close', docked ? '×' : '닫기', 'aria-label="닫기"')}</div></header>
+      ${slotSummary}<p id="dungeon-drawer-notice" class="raid-drawer-notice" role="status"></p><div class="raid-drawer-body">${content}</div>${dockControls}</div>`;
+    host.querySelector('.raid-drawer-body')!.scrollTop = previousScroll;
+    const list = host.querySelector('.raid-workbench-skills');
+    if (list) list.scrollLeft = skillScroll;
   }
 
   function skillDrawerActions(id: RaidSkill, slot: number | undefined) {
     const enabled = availableSkill(board, id) > 0;
-    if (slot === undefined) return raidButton(`skill-${id}`, '보드에 배치', `class="raid-primary" ${enabled ? '' : 'disabled'}`);
+    if (slot === undefined) return { info: '', controls: raidButton(`skill-${id}`, '보드에 배치', `class="raid-primary" ${enabled ? '' : 'disabled'}`) };
     const row = depthOf(slot, 3);
     const usesSkill = crewInRow(board, skillFor(id).crew, row);
     const userHint = usesSkill ? '' : '<small class="raid-slot-warning">이 행에 사용할 선원이 없습니다.</small>';
-    if (board.skills[slot] === id) return `${userHint}<div class="raid-slot-controls">
+    if (board.skills[slot] === id) return { info: userHint, controls: `<div class="raid-slot-controls">
       ${raidButton('move-equipped', '다른 칸으로 이동')}${raidButton('remove-skill', '장착 해제')}
-    </div>`;
+    </div>` };
     const blocked = !enabled ? '남은 카드가 없습니다.' : slotIssue(board, id, slot);
     const nextSP = previewSkillSP(board, id, slot)[row];
     const label = board.skills[slot] ? '이 스킬로 교체' : '이 칸에 장착';
-    return `<small class="raid-slot-budget">행 SP ${rowSP(board, row)} → ${nextSP}/${board.rowLimits[row]}</small>
-      ${blocked ? `<small class="raid-slot-warning">${blocked}</small>` : userHint}
-      ${raidButton(`equip-${id}`, label, `class="raid-primary" ${blocked ? 'disabled' : ''}`)}`;
+    return {
+      info: `<small class="raid-slot-budget">행 SP ${rowSP(board, row)} → ${nextSP}/${board.rowLimits[row]}</small>
+        ${blocked ? `<small class="raid-slot-warning">${blocked}</small>` : userHint}`,
+      controls: raidButton(`equip-${id}`, label, `class="raid-primary" ${blocked ? 'disabled' : ''}`),
+    };
   }
 
   function openDrawer(next: Drawer, trigger: HTMLElement, slot?: number) {
-    const focusAction = drawer ? next : 'close';
-    if (!drawer) {
+    const dialog = get('drawer') as HTMLDialogElement;
+    const fromTab = dialog.contains(trigger);
+    const hadSlot = drawerSlot !== undefined;
+    if (!fromTab) {
       drawerTrigger = trigger;
       drawerSlot = slot;
     }
@@ -414,19 +436,26 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       filter = undefined;
     }
     drawer = next;
-    renderDrawer();
-    const dialog = get('drawer') as HTMLDialogElement;
-    if (!dialog.open) dialog.showModal();
-    (dialog.querySelector<HTMLButtonElement>(`[data-raid="${focusAction}"]`)
-      ?? dialog.querySelector<HTMLButtonElement>('[data-raid="close"]'))?.focus();
+    const docked = dockedDrawer();
+    if (dialog.open && dialog.matches(':modal') === docked) dialog.close();
+    renderDrawer(!fromTab);
+    if (!dialog.open) {
+      if (docked) dialog.show();
+      else dialog.showModal();
+    }
+    if ((docked || hadSlot) && !get('floor').hidden) paintFloor();
+    dialog.querySelector<HTMLButtonElement>(`[data-raid="${fromTab ? next : 'close'}"]`)?.focus({ preventScroll: true });
   }
 
   function closeDrawer() {
+    const triggerAction = drawerTrigger?.dataset.raid;
+    const highlightRow = drawerSlot !== undefined;
     drawer = undefined;
     drawerSlot = undefined;
     (get('drawer') as HTMLDialogElement).close();
-    drawerTrigger?.focus({ preventScroll: true });
     drawerTrigger = undefined;
+    if (highlightRow && editable() && !get('floor').hidden) paintFloor();
+    if (triggerAction) root.querySelector<HTMLButtonElement>(`[data-raid="${triggerAction}"]`)?.focus({ preventScroll: true });
   }
 
   function stop() {
@@ -605,6 +634,20 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       board.skills[slot] = null;
       pick = undefined;
       paint();
+    } else if (action === 'auto-place' && editable()) {
+      const placed = autoPlaceSkills(board, downCrew());
+      if (!placed.length) {
+        const message = boardIssue(board) || '빈 칸에 배치할 수 있는 스킬이 없습니다.';
+        if (drawer) get('drawer-notice').textContent = message;
+        else notify(message);
+        return;
+      }
+      if (drawer) closeDrawer();
+      pick = undefined;
+      tray = 'skills';
+      detailSkill = placed[0];
+      notify(`스킬 ${placed.length}개 자동 배치`);
+      paint();
     } else if (action === 'tray-crew' || action === 'tray-skills') {
       tray = action === 'tray-crew' ? 'crew' : 'skills';
       pick = undefined;
@@ -646,6 +689,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     } else if (action === 'embark' || action === 'enter' || action === 'next-wave' || action === 'skip') {
       const issue = boardIssue(board);
       if (issue) { notify(issue); return; }
+      if (drawer) closeDrawer();
       if (action === 'embark' && !run) run = createRaidRun(board);
       else if (run && action === 'next-wave') nextWave(run);
       else if (run) enterRoom(run, action !== 'skip');
@@ -656,6 +700,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       paint();
       schedule();
     } else if (action === 'next-room' && run) {
+      if (drawer) closeDrawer();
       advanceRoom(run);
       rewardDeferred = false;
       paint();
@@ -745,7 +790,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
 
   root.addEventListener('pointerdown', (event) => {
     const source = (event.target as Element).closest<HTMLButtonElement>('button[data-drag-crew], button[data-drag-skill]');
-    if (!editable() || drawer || !source || source.disabled || !event.isPrimary || event.button !== 0) return;
+    if (!editable() || (drawer && !dockedDrawer()) || !source || source.disabled || !event.isPrimary || event.button !== 0) return;
     const crew = crewIds.find((id) => id === source.dataset.dragCrew);
     const skill = skillIds.find((id) => id === source.dataset.dragSkill);
     const slot = source.dataset.from === undefined ? undefined : Number(source.dataset.from);
@@ -822,7 +867,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     },
     handleKey(event: KeyboardEvent) {
       const reward = get('reward') as HTMLDialogElement;
-      if (event.key === 'Tab' && (drawer || reward.open)) {
+      if (event.key === 'Tab' && ((drawer && !dockedDrawer()) || reward.open)) {
         const dialog = reward.open ? reward : get('drawer');
         const controls = menuControls(dialog);
         if (controls.length && document.activeElement === controls[event.shiftKey ? 0 : controls.length - 1]) {

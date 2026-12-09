@@ -136,6 +136,27 @@ export function putSkill(board: RaidBoard, id: RaidSkill, slot: number, from?: n
   return '';
 }
 
+export function autoPlaceSkills(board: RaidBoard, down: readonly CrewId[] = []): RaidSkill[] {
+  if (boardIssue(board)) return [];
+  const placed: RaidSkill[] = [];
+  for (const row of depthRows) {
+    const start = row * 3;
+    const equipped = board.skills.slice(start, start + 3);
+    const emptySlots = equipped.flatMap((id, col) => id ? [] : [start + col]);
+    const candidates = skillIds.filter((id) => {
+      const { crew } = skillFor(id);
+      return crewInRow(board, crew, row) && !down.includes(crew) && !equipped.includes(id) && availableSkill(board, id) > 0;
+    }).sort((a, b) => skillFor(a).sp - skillFor(b).sp);
+
+    // Cheapest first fills the most distinct slots under the row's shared SP limit.
+    for (const [index, id] of candidates.slice(0, emptySlots.length).entries()) {
+      if (putSkill(board, id, emptySlots[index])) break;
+      placed.push(id);
+    }
+  }
+  return placed;
+}
+
 export interface FusionMatch { id: Fusion; cells: [number, number] }
 
 export function fusionMatches(board: RaidBoard): FusionMatch[] {

@@ -243,6 +243,7 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
   min-height: 0; display: grid; place-items: center; border: 0; border-radius: 0; padding: 0;
   background: transparent; box-shadow: none; touch-action: none;
 }
+.raid-shell .raid-slot[data-kind="skill"] { width: calc(var(--world-width) * .08); }
 .raid-shell .raid-slot:not(:disabled):hover { background: #e5bd721d; }
 .raid-shell .raid-slot:focus-visible { outline: 1px solid #ffe3a8; outline-offset: -2px; }
 .raid-shell .raid-slot[data-drop] { outline: 2px solid var(--job-accent); outline-offset: -2px; background: #d38b5c46; }
@@ -461,6 +462,26 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
 .raid-drawer-inner > header { background: linear-gradient(99deg, #55363b, #28202e 68%); }
 .raid-catalog article { border-inline-start: 2px solid color-mix(in srgb, var(--job-accent) 55%, transparent); }
 
+.raid-drawer[data-docked="true"] {
+  position: absolute;
+  inset: clamp(3.55rem, 12dvh, 6rem) var(--hud-side) max(3.55rem, 9dvh) auto;
+  width: min(32.5%, 25rem); height: auto; max-height: none; margin: 0; z-index: 6;
+}
+.raid-drawer[data-docked="true"] .raid-drawer-inner { height: 100%; max-height: none; }
+.raid-drawer[data-docked="true"] header { position: relative; display: grid; gap: .26rem; }
+.raid-drawer[data-docked="true"] header h2 { padding-inline-end: 1.65rem; }
+.raid-drawer[data-docked="true"] header .raid-actions { justify-content: start; }
+.raid-drawer[data-docked="true"] header [data-raid="close"] { position: absolute; top: .23rem; right: .28rem; min-width: 1.65rem; }
+.raid-drawer[data-docked="true"] .raid-workbench { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+.raid-drawer[data-docked="true"] .raid-workbench-detail { border-inline-start: 0; border-top: 1px solid var(--raid-line); padding: .4rem .08rem .12rem; }
+.raid-drawer[data-docked="true"] .raid-slot-summary { gap: .17rem .4rem; }
+.raid-dock-controls {
+  flex: 0 0 auto; display: flex; gap: .25rem; padding: .32rem;
+  border-top: 1px solid var(--raid-line); background: #251c29;
+}
+.raid-dock-controls > :only-child { flex: 1; }
+.raid-shell:has(> .raid-drawer[data-docked="true"][open]) .raid-detail { visibility: hidden; }
+
 @media (any-pointer: coarse) {
   .raid-shell button:not(.raid-slot) { min-height: 44px; }
 }
@@ -503,6 +524,30 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
   .raid-hud-skill .raid-skill-icon { width: .91rem; height: .91rem; font-size: .6rem; }
   .raid-hud-cooldown { font-size: .49rem; }
 }
+@media (max-width: 900px), (max-height: 480px) {
+  .raid-shell .raid-drawer[data-docked="true"] :is(.raid-drawer-body, header) { padding: .3rem; }
+  .raid-shell .raid-drawer[data-docked="true"] header h2 { font-size: 1.08rem; }
+  .raid-shell .raid-drawer[data-docked="true"] button { min-height: 32px; padding-inline: .25rem; font-size: .68rem; }
+  .raid-shell .raid-drawer[data-docked="true"] header [data-raid="close"] { min-height: 24px; top: .22rem; }
+  .raid-drawer[data-docked="true"] :is(.raid-workbench-skills, .raid-filters) {
+    display: flex; flex-wrap: nowrap; gap: .17rem; overflow-x: auto; padding-bottom: .14rem; scrollbar-width: thin;
+  }
+  .raid-drawer[data-docked="true"] .raid-card { flex: 0 0 auto; }
+  .raid-drawer[data-docked="true"] .raid-workbench-skills .raid-skill-icon { width: 1.14rem; height: 1.24rem; flex-basis: 1.14rem; }
+  .raid-drawer[data-docked="true"] .raid-slot-summary { padding: .24rem .3rem; font-size: .69rem; }
+  .raid-drawer[data-docked="true"] .raid-workbench-detail { gap: .27rem; }
+  .raid-drawer[data-docked="true"] .raid-workbench-preview { gap: .25rem; }
+  .raid-drawer[data-docked="true"] .raid-workbench-preview strong { font-size: .81rem; }
+  .raid-drawer[data-docked="true"] .raid-workbench-preview small { font-size: .69rem; }
+}
+@media (max-width: 660px) {
+  .raid-drawer[data-docked="true"] header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
+  .raid-drawer[data-docked="true"] header .raid-actions { flex-wrap: nowrap; gap: .14rem; }
+  .raid-shell .raid-drawer[data-docked="true"] header [data-raid="close"] {
+    position: static; flex: 0 0 1.2rem; min-width: 0; margin-inline-start: auto; min-height: 32px; padding-inline: 0;
+  }
+  .raid-drawer[data-docked="true"] .raid-dock-controls { padding: .24rem; }
+}
 @media (max-width: 540px) and (orientation: portrait) {
   .raid-header { grid-template-columns: minmax(0, 1fr); }
   .raid-heading, .raid-header .raid-actions, .raid-wave { grid-column: 1; grid-row: auto; }
@@ -515,6 +560,7 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
   .raid-catalog article { flex-wrap: wrap; }
   .raid-workbench { grid-template-columns: 1fr; }
   .raid-workbench-detail { border-inline-start: 0; border-top: 1px solid var(--raid-line); padding: .55rem .15rem .15rem; }
+  .raid-drawer[data-docked="true"] { inset: auto var(--hud-side) 7rem; width: auto; height: min(21rem, 49dvh); }
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.raid-notice span, .raid-end, .raid-shell .raid-reward-card) { animation: none; }

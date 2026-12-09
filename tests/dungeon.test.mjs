@@ -14,7 +14,7 @@ const { crewStats, defaultFormation, rooms } = await vite.ssrLoadModule('/src/ga
 const { freshProgress, normalizeProgress } = await vite.ssrLoadModule('/src/game/dungeon/progress.ts');
 const { advanceRoom, changeBoard, createDungeonRun, createRaidRun, dungeonTick, endDungeon, enterRoom, moveFighter, moveRaidFighter, nextWave, boardChangeCooldown } =
   await vite.ssrLoadModule('/src/game/dungeon/run.ts');
-const { autoFuse, boardIssue, claimRaidReward, createRaidBoard, floorPoint, fuse, fusionMatches, putCrew, putSkill, rowSP } =
+const { autoFuse, autoPlaceSkills, boardIssue, claimRaidReward, createRaidBoard, floorPoint, fuse, fusionMatches, putCrew, putSkill, rowSP } =
   await vite.ssrLoadModule('/src/game/dungeon/raid-board.ts');
 
 const { enemyTarget } = await vite.ssrLoadModule('/src/game/dungeon/enemy-field.ts');
@@ -86,6 +86,31 @@ test('the shared formation has six projected cells and SP is spent once per occu
   assert.match(boardIssue(board), /SP/);
   enterRoom(run, true, () => .5);
   assert.equal(run.phase, 'prepare');
+});
+
+test('auto placement keeps existing cards and fills each row within its shared SP budget', () => {
+  const board = createRaidBoard();
+  const stock = structuredClone(board.stock);
+  const formation = [...board.formation];
+  assert.deepEqual(autoPlaceSkills(board), ['pistol', 'rally']);
+  assert.deepEqual(board.skills, ['water', 'cut', 'pistol', 'shield', 'sweep', 'rally', null, null, null]);
+  assert.deepEqual([0, 1, 2].map((row) => rowSP(board, row)), [6, 6, 0]);
+  assert.deepEqual(board.stock, stock);
+  assert.deepEqual(board.formation, formation);
+  assert.equal(boardIssue(board), '');
+  assert.deepEqual(autoPlaceSkills(board), []);
+});
+
+test('auto placement skips duplicates, unowned skills, and skills for downed crew', () => {
+  const board = createRaidBoard(['captain', 'wanderer', 'diva', null, 'giant', null]);
+  board.stock.cut = 4;
+  board.stock.pistol = 0;
+  board.rowLimits[0] = 7;
+  board.rowLimits[2] = 4;
+  assert.deepEqual(autoPlaceSkills(board, ['diva']), ['spirit']);
+  assert.deepEqual(board.skills, ['cut', 'water', 'spirit', 'shield', null, null, 'sweep', null, null]);
+  assert.equal(board.stock.cut, 4);
+  assert.deepEqual(autoPlaceSkills(board, ['diva']), []);
 });
 
 test('only a living owner in the matching row can cast a skill during a wave', () => {
