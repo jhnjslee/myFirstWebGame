@@ -2,13 +2,13 @@ import { battleLayers, loadDungeonArt } from './dungeon-arena';
 import { heroPortrait } from './dungeon-hero-art';
 import { createHeroAnimator } from './dungeon-hero-motion';
 import { hudButton, partyHudMarkup, rewardCards, updatePartyHud } from './dungeon-hud-view';
-import { activeDepth, crewCard, crewDetail, floorMarkup, jobMark, raidButton, skillCard, skillDetail, skillHint, skillIcon, type Pick } from './dungeon-raid-view';
+import { activeDepth, crewCard, crewDetail, floorMarkup, jobMark, previewSkillSP, raidButton, skillCard, skillDetail, skillHint, skillIcon, type Pick } from './dungeon-raid-view';
 import { dungeonProjection, setDungeonProjection } from './dungeon-projection';
 import { dungeonSceneFor } from './dungeon-scenes';
 import { createWaveView } from './dungeon-wave-view';
 import { crewIds, dungeonName, rooms, type CrewId } from './game/dungeon/chapter';
-import { autoFuse, availableSkill, boardIssue, claimRaidReward, createRaidBoard, fuse, fusionIds, fusionMatches, ingredientsFor, jobs,
-  putCrew, putSkill, raidConfig, skillFor, skillIds, starterSkills, type RaidSkill } from './game/dungeon/raid-board';
+import { autoFuse, availableSkill, boardIssue, claimRaidReward, createRaidBoard, crewInRow, depthOf, fuse, fusionIds, fusionMatches, ingredientsFor, jobs,
+  putCrew, putSkill, raidConfig, rowSP, skillFor, skillIds, slotIssue, starterSkills, type RaidSkill } from './game/dungeon/raid-board';
 import { readRaidProgress, saveRaidProgress } from './game/dungeon/raid-progress';
 import { advanceRoom, createRaidRun, dungeonTick, dungeonStepSeconds, endDungeon, enterRoom, mayReorganize,
   moveRaidFighter, nextWave, type DungeonRun } from './game/dungeon/run';
@@ -53,6 +53,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   let tray: 'crew' | 'skills' = 'crew';
   let drawer: Drawer | undefined;
   let drawerTrigger: HTMLElement | undefined;
+  let drawerSlot: number | undefined;
   let filter: CrewId | undefined;
   let paused = false;
   let speed = 1;
@@ -320,7 +321,9 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
 
   function renderDrawer() {
     if (!drawer) return;
-    const labels = { pack: '스킬 조합', book: '스킬북', favorites: '즐겨찾기', map: '던전 지도', shop: '보급 상점', audio: '배경음악' };
+    const slot = drawerSlot;
+    const equipped = slot === undefined ? null : board.skills[slot];
+    const labels = { pack: slot === undefined ? '스킬 조합' : '보유 스킬', book: '스킬북', favorites: '즐겨찾기', map: '던전 지도', shop: '보급 상점', audio: '배경음악' };
     const tabs = drawer === 'map' || drawer === 'shop' || drawer === 'audio' ? '' : (['pack', 'book', 'favorites'] as const).map((id) =>
       raidButton(id, labels[id], `aria-pressed="${id === drawer}"`)).join('');
     let content = '';
@@ -338,7 +341,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
         </div>
         <aside class="raid-workbench-detail" aria-label="선택한 스킬">
           ${selected ? `<div class="raid-workbench-preview">${skillIcon(selected)}<div>${skillDetail(selected)}</div></div>
-            ${editable() ? raidButton(`skill-${selected}`, '보드에 배치', `class="raid-primary" ${availableSkill(board, selected) > 0 ? '' : 'disabled'}`) : ''}`
+            ${editable() ? skillDrawerActions(selected, slot) : ''}`
             : '<p>이 직업의 보유 스킬이 없습니다.</p>'}
           ${fusion ? raidButton('fuse', saved.discovered.includes(fusion.id) ? skillFor(fusion.id).name + ' 융합' : '융합 가능', 'class="raid-fuse"') : ''}
         </aside>
@@ -370,22 +373,57 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     }
     const host = get('drawer');
     host.dataset.panel = drawer;
-    host.innerHTML = `<div class="raid-drawer-inner"><header><h2 id="dungeon-drawer-title">${labels[drawer]}</h2>
+    const slotSummary = slot === undefined ? '' : `<div class="raid-slot-summary">
+      <strong>${depthOf(slot, 3) + 1}행 · ${slot % 3 + 1}번 칸</strong>
+      <span>${equipped ? `${skillIcon(equipped)} ${skillFor(equipped).name} 장착 중` : '빈 스킬 칸'}</span>
+      <small>행 SP ${rowSP(board, depthOf(slot, 3))}/${board.rowLimits[depthOf(slot, 3)]}</small></div>`;
+    const title = slot === undefined ? labels[drawer] : '스킬 편성';
+    host.innerHTML = `<div class="raid-drawer-inner"><header><h2 id="dungeon-drawer-title">${title}</h2>
       <div class="raid-actions">${tabs}${raidButton('close', '닫기')}</div></header>
-      <p id="dungeon-drawer-notice" class="raid-drawer-notice" role="status"></p><div class="raid-drawer-body">${content}</div></div>`;
+      ${slotSummary}<p id="dungeon-drawer-notice" class="raid-drawer-notice" role="status"></p><div class="raid-drawer-body">${content}</div></div>`;
   }
 
-  function openDrawer(next: Drawer, trigger: HTMLElement) {
-    drawerTrigger ??= trigger;
+  function skillDrawerActions(id: RaidSkill, slot: number | undefined) {
+    const enabled = availableSkill(board, id) > 0;
+    if (slot === undefined) return raidButton(`skill-${id}`, '보드에 배치', `class="raid-primary" ${enabled ? '' : 'disabled'}`);
+    const row = depthOf(slot, 3);
+    const usesSkill = crewInRow(board, skillFor(id).crew, row);
+    const userHint = usesSkill ? '' : '<small class="raid-slot-warning">이 행에 사용할 선원이 없습니다.</small>';
+    if (board.skills[slot] === id) return `${userHint}<div class="raid-slot-controls">
+      ${raidButton('move-equipped', '다른 칸으로 이동')}${raidButton('remove-skill', '장착 해제')}
+    </div>`;
+    const blocked = !enabled ? '남은 카드가 없습니다.' : slotIssue(board, id, slot);
+    const nextSP = previewSkillSP(board, id, slot)[row];
+    const label = board.skills[slot] ? '이 스킬로 교체' : '이 칸에 장착';
+    return `<small class="raid-slot-budget">행 SP ${rowSP(board, row)} → ${nextSP}/${board.rowLimits[row]}</small>
+      ${blocked ? `<small class="raid-slot-warning">${blocked}</small>` : userHint}
+      ${raidButton(`equip-${id}`, label, `class="raid-primary" ${blocked ? 'disabled' : ''}`)}`;
+  }
+
+  function openDrawer(next: Drawer, trigger: HTMLElement, slot?: number) {
+    const focusAction = drawer ? next : 'close';
+    if (!drawer) {
+      drawerTrigger = trigger;
+      drawerSlot = slot;
+    }
+    if (slot !== undefined) {
+      const available = skillIds.filter((id) => availableSkill(board, id) > 0 && !slotIssue(board, id, slot));
+      drawerSkill = board.skills[slot]
+        ?? available.find((id) => crewInRow(board, skillFor(id).crew, depthOf(slot, 3)))
+        ?? available[0];
+      filter = undefined;
+    }
     drawer = next;
     renderDrawer();
     const dialog = get('drawer') as HTMLDialogElement;
     if (!dialog.open) dialog.showModal();
-    dialog.querySelector<HTMLButtonElement>('[data-raid="close"]')?.focus();
+    (dialog.querySelector<HTMLButtonElement>(`[data-raid="${focusAction}"]`)
+      ?? dialog.querySelector<HTMLButtonElement>('[data-raid="close"]'))?.focus();
   }
 
   function closeDrawer() {
     drawer = undefined;
+    drawerSlot = undefined;
     (get('drawer') as HTMLDialogElement).close();
     drawerTrigger?.focus({ preventScroll: true });
     drawerTrigger = undefined;
@@ -467,9 +505,17 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     } else if ('skill' in selection && action.startsWith('skill-slot-')) {
       const slot = Number(action.slice(11));
       const issue = putSkill(board, selection.skill, slot, selection.slot);
-      if (issue) { notify(issue); return; }
+      if (issue) {
+        if (drawerSlot === slot) get('drawer-notice').textContent = issue;
+        else notify(issue);
+        return;
+      }
+      if (drawerSlot === slot) {
+        closeDrawer();
+        tray = 'skills';
+      }
       detailSkill = selection.skill;
-      notify(board.formation.slice(Math.floor(slot / 3) * 2, Math.floor(slot / 3) * 2 + 2).includes(skillFor(selection.skill).crew)
+      notify(crewInRow(board, skillFor(selection.skill).crew, depthOf(slot, 3))
         ? '' : '같은 행에 사용자가 없어 이 스킬은 발동하지 않습니다.');
     } else return;
     pick = undefined;
@@ -489,6 +535,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     speed = 1;
     drawer = undefined;
     drawerTrigger = undefined;
+    drawerSlot = undefined;
     backdropRoom = -2;
     filter = undefined;
     pick = undefined;
@@ -507,6 +554,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const action = button.dataset.raid!;
     const crew = crewIds.find((id) => action === `crew-${id}`);
     const skill = skillIds.find((id) => action === `skill-${id}`);
+    const equip = drawerSlot === undefined ? undefined : skillIds.find((id) => action === `equip-${id}`);
     if (crew && editable()) {
       tray = 'crew';
       pick = { crew };
@@ -518,35 +566,43 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       pick = { skill };
       detailSkill = skill;
       paint();
+    } else if (equip && drawerSlot !== undefined && drawer === 'pack' && editable()) {
+      place({ skill: equip }, `skill-slot-${drawerSlot}`);
     } else if ((action.startsWith('crew-slot-') || action.startsWith('skill-slot-')) && editable()) {
       const type = action.startsWith('crew-slot-') ? 'crew' : 'skill';
       if (pick && (type === 'crew' ? 'crew' in pick : 'skill' in pick)) {
         place(pick, action);
         return;
       }
-      if (type === 'crew') {
-        const current = board.formation[Number(action.slice(10))];
-        if (current) {
-          pick = { crew: current };
-          detailCrew = current;
-          tray = 'crew';
-        }
-      } else {
-        const slot = Number(action.slice(11));
-        const id = board.skills[slot];
-        if (id) {
-          pick = { skill: id, slot };
-          detailSkill = id;
-          tray = 'skills';
-        }
+      if (type === 'skill') {
+        openDrawer('pack', button, Number(action.slice(11)));
+        return;
+      }
+      const current = board.formation[Number(action.slice(10))];
+      if (current) {
+        pick = { crew: current };
+        detailCrew = current;
+        tray = 'crew';
       }
       paint();
     } else if (action === 'remove-crew' && !run && pick && 'crew' in pick) {
       board.formation[board.formation.indexOf(pick.crew)] = null;
       pick = undefined;
       paint();
-    } else if (action === 'remove-skill' && editable() && pick && 'skill' in pick && pick.slot !== undefined) {
-      board.skills[pick.slot] = null;
+    } else if (action === 'move-equipped' && editable() && drawerSlot !== undefined) {
+      const slot = drawerSlot;
+      const id = board.skills[slot];
+      if (!id) return;
+      closeDrawer();
+      tray = 'skills';
+      pick = { skill: id, slot };
+      detailSkill = id;
+      paint();
+    } else if (action === 'remove-skill' && editable()) {
+      const slot = drawerSlot ?? (pick && 'skill' in pick ? pick.slot : undefined);
+      if (slot === undefined) return;
+      if (drawerSlot !== undefined) closeDrawer();
+      board.skills[slot] = null;
       pick = undefined;
       paint();
     } else if (action === 'tray-crew' || action === 'tray-skills') {
@@ -573,6 +629,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     } else if (action.startsWith('filter-')) {
       filter = crewIds.find((id) => action === `filter-${id}`);
       renderDrawer();
+      get('drawer').querySelector<HTMLElement>(`[data-raid="${action}"]`)?.focus();
     } else if (action === 'pause') {
       pause();
     } else if (action === 'speed') {
@@ -759,6 +816,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       run = undefined;
       drawer = undefined;
       drawerTrigger = undefined;
+      drawerSlot = undefined;
       dragged = undefined;
       pick = undefined;
     },

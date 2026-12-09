@@ -104,6 +104,7 @@ export function floorMarkup(board: RaidBoard, pick: Pick | undefined, targetRow:
         const forecast = projection ? `<small class="raid-forecast">${blocked ? '!' : ''}${projection[row]}/${board.rowLimits[row]}</small>` : '';
         cells.push(raidButton(`${formation ? 'crew-slot' : 'skill-slot'}-${index}`, token + forecast,
           `class="raid-slot" style="${position(x + .5, row + .5)}" aria-label="${aria}" title="${aria}" ${hint ? `data-preview="${hint}"` : ''} ${job ? `data-job="${job}"` : ''}
+            ${!formation && !prospective ? 'aria-haspopup="dialog"' : ''}
             data-kind="${formation ? 'crew' : 'skill'}" data-empty="${!crew && !skill}" data-fit="${matched && !blocked}" data-inactive="${Boolean(blocked || mismatch || crew && down.includes(crew))}" ${drag}`));
       }
     }

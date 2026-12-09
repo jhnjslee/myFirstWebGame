@@ -414,6 +414,13 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
 .raid-drawer h2 { font: 400 1.4rem/1 var(--display-font); color: var(--raid-gold); }
 .raid-drawer-body { min-height: 0; padding: .55rem; overflow-y: auto; overscroll-behavior: contain; }
 .raid-drawer-notice { padding: .35rem .55rem; font-size: .82rem; color: var(--raid-gold); }
+.raid-slot-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .28rem .65rem; padding: .36rem .6rem; border-bottom: 1px solid var(--raid-line); font-size: .79rem; }
+.raid-slot-summary strong { color: var(--raid-gold); }
+.raid-slot-summary > span { display: inline-flex; align-items: center; gap: .28rem; }
+.raid-slot-summary small { margin-inline-start: auto; white-space: nowrap; }
+.raid-drawer .raid-slot-budget { color: var(--raid-gold); font-size: .76rem; }
+.raid-drawer .raid-slot-warning { color: #f3b69c; font-size: .74rem; }
+.raid-slot-controls { display: flex; flex-wrap: wrap; gap: .3rem; }
 .raid-filters { margin-bottom: .35rem; }
 .raid-drawer[data-panel="pack"] { width: min(49rem, calc(100% - 1.3rem)); }
 .raid-workbench {
