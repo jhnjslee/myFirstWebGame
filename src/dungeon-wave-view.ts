@@ -1,6 +1,6 @@
 import { enemyArtUrl } from './dungeon-arena';
 import { elementIcon, heroEffect } from './dungeon-hero-art';
-import type { Element } from './game/dungeon/cards';
+import { elements, type Element } from './game/dungeon/cards';
 import { statusLabels, type AttackEffect, type DungeonRun, type Opponent } from './game/dungeon/combat-state';
 import type { FieldPoint } from './game/dungeon/formation';
 import { floorSpriteScale, type DungeonScene } from './dungeon-scenes';
@@ -85,7 +85,7 @@ export function createWaveView() {
     }
   }
 
-  function paintEffects(canvas: HTMLCanvasElement, run: DungeonRun, projection: DungeonProjection, triggered: boolean) {
+  function paintEffects(canvas: HTMLCanvasElement, run: DungeonRun, projection: DungeonProjection, quality: number) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
@@ -102,6 +102,8 @@ export function createWaveView() {
     ctx.imageSmoothingEnabled = false;
 
     const basis = projection.spriteWidth;
+    const intensity = quality / 100;
+    const triggered = quality > 0;
     const draw = (point: FieldPoint, element: Element, size: number, alpha: number, rotation = 0) => {
       const icon = effectImage(elementIcon(element));
       if (!icon) return;
@@ -118,18 +120,33 @@ export function createWaveView() {
       x: effect.from.x + (effect.to.x - effect.from.x) * t,
       y: effect.from.y + (effect.to.y - effect.from.y) * t,
     });
-    for (const shot of run.projectiles) draw(shot, shot.element, Math.max(8, basis * .016), .93);
+    for (const shot of run.projectiles.slice(-44)) {
+      if (shot.sourceSkill === 'pistol' || shot.sourceSkill === 'precision' || shot.sourceSkill === 'cannon') {
+        const point = projectDungeonPoint(shot, projection);
+        const length = shot.sourceSkill === 'cannon' ? 11 : 6;
+        ctx.strokeStyle = shot.sourceSkill === 'cannon' ? '#b78c67' : '#ffe1a3';
+        ctx.globalAlpha = .4 + intensity * .5;
+        ctx.beginPath(); ctx.moveTo(point.x - shot.dx * length, point.y - shot.dy * length); ctx.lineTo(point.x, point.y); ctx.stroke();
+        ctx.fillStyle = shot.sourceSkill === 'cannon' ? '#67493e' : '#fff1c3';
+        ctx.fillRect(Math.round(point.x), Math.round(point.y), shot.sourceSkill === 'cannon' ? 5 : 3, 2);
+        ctx.globalAlpha = 1;
+      } else {
+        if (quality > 25) draw({ x: shot.x - shot.dx * .017, y: shot.y - shot.dy * .017 }, shot.element, Math.max(5, basis * .01), .35 * intensity);
+        draw(shot, shot.element, Math.max(8, basis * .016), .93);
+      }
+    }
     for (const zone of run.zones) {
       draw(zone, zone.element, Math.max(24, basis * zone.radius * .44), .57);
       if (triggered) {
-        for (let index = 0; index < 7; index++) {
-          const angle = index * Math.PI * 2 / 7;
+        const count = quality >= 55 ? 7 : 3;
+        for (let index = 0; index < count; index++) {
+          const angle = index * Math.PI * 2 / count + run.tick * .15;
           draw({ x: zone.x + Math.cos(angle) * zone.radius * .74, y: zone.y + Math.sin(angle) * zone.radius * .58 },
             zone.element, Math.max(13, basis * .016), .33);
         }
       }
     }
-    for (const effect of run.effects) {
+    for (const effect of run.effects.slice(-32)) {
       const alpha = Math.min(1, (effect.until - run.tick) / 5);
       if (!effect.element) {
         const url = effect.crew && heroEffect(effect.crew, effect.kind === 'field' ? 'cast' : 'attack');
@@ -148,6 +165,17 @@ export function createWaveView() {
       } else if (triggered && effect.kind === 'chain') {
         const angle = Math.atan2((effect.to.y - effect.from.y) * projection.height, (effect.to.x - effect.from.x) * projection.width);
         for (let i = 0; i < 4; i++) draw(center(effect, (i + 1) / 4), effect.element, Math.max(20, basis * .027), alpha * .88, angle);
+      } else if (triggered && (effect.kind === 'boss' || effect.kind === 'field' || effect.kind === 'slash')) {
+        const point = projectDungeonPoint(effect.to, projection);
+        const main = effect.kind === 'boss' ? Math.max(10, basis * effect.radius * .45) : Math.max(8, basis * effect.radius * .6);
+        ctx.globalAlpha = alpha * intensity * .64;
+        ctx.strokeStyle = elements[effect.element].color;
+        ctx.lineWidth = effect.kind === 'boss' ? 2 : 1;
+        ctx.beginPath();
+        ctx.ellipse(point.x, point.y - (effect.kind === 'field' ? main : 0), main, main * (effect.kind === 'field' ? 1.25 : .42), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        draw(effect.to, effect.element, Math.max(15, Math.min(70, basis * effect.radius * .53)), alpha * .53 * intensity);
       } else if (triggered) {
         draw(effect.to, effect.element, Math.max(26, Math.min(108, basis * effect.radius * .7)), alpha * .76);
       }
@@ -156,7 +184,7 @@ export function createWaveView() {
 
   return {
     paintEffects,
-    update(container: HTMLElement, canvas: HTMLCanvasElement, run: DungeonRun, scene: DungeonScene, projection: DungeonProjection, effects: boolean) {
+    update(container: HTMLElement, canvas: HTMLCanvasElement, run: DungeonRun, scene: DungeonScene, projection: DungeonProjection, effects: number) {
       renderEnemies(container, run, scene);
       paintEffects(canvas, run, projection, effects);
     },

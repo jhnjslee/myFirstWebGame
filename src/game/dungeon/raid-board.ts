@@ -136,6 +136,15 @@ export function putSkill(board: RaidBoard, id: RaidSkill, slot: number, from?: n
   return '';
 }
 
+export function equippableSkills(board: RaidBoard, slot?: number, down: readonly CrewId[] = []): RaidSkill[] {
+  const slots = slot === undefined ? board.skills.map((_, index) => index) : [slot];
+  return skillIds.filter((id) => {
+    const { crew } = skillFor(id);
+    return availableSkill(board, id) > 0 && !down.includes(crew) && slots.some((target) =>
+      board.skills[target] !== id && !slotIssue(board, id, target) && crewInRow(board, crew, depthOf(target, 3)));
+  });
+}
+
 export function autoPlaceSkills(board: RaidBoard, down: readonly CrewId[] = []): RaidSkill[] {
   if (boardIssue(board)) return [];
   const placed: RaidSkill[] = [];
@@ -143,10 +152,9 @@ export function autoPlaceSkills(board: RaidBoard, down: readonly CrewId[] = []):
     const start = row * 3;
     const equipped = board.skills.slice(start, start + 3);
     const emptySlots = equipped.flatMap((id, col) => id ? [] : [start + col]);
-    const candidates = skillIds.filter((id) => {
-      const { crew } = skillFor(id);
-      return crewInRow(board, crew, row) && !down.includes(crew) && !equipped.includes(id) && availableSkill(board, id) > 0;
-    }).sort((a, b) => skillFor(a).sp - skillFor(b).sp);
+    if (!emptySlots.length) continue;
+    const candidates = equippableSkills(board, emptySlots[0], down).filter((id) => !equipped.includes(id))
+      .sort((a, b) => skillFor(a).sp - skillFor(b).sp);
 
     // Cheapest first fills the most distinct slots under the row's shared SP limit.
     for (const [index, id] of candidates.slice(0, emptySlots.length).entries()) {

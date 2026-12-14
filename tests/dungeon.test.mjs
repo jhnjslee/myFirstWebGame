@@ -14,14 +14,52 @@ const { crewStats, defaultFormation, rooms } = await vite.ssrLoadModule('/src/ga
 const { freshProgress, normalizeProgress } = await vite.ssrLoadModule('/src/game/dungeon/progress.ts');
 const { advanceRoom, changeBoard, createDungeonRun, createRaidRun, dungeonTick, endDungeon, enterRoom, moveFighter, moveRaidFighter, nextWave, boardChangeCooldown } =
   await vite.ssrLoadModule('/src/game/dungeon/run.ts');
-const { autoFuse, autoPlaceSkills, boardIssue, claimRaidReward, createRaidBoard, floorPoint, fuse, fusionMatches, putCrew, putSkill, rowSP } =
+const { autoFuse, autoPlaceSkills, boardIssue, claimRaidReward, createRaidBoard, equippableSkills, floorPoint, fuse, fusionMatches, putCrew, putSkill, rowSP } =
   await vite.ssrLoadModule('/src/game/dungeon/raid-board.ts');
 
 const { enemyTarget } = await vite.ssrLoadModule('/src/game/dungeon/enemy-field.ts');
 const { dungeonProjection, projectDungeonPoint } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
 const { floorMarkup, previewSkillSP } = await vite.ssrLoadModule('/src/dungeon-raid-view.ts');
+const { nextRaidEncounter, readinessMarkup } = await vite.ssrLoadModule('/src/dungeon-prep-view.ts');
+const { hit } = await vite.ssrLoadModule('/src/game/dungeon/combat-state.ts');
 
 const empty = () => Array(9).fill(null);
+
+test('preparation previews the real next wave and keeps unknown ambush data hidden', () => {
+  const board = createRaidBoard();
+  const run = createRaidRun(board);
+  const entrance = nextRaidEncounter();
+  assert.equal(entrance.room.name, '감옥 입구');
+  assert.deepEqual(entrance.wave.groups, [{ kind: 'recruit', count: 7 }]);
+  run.room = 1;
+  run.phase = 'between-waves';
+  run.wave = 3;
+  const between = nextRaidEncounter(run);
+  assert.equal(between.waveNumber, 5);
+  assert.equal(between.waveCount, 10);
+  assert.ok(between.wave.groups.some(({ kind }) => kind === 'rifle'));
+  run.phase = 'won-room';
+  run.room = 2;
+  const event = nextRaidEncounter(run);
+  assert.equal(event.room.kind, 'event');
+  assert.equal(event.wave, undefined);
+  assert.equal(putCrew(board, 'wanderer', 4), true);
+  assert.match(readinessMarkup(board, []), /발동 불가 <b>1/);
+});
+
+test('combat feedback reports absorbed damage and the logical hit point without changing damage rules', () => {
+  const run = createRaidRun(createRaidBoard());
+  const fighter = run.party.find(({ crew }) => crew === 'captain');
+  const original = fighter.hp;
+  fighter.shield = 5;
+  hit(run, 'party', fighter, 12, 'fire', true);
+  assert.equal(fighter.hp, original - 5);
+  assert.equal(fighter.shield, 0);
+  assert.deepEqual(run.events[0], {
+    side: 'party', slot: fighter.slot, kind: 'damage', amount: 5, element: 'fire', blocked: 5,
+    point: { x: fighter.x, y: fighter.y }, defeated: false, periodic: true,
+  });
+});
 
 test('reprojecting the field changes screen positions while the same battle reaches the same result', () => {
   const run = createRaidRun(createRaidBoard());
@@ -111,6 +149,19 @@ test('auto placement skips duplicates, unowned skills, and skills for downed cre
   assert.deepEqual(board.skills, ['cut', 'water', 'spirit', 'shield', null, null, 'sweep', null, null]);
   assert.equal(board.stock.cut, 4);
   assert.deepEqual(autoPlaceSkills(board, ['diva']), []);
+});
+
+test('skill choices follow stock, the selected slot, and the SP cost of replacing an equipped skill', () => {
+  const board = createRaidBoard();
+  assert.deepEqual(equippableSkills(board, 2), ['pistol']);
+  assert.deepEqual(equippableSkills(board, 5), ['rally']);
+  assert.deepEqual(equippableSkills(board, 8), []);
+  assert.deepEqual(equippableSkills(board), ['pistol', 'spirit', 'rally', 'cannon']);
+  assert.deepEqual(equippableSkills(board, 0, ['captain']), ['spirit']);
+  assert.equal(putSkill(board, 'pistol', 2), '');
+  assert.deepEqual(equippableSkills(board, 2), []);
+  assert.equal(putCrew(board, 'wanderer', 4), true);
+  assert.deepEqual(equippableSkills(board, 8), ['spirit']);
 });
 
 test('only a living owner in the matching row can cast a skill during a wave', () => {

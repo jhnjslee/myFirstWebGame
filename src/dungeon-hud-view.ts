@@ -1,8 +1,10 @@
 import { sailorFor } from './dungeon-arena';
 import { heroPortrait } from './dungeon-hero-art';
+import { gameCard } from './dungeon-card-view';
+import { pixelIcon } from './dungeon-icons';
 import { jobMark, raidButton, skillIcon } from './dungeon-raid-view';
 import { statusNames, dungeonStepSeconds, type DungeonRun, type Fighter } from './game/dungeon/combat-state';
-import { depthOf, jobs, skillFor, type RaidSkill } from './game/dungeon/raid-board';
+import { depthOf, skillFor, type RaidSkill } from './game/dungeon/raid-board';
 
 export function hudButton(action: string, label: string, glyph: string, attrs = '') {
   return raidButton(action, `<span class="raid-hud-glyph" aria-hidden="true">${glyph}</span><span class="raid-hud-label">${label}</span>`,
@@ -28,7 +30,7 @@ export function partyHudMarkup(run: DungeonRun) {
       <div class="raid-vital-main">
         <div class="raid-vital-name"><strong>${sailorFor(fighter.crew).name}</strong><span class="raid-health-value"></span></div>
         <progress class="raid-health-meter" aria-label="체력" max="${fighter.maxHp}" value="${fighter.hp}"></progress>
-        <div class="raid-vital-status"><span class="raid-protection"></span><span class="raid-conditions"></span></div>
+        <div class="raid-vital-status"><span class="raid-protection">${pixelIcon('shield')} <span></span></span><span class="raid-conditions"></span></div>
       </div>
       <div class="raid-hud-skills" aria-label="장착 스킬과 쿨타임">${skillSlots(run, fighter)}</div>
     </section>`).join('')}</div>`;
@@ -49,7 +51,7 @@ export function updatePartyHud(host: HTMLElement, run: DungeonRun) {
     const shield = card.querySelector<HTMLElement>('.raid-protection')!;
     shield.hidden = fighter.shield <= 0;
     shield.setAttribute('aria-label', `보호막 ${fighter.shield}`);
-    setText(shield, `⬟ ${fighter.shield}`);
+    setText(shield.querySelector('span:last-child')!, String(fighter.shield));
     const labels = Object.keys(fighter.statuses).map((status) => statusNames[status as keyof typeof statusNames]).filter(Boolean);
     setText(card.querySelector('.raid-conditions')!, fighter.hp <= 0 ? '쓰러짐' : labels.join(' · '));
     card.dataset.down = String(fighter.hp <= 0);
@@ -68,14 +70,9 @@ export function updatePartyHud(host: HTMLElement, run: DungeonRun) {
 
 export function rewardCards(ids: readonly RaidSkill[]) {
   return `<div class="raid-reward-content">
-    <header><span class="raid-reward-emblem" aria-hidden="true">✦</span><h2 id="dungeon-reward-title">전리품 선택</h2></header>
+    <header><span class="raid-reward-emblem" aria-hidden="true">${pixelIcon('chest')}</span><h2 id="dungeon-reward-title">전리품 선택</h2></header>
     <div class="raid-reward-cards" style="--reward-count:${ids.length}">
-      ${ids.map((id) => {
-        const skill = skillFor(id);
-        return raidButton(`reward-${id}`, `<span class="raid-reward-role">${jobMark(skill.crew)} ${jobs[skill.crew].job}</span>
-          ${skillIcon(id)}<strong>${skill.name}</strong><small>${skill.sp} SP · ${skill.cooldown}초</small><span class="raid-reward-description">${skill.description}</span>`,
-        `class="raid-reward-card" data-job="${skill.crew}"`);
-      }).join('')}
+      ${ids.map((id, index) => gameCard(`reward-${id}`, id, { index, note: skillFor(id).description })).join('')}
     </div>
     ${raidButton('reward-later', '나중에', 'class="raid-quiet"')}
   </div>`;

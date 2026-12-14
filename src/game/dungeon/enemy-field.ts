@@ -83,7 +83,7 @@ export function moveEnemies(run: DungeonRun, grid: EnemyGrid) {
     if (enemy.hp <= 0) continue;
     expireStatuses(enemy, run.tick);
     if (enemy.statuses.burn && run.tick >= enemy.burnReady) {
-      hit(run, 'enemy', enemy, 7, 'fire');
+      hit(run, 'enemy', enemy, 7, 'fire', true);
       enemy.burnReady = run.tick + ticksFor(.46);
     }
     if (enemy.hp <= 0 || enemy.statuses.root) continue;

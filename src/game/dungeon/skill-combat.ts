@@ -166,7 +166,7 @@ function castRaidSkill(run: DungeonRun, grid: EnemyGrid, caster: Fighter, id: Ra
       run.projectiles.push({ id: ++run.serial, ...capturePoint(caster), origin: capturePoint(caster), target: target.slot,
         dx: (target.x - caster.x) / distance, dy: (target.y - caster.y) / distance, speed: .63, radius: .032,
         damage, element, owner: caster.crew, ends: run.tick + ticksFor(1.65), kind: 'homing',
-        splash: id === 'cannon' ? radius : undefined, hit: new Set() });
+        sourceSkill: id, splash: id === 'cannon' ? radius : undefined, hit: new Set() });
     } else if (skill.effect === 'blast') {
       grid.forNearby(target, radius, (enemy) => strike(run, enemy, damage, element, undefined, .013));
       effect(run, 'boss', caster, target, radius, .42, element);
@@ -176,7 +176,7 @@ function castRaidSkill(run: DungeonRun, grid: EnemyGrid, caster: Fighter, id: Ra
     }
   }
   const motion = skill.effect === 'slash' || skill.effect === 'blast' ? 'attack' : 'cast';
-  run.events.push({ side: 'party', slot: caster.slot, kind: 'skill', element, label: skill.name, motion });
+  run.events.push({ side: 'party', slot: caster.slot, kind: 'skill', element, label: skill.name, motion, skill: id });
   effect(run, 'field', caster, caster, .04, .45, undefined, caster.crew);
   if (!board.revealed.includes(id)) {
     board.revealed.push(id);

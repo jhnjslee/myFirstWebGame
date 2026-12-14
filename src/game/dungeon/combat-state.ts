@@ -2,7 +2,7 @@ import type { Board, CardId, Element, RecipeId, Skill, Stock } from './cards';
 import type { CrewId, EnemyId, EnemyStats } from './chapter';
 import type { FieldPoint } from './formation';
 import type { Spawn, Wave } from './waves';
-import type { RaidBoard } from './raid-board';
+import type { RaidBoard, RaidSkill } from './raid-board';
 
 export const dungeonStepSeconds = .05;
 export const ticksFor = (seconds: number) => Math.max(1, Math.round(seconds / dungeonStepSeconds));
@@ -66,6 +66,7 @@ export interface Projectile extends FieldPoint {
   damage: number;
   element: Element;
   owner: CrewId;
+  sourceSkill?: RaidSkill;
   ends: number;
   kind: 'homing' | 'pierce';
   status?: Status;
@@ -93,6 +94,11 @@ export interface CombatEvent {
   element?: Element;
   label?: string;
   motion?: 'attack' | 'cast';
+  skill?: RaidSkill;
+  point?: FieldPoint;
+  blocked?: number;
+  defeated?: boolean;
+  periodic?: boolean;
 }
 
 export interface DungeonRun {
@@ -129,14 +135,15 @@ export function statusLabels(unit: Unit) {
     ...Object.keys(unit.statuses).map((key) => statusNames[key as Status])];
 }
 
-export function hit(run: DungeonRun, side: CombatEvent['side'], target: Unit, incoming: number, element?: Element) {
+export function hit(run: DungeonRun, side: CombatEvent['side'], target: Unit, incoming: number, element?: Element, periodic = false) {
   const damage = Math.max(1, Math.round(incoming) - target.armor);
   const blocked = Math.min(target.shield, damage);
   const amount = Math.min(target.hp, damage - blocked);
   target.shield -= blocked;
   target.hp -= amount;
   if (side === 'enemy') (target as Opponent).hitUntil = run.tick + ticksFor(.55);
-  run.events.push({ side, slot: target.slot, kind: 'damage', amount, element });
+  run.events.push({ side, slot: target.slot, kind: 'damage', amount, element, point: capturePoint(target),
+    blocked, defeated: target.hp <= 0, periodic });
 }
 
 export function effect(run: DungeonRun, kind: AttackEffect['kind'], from: FieldPoint, to: FieldPoint, radius: number, seconds: number, element?: Element, crew?: CrewId) {
