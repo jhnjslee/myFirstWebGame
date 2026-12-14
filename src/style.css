@@ -201,6 +201,11 @@ body[data-page="home"] .masthead { pointer-events: none; filter: drop-shadow(0 1
 @media (hover: hover) {
   .facility-guide:hover { opacity: 1; color: #fff2cd; }
 }
+.home-test-label {
+  position: absolute; z-index: 2; pointer-events: none;
+  left: max(.65rem, env(safe-area-inset-left)); bottom: max(.65rem, env(safe-area-inset-bottom));
+  padding: .25rem .6rem; background: #15100cd9; color: var(--gold);
+}
 .deck-back {
   position: absolute; z-index: 2; top: max(.45rem, env(safe-area-inset-top)); left: max(.45rem, env(safe-area-inset-left));
   display: grid; place-items: center; padding: 0 0 .16rem; width: 44px; height: 44px;
