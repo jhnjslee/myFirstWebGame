@@ -48,7 +48,9 @@ Asset type: transparent 4-column by 4-row cutout sprite atlas for a playable ori
 
 > Use case: stylized-concept. Create an original 16:9 full-bleed pixel-art pirate game menu backdrop, no interface and no text. View from a high bluff overlooking a Caribbean-inspired rocky harbor at dusk: silhouetted palms and dock lanterns at the far left, an original dark three-masted ship with crimson sails and a tiny rose emblem in the right third, teal waves, a band of muted amber light at the horizon, and volcanic cliffs in shadow. Keep the center from top through bottom comparatively dark and quiet so a centered game emblem and a stack of real HTML buttons can be placed on top. Deep indigo and marine teal, garnet accents, old gold highlights. Refined 32-bit pixel art with clearly visible hand-placed clusters, crisp stepped contours, and atmospheric layers. Distinct original landscape, no characters, no existing game artwork, no logos, no type, no borders, no watermark.
 
-타이틀, 세로 메뉴, 주요 화면 제목에는 YoonDesign의 East Sea Dokdo 표시용 서체를 사용한다. 현재 문구에 필요한 글자를 담은 공식 WOFF2를 `src/assets/east-sea-dokdo-title.woff2`에 두었다. 표시용 글자를 추가하려면 Google Fonts의 `text` 범위를 갱신한다. 라이선스는 [배포 파일](../public/licenses/east-sea-dokdo.txt)에 포함된다. [서체 정보](https://fonts.google.com/specimen/East+Sea+Dokdo)
+타이틀 안내, 갑판 시설 이름, 메뉴와 던전 제목, 주요 버튼에는 던파 비트비트체 v2를 사용한다. 사용자가 내려받은 [원본 OTF](../src/assets/DNFBitBitv2.otf)를 수정 없이 함께 배포한다. 저작권은 © 2023 NEOPLE Inc.에 있다. 무료 배포와 상업적 사용이 가능하며 파일의 임의 수정과 글꼴 자체의 유료 판매는 제한된다. 제작자 화면에 저작권과 출처를 표시한다. [네오플 글꼴 라이선스](https://df.nexon.com/data/font/dnfbitbitv2)
+
+East Sea Dokdo는 표시용 대체 글꼴이다. 라이선스는 [배포 파일](../public/licenses/east-sea-dokdo.txt)에 포함된다. [서체 정보](https://fonts.google.com/specimen/East+Sea+Dokdo)
 
 ## 메뉴 목재 질감
 

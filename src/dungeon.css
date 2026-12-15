@@ -130,6 +130,7 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
 .raid-shell button:focus-visible { outline-offset: 2px; }
 .raid-shell button:not(:disabled):is(:hover,[aria-pressed="true"]) { border-color: var(--job-accent); background: linear-gradient(150deg, var(--job-dark, #504034), #241c21); }
 .raid-shell .raid-primary {
+  font-family: var(--display-font, inherit);
   min-height: 44px;
   padding-inline: 1rem;
   border: 1px solid #d4a66d;

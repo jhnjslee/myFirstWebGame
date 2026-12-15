@@ -1,4 +1,12 @@
 @font-face {
+  font-family: "DNF Bit Bit v2";
+  src: url('./assets/DNFBitBitv2.otf') format('opentype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "East Sea Dokdo";
   src: url('./assets/east-sea-dokdo-title.woff2') format('woff2');
   font-style: normal;
@@ -17,7 +25,7 @@
   --gold: #ecc582;
   --deck-wood: url('./assets/deck-timber.webp');
   --deck-shade: linear-gradient(115deg, #2718109e, #20130ec7);
-  --display-font: "East Sea Dokdo", "Nanum Myeongjo", Georgia, serif;
+  --display-font: "DNF Bit Bit v2", "East Sea Dokdo", "Nanum Myeongjo", Georgia, serif;
   font-synthesis: none;
 }
 
@@ -129,6 +137,7 @@ body[data-page="title"] .title-touch { animation: title-touch-breathe 3.8s ease-
 }
 .title-start:focus-visible { outline-offset: -5px; }
 .title-start .title-touch { display: none; }
+.title-touch, .title-sound { font-family: var(--display-font); }
 
 body[data-page="home"] { overflow: hidden; min-width: 0; min-height: 0; }
 .ship-home {
@@ -163,7 +172,18 @@ body[data-page="home"] .masthead { pointer-events: none; filter: drop-shadow(0 1
   border: 1px solid #d6b88655; border-radius: 4px; background: #211a18db;
   color: #f1e0c3; font-size: clamp(.58rem, 1.38cqw, .98rem); font-weight: 800; white-space: nowrap;
 }
-.facility-guide-icon { color: #d8bb83; }
+.facility-guide-icon { flex: none; color: #d8bb83; }
+.facility-guide span:last-child {
+  min-width: 0;
+  font-family: var(--display-font);
+  line-height: 1.12;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .facility-guide { min-height: 32px; gap: .15em; padding-inline: 2px; }
+  .facility-guide-icon { font-size: .85em; }
+}
 .facility-guide[data-nearby="true"] {
   border-color: #ffd774; box-shadow: 0 0 12px #efb24d85;
 }
