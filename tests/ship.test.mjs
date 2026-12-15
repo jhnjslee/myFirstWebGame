@@ -14,7 +14,7 @@ const { moveOnShip, nearbyStation, rooms, routeOnShip, routeToRoom, shipStart, s
 const { createShipNavigation, validateLobbyRoutes } = await vite.ssrLoadModule('/src/game/ship.ts');
 const { lobbyDefaults, validateLobby } = await vite.ssrLoadModule('/src/lobby/config.ts');
 const { createLobbyCat } = await vite.ssrLoadModule('/src/lobby/cat.ts');
-const { sampleEnvironment } = await vite.ssrLoadModule('/src/lobby/geometry.ts');
+const { insidePolygon, sampleEnvironment } = await vite.ssrLoadModule('/src/lobby/geometry.ts');
 
 test('the captain can walk from the entry and between every deck station', () => {
   for (const seconds of [1 / 30, 1 / 60, 1 / 120]) {
@@ -37,16 +37,25 @@ test('the captain can walk from the entry and between every deck station', () =>
 });
 
 test('the lower deck stops direct movement into the furniture and supports walking upstairs', () => {
-  const player = { ...shipStart };
+  const start = rooms.find(({ destination }) => destination === 'equipment').station;
+  const player = { ...start };
+  const blocked = { x: start.x, y: start.y - 65 };
   for (let step = 0; step < 60; step++) moveOnShip(player, { x: 0, y: -1 }, 1 / 60);
-  assert.ok(player.y >= 580 && player.y < shipStart.y);
-  assert.equal(walkableOnShip(850, 540), false);
-  assert.equal(walkableOnShip(1050, 640), false);
-  const upperDeck = { x: 300, y: 303 };
+  assert.ok(player.y > blocked.y && player.y <= start.y);
+  assert.equal(walkableOnShip(blocked.x, blocked.y), false);
+  const upperDeck = rooms.find(({ destination }) => destination === 'stages').station;
   const path = routeOnShip(player, upperDeck);
-  assert.ok(path.some(({ x, y }) => x < 145 && y > 322 && y < 569));
   assert.deepEqual(path.at(-1), upperDeck);
-  assert.deepEqual(routeOnShip(player, { x: 850, y: 540 }), []);
+  assert.deepEqual(routeOnShip(player, blocked), []);
+  let reachedStairs = false;
+  for (const waypoint of path) {
+    for (let frame = 0; frame < 600; frame++) {
+      if (stepOnShipRoute(player, waypoint, 1 / 60)) break;
+      if (!lobbyDefaults.navigation.floors.some(floor => insidePolygon(player, floor.points))) reachedStairs = true;
+    }
+    assert.deepEqual(player, waypoint);
+  }
+  assert.ok(reachedStairs);
 });
 
 test('lobby editor validates the shared settings and keeps draft obstacles isolated', () => {
@@ -54,8 +63,12 @@ test('lobby editor validates the shared settings and keeps draft obstacles isola
   assert.deepEqual(validateLobby(draft), []);
   assert.deepEqual(validateLobbyRoutes(draft), []);
   assert.equal(draft.layers.find(layer => layer.id === '03_balcony').enabled, false);
+  const { x, y } = shipStart;
   draft.navigation.blocked.push({
-    id: 'test-obstacle', floor: 1, points: [{ x: 835, y: 570 }, { x: 865, y: 570 }, { x: 865, y: 603 }, { x: 835, y: 603 }],
+    id: 'test-obstacle', floor: 1, points: [
+      { x: x - 15, y: y - 15 }, { x: x + 15, y: y - 15 },
+      { x: x + 15, y: y + 15 }, { x: x - 15, y: y + 15 },
+    ],
   });
   assert.equal(createShipNavigation(draft).walkableOnShip(shipStart.x, shipStart.y), false);
   assert.equal(walkableOnShip(shipStart.x, shipStart.y), true);
