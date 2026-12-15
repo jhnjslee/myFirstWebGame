@@ -10,7 +10,7 @@ const vite = await createServer({
 after(() => vite.close());
 const path = '/src/game/dungeon/';
 const { createExpedition, setCrew, equipExpeditionCard, reinforceExpeditionCard, readyExpedition,
-  enterExpeditionRoom, nextExpeditionWave, tickExpedition, expeditionStep, claimExpeditionCard, buyExpeditionCard,
+  enterExpeditionRoom, nextExpeditionWave, tickExpedition, expeditionStep, isBossWave, claimExpeditionCard, buyExpeditionCard,
   drawExpeditionCard, advanceExpedition, growCrew } = await vite.ssrLoadModule(path + 'expedition.ts');
 const { resolveSkill, buildWithCard, cardOptions, spareCards } = await vite.ssrLoadModule(path + 'expedition-build.ts');
 const { freshGrowth, normalizeGrowth, freePoints } = await vite.ssrLoadModule(path + 'expedition-growth.ts');
@@ -207,12 +207,14 @@ test('room rewards are mandatory, shops spend gold once, and rest permits revivi
   readyExpedition(run);
   enterExpeditionRoom(run);
   fight(run);
-  assert.equal(run.reward.length, 3);
+  assert.equal(run.reward.length, 6);
+  assert.equal(run.rewardPicks, 1);
   assert.equal(advanceExpedition(run), false);
   const reward = run.reward[0];
   const initial = run.inventory.copies[reward] ?? 0;
-  assert.equal(claimExpeditionCard(run, reward), true);
-  assert.equal(claimExpeditionCard(run, reward), false);
+  assert.equal(claimExpeditionCard(run, 0), reward);
+  assert.equal(claimExpeditionCard(run, 0), undefined);
+  assert.equal(claimExpeditionCard(run, 1), undefined);
   assert.equal(run.inventory.copies[reward], initial + 1);
   const offer = run.offers[0];
   assert.equal(buyExpeditionCard(run, offer), false);
@@ -246,7 +248,16 @@ test('campaign can clear all seven rooms, reset wave cooldowns, and persist earn
       if (run.phase === 'between-waves') assert.equal(nextExpeditionWave(run), true);
     }
     if ([0, 1, 5, 6].includes(stage)) assert.ok((run.combatTicks - started) * expeditionStep >= 60, `room ${stage + 1} supplies a minute of action`);
-    if (run.reward.length) assert.equal(claimExpeditionCard(run, run.reward[0]), true);
+    if (run.reward.length) {
+      const count = isBossWave(run.room, run.wave) ? 3 : 1;
+      assert.equal(run.reward.length, 6);
+      assert.equal(run.rewardPicks, count);
+      for (let card = 0; card < count; card++) {
+        assert.equal(advanceExpedition(run), false);
+        assert.equal(claimExpeditionCard(run, card), run.reward[card]);
+        assert.equal(claimExpeditionCard(run, card), undefined);
+      }
+    }
     assert.equal(advanceExpedition(run), true);
   }
   assert.ok(waves >= 14);

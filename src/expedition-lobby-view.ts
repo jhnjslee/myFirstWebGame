@@ -2,6 +2,7 @@ import prison from './assets/dungeon-rpg/backgrounds/stage-01/prison-corridor.pn
 import { enemyArtUrl, sailorFor } from './dungeon-arena';
 import { cardKind, gameCard } from './dungeon-card-view';
 import { portrait, skillDetails, slotKey } from './dungeon-expedition-view';
+import { growthDetails, growthMap } from './expedition-growth-view';
 import { heroIllustration } from './dungeon-hero-art';
 import { pixelIcon, type DungeonIcon } from './dungeon-icons';
 import { jobMark, raidButton, skillIcon } from './dungeon-raid-view';
@@ -10,7 +11,7 @@ import { expeditionBalance } from './game/dungeon/expedition-balance';
 import { buildWithCard, cardOptions, characterStats, equippedCard, resolveSkill, spareCards, upgradeCost,
   type CharacterBuild, type LoadoutSlot } from './game/dungeon/expedition-build';
 import { cardFor, cardIds, expeditionJobs, type CardId, type Weapon } from './game/dungeon/expedition-cards';
-import { crewLevel, freePoints, growthStats, growthTrees, type ExpeditionGrowth } from './game/dungeon/expedition-growth';
+import { crewLevel, freePoints, type ExpeditionGrowth } from './game/dungeon/expedition-growth';
 import { cardForJob, expeditionLedgerBalance, type CardKind, type ExpeditionProfile } from './game/dungeon/expedition-profile';
 import { expeditionStep, roomWaves } from './game/dungeon/expedition';
 
@@ -105,13 +106,12 @@ function crewArt(crew: CrewId, build: CharacterBuild, growth: ExpeditionGrowth, 
 }
 
 export function crewView(profile: ExpeditionProfile, growth: ExpeditionGrowth, state: VoyageSelection) {
-  const { crew, slot, card, preset, preview } = state;
+  const { crew, slot, preset, preview } = state;
   const build = profile.builds[crew];
   const current = slot && equippedCard(build, slot);
   const options = slot ? cardOptions(profile.builds, profile.inventory, crew, slot) : [];
-  const staged = slot && card && options.includes(card) ? buildWithCard(build, slot, card) : build;
   const example = slot && slot.kind !== 'trait' ? slot.index : preview;
-  const resolved = example !== undefined ? resolveSkill(staged, example, profile.inventory, growth[crew]) : null;
+  const resolved = example !== undefined ? resolveSkill(build, example, profile.inventory, growth[crew]) : null;
   const buildSlot = (target: LoadoutSlot) => {
     const id = equippedCard(build, target);
     return raidButton(`slot-${slotKey(target)}`,
@@ -130,11 +130,10 @@ export function crewView(profile: ExpeditionProfile, growth: ExpeditionGrowth, s
       <h3>특성</h3><div class="voy-traits">${[0, 1, 2].map((index) => buildSlot({ kind: 'trait', index })).join('')}</div>
       ${slot ? `<section class="voy-card-pick"><h3>${slot.index + 1}번 ${traitKind(slot.kind)}</h3>
         ${options.length ? `<div class="raid-deck" aria-label="장착 가능한 카드">${options.map((id, index) => gameCard(`pick-${id}`, id,
-          { index, selected: id === card, count: spareCards(profile.inventory, profile.builds, id), rank: profile.inventory.upgrades[id] })).join('')}</div>` :
+          { index, count: spareCards(profile.inventory, profile.builds, id), rank: profile.inventory.upgrades[id] })).join('')}</div>` :
             '<p class="voy-muted">장착 가능한 카드가 없습니다.</p>'}
-        ${resolved ? skillDetails(resolved) : card ? `<p>${cardFor(card).detail}</p>` : current ? `<p>${cardFor(current).detail}</p>` : ''}
-        <div class="voy-inline-actions">${card && options.includes(card) ? raidButton('equip', '장착', 'class="raid-primary"') : ''}
-          ${current ? raidButton('unequip', '해제') : ''}</div></section>` : skillDetails(resolved)}
+        ${resolved ? skillDetails(resolved) : current ? `<p>${cardFor(current).detail}</p>` : ''}
+        ${current ? raidButton('unequip', '해제') : ''}</section>` : skillDetails(resolved)}
     </section>
     <footer class="voy-local-actions voy-preset"><span>프리셋</span>${[0, 1, 2].map((index) => raidButton(`preset-${index}`, String(index + 1),
       `${active(preset === index)} title="${profile.presets[crew]?.[index] ? '저장됨' : '비어 있음'}"`)).join('')}
@@ -142,36 +141,15 @@ export function crewView(profile: ExpeditionProfile, growth: ExpeditionGrowth, s
       ${raidButton('view-growth', `${pixelIcon('star')} 성장`)}</footer></div>`;
 }
 
-const percentStat = (stat: string) => !['hp', 'armor', 'attack', 'pierce', 'extra'].includes(stat);
-const formattedGrowth = (stat: string, value: number) => {
-  const sign = stat === 'cooldown' && value ? '−' : '+';
-  return sign + (percentStat(stat) ? `${Math.round(value * 100)}%` : String(value));
-};
 export function growthView(profile: ExpeditionProfile, growth: ExpeditionGrowth, state: VoyageSelection) {
-  const { crew, node } = state;
+  const { crew, node = 'vitality' } = state;
   const current = growth[crew];
-  const branches = growthTrees[crew];
-  const selected = branches.flatMap(({ nodes }) => nodes).find(({ id }) => id === node);
-  const points = freePoints(current);
-  const unlocked = Boolean(selected && current.nodes.includes(selected.id));
-  const prereq = selected?.requires && branches.flatMap(({ nodes }) => nodes).find(({ id }) => id === selected.requires);
-  const available = points > 0 && (!prereq || current.nodes.includes(prereq.id));
-  const total = selected ? growthStats(crew, current, selected.effect.scope)[selected.effect.stat] : 0;
   return `<div class="voy-main-layout voy-growth">
-    <header class="voy-growth-header">${crewList(crew, growth)}<b>${pixelIcon('star')} ${points} 포인트</b></header>
+    <header class="voy-growth-header">${crewList(crew, growth)}<b>${pixelIcon('star')} ${freePoints(current)} 포인트</b></header>
     ${crewArt(crew, profile.builds[crew], growth, profile)}
-    <section class="voy-tree voy-scroll" aria-label="성장 노드">${branches.map(({ label, nodes }) => `<div class="voy-tree-branch"><h3>${label}</h3>
-      ${nodes.map(({ id, label, requires }) => {
-        const unlocked = current.nodes.includes(id);
-        const available = !requires || current.nodes.includes(requires);
-        return raidButton(`node-${id}`, `${pixelIcon(unlocked ? 'check' : 'star')} <span>${label}</span>`,
-          `data-node="${unlocked ? 'unlocked' : available && points ? 'ready' : 'locked'}" ${active(id === node)}`);
-      }).join('')}</div>`).join('')}</section>
-    <section class="voy-scroll voy-node-detail">${selected ? `<h2>${selected.label}</h2><p>${selected.effect.scope ? weapons[selected.effect.scope] : '공통'} · ${unlocked ? '활성화됨' : '1 포인트'}</p>
-      <p class="voy-delta">${formattedGrowth(selected.effect.stat, total)} ${unlocked ? '' : `→ ${formattedGrowth(selected.effect.stat, total + selected.effect.value)}`}</p>
-      ${prereq ? `<small>연결 · ${prereq.label}</small>` : ''}` : '<h2>성장 경로</h2><p class="voy-muted">노드를 선택해 효과를 확인하세요.</p>'}</section>
-    <footer class="voy-local-actions">${selected && !unlocked ? raidButton('unlock', '활성화 · 1 포인트', `class="raid-primary" ${available ? '' : 'disabled'}`) : ''}
-      ${raidButton('view-crew', '선원 편성')}</footer></div>`;
+    <section class="voy-growth-map voy-scroll" aria-label="성장 노드">${growthMap(crew, current, node)}</section>
+    <section class="voy-scroll voy-node-detail">${growthDetails(crew, current, node, 'unlock')}</section>
+    <footer class="voy-local-actions">${raidButton('view-crew', '선원 편성')}</footer></div>`;
 }
 
 function filteredCards(profile: ExpeditionProfile, state: VoyageSelection) {

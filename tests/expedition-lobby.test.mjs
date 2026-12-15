@@ -15,7 +15,7 @@ const { resolveSkill, upgradeCard } = await load('expedition-build');
 
 const slot = (kind, index = 0) => ({ kind, index });
 const rng = () => .18;
-const record = (profile, id, run, reward) => recordVoyage(profile, id, profile.active?.revision ?? 0, run, reward);
+const record = (profile, id, run) => recordVoyage(profile, id, profile.active?.revision ?? 0, run);
 
 test('permanent ship builds preview the exact skill carried into a new expedition', () => {
   const profile = freshExpeditionProfile();
@@ -105,16 +105,62 @@ test('finished waves settle once and stale tabs cannot award the same expedition
   const duplicate = structuredClone(run);
   const card = run.reward[0];
   const before = profile.inventory.copies[card] ?? 0;
-  assert.equal(claimExpeditionCard(run, card), true);
-  assert.equal(record(profile, 'voyage', run, card), true);
+  assert.equal(claimExpeditionCard(run, 0), card);
+  assert.equal(record(profile, 'voyage', run), true);
   assert.equal(profile.inventory.copies[card], before + 1);
   assert.equal(recordVoyage(profile, 'voyage', old, duplicate), false);
-  assert.equal(record(profile, 'voyage', run, card), true);
+  assert.equal(record(profile, 'voyage', run), true);
   assert.equal(profile.inventory.copies[card], before + 1);
   assert.equal(profile.seals, seals);
   assert.equal(advanceExpedition(run), true);
   assert.equal(record(profile, 'voyage', run), true);
   assert.equal(profile.active.checkpoint.room, 1);
+});
+
+test('saved boss rewards stay face down until selected, and each flip persists and pays once', () => {
+  const profile = freshExpeditionProfile();
+  const run = createExpedition(freshGrowth(), profile);
+  assert.ok(record(profile, 'boss-voyage', run));
+  run.room = 6;
+  run.wave = 1;
+  run.phase = 'won-room';
+  run.reward = ['slash', 'repeat', 'ember', 'shot', 'tide', 'ward'];
+  run.rewardPicks = 3;
+  assert.ok(record(profile, 'boss-voyage', run));
+  const starting = { ...profile.inventory.copies };
+  assert.equal(claimExpeditionCard(run, 4), 'tide');
+  assert.ok(record(profile, 'boss-voyage', run));
+  const saved = normalizeExpeditionProfile(JSON.parse(JSON.stringify(profile)));
+  const resumed = restoreExpedition(saved.active.checkpoint, freshGrowth());
+  assert.deepEqual(resumed.rewardRevealed, [4]);
+  assert.equal(resumed.rewardPicks, 2);
+  assert.equal(claimExpeditionCard(resumed, 4), undefined);
+  assert.equal(claimExpeditionCard(resumed, 1), 'repeat');
+  assert.ok(record(saved, 'boss-voyage', resumed));
+  assert.equal(advanceExpedition(resumed), false);
+  assert.equal(claimExpeditionCard(resumed, 0), 'slash');
+  assert.ok(record(saved, 'boss-voyage', resumed));
+  for (const id of ['tide', 'repeat', 'slash']) assert.equal(saved.inventory.copies[id], starting[id] + 1);
+  assert.equal(saved.inventory.copies.shot, starting.shot);
+  assert.ok(advanceExpedition(resumed));
+  assert.equal(resumed.phase, 'cleared');
+});
+
+test('a legacy pending reward adds missing cards without removing its saved choices', () => {
+  const profile = freshExpeditionProfile();
+  const run = createExpedition(freshGrowth(), profile);
+  record(profile, 'legacy', run);
+  run.phase = 'won-room';
+  run.reward = ['shot', 'gale', 'ember'];
+  record(profile, 'legacy', run);
+  const checkpoint = profile.active.checkpoint;
+  delete checkpoint.rewardPicks;
+  delete checkpoint.rewardRevealed;
+  const saved = normalizeExpeditionProfile(profile).active.checkpoint;
+  assert.deepEqual(saved.reward.slice(0, 3), run.reward);
+  assert.equal(saved.reward.length, 6);
+  assert.equal(saved.rewardPicks, 1);
+  assert.deepEqual(saved.rewardRevealed, []);
 });
 
 test('normalization preserves valid older expedition records and rejects corrupted cards', () => {

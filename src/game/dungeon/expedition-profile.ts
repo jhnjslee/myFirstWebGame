@@ -1,7 +1,8 @@
 import { crewIds, enemies, rooms, type CrewId, type EnemyId } from './chapter';
+import { expeditionBalance } from './expedition-balance';
 import { buildWithCard, equipIssue, equippedCard, newBuilds, newInventory, resolveSkill, type Builds, type CharacterBuild, type Inventory, type LoadoutSlot } from './expedition-build';
 import { cardFor, cardIds, isExpeditionCard, startingCards, type BaseId, type CardId, type LinkId } from './expedition-cards';
-import { done, expeditionCheckpoint, roomWaves, type ExpeditionCheckpoint } from './expedition';
+import { done, expeditionCheckpoint, isBossWave, rewardPool, roomWaves, type ExpeditionCheckpoint } from './expedition';
 import type { ExpeditionGrowth } from './expedition-growth';
 import type { ExpeditionRun } from './expedition-state';
 
@@ -131,9 +132,17 @@ function cleanCheckpoint(value: unknown): ActiveVoyage | undefined {
   const stats = asObject(saved.stats);
   const paid = Array.isArray(active.paidRooms) ? [...new Set(active.paidRooms.filter((id): id is number =>
     Number.isInteger(id) && id >= 0 && id < rooms.length))] : [];
+  const reward = cardList(saved.reward).slice(0, expeditionBalance.reward.choices);
+  const pickLimit = isBossWave(room, wave) ? expeditionBalance.reward.bossPicks : expeditionBalance.reward.ordinaryPicks;
+  const revealed = Array.isArray(saved.rewardRevealed) ? [...new Set(saved.rewardRevealed.filter((index): index is number =>
+    Number.isInteger(index) && index >= 0 && index < reward.length))].slice(0, pickLimit) : [];
+  if (phase === 'won-room' && reward.length && typeof saved.rewardPicks !== 'number') {
+    reward.push(...rewardPool({ roster }).filter((id) => !reward.includes(id)).slice(0, expeditionBalance.reward.choices - reward.length));
+  }
+  const rewardPicks = phase === 'won-room' && reward.length ? Math.min(pickLimit, reward.length) - revealed.length : 0;
   return { id: active.id, revision: count(active.revision), paidRooms: paid,
     checkpoint: { phase, room, wave, roster, builds, inventory, vitals, stats: { seen: enemyList(stats.seen), kills: numberMap(enemyIds, stats.kills), casts: numberMap(crewIds, stats.casts) },
-      waveStartX: world(saved.waveStartX), combatTicks: count(saved.combatTicks), gold: count(saved.gold), reward: cardList(saved.reward), offers: cardList(saved.offers) } };
+      waveStartX: world(saved.waveStartX), combatTicks: count(saved.combatTicks), gold: count(saved.gold), reward, rewardPicks, rewardRevealed: revealed, offers: cardList(saved.offers) } };
 }
 
 export function normalizeExpeditionProfile(value: unknown): ExpeditionProfile {
@@ -274,13 +283,15 @@ export function exchangeTraining(profile: ExpeditionProfile, growth: ExpeditionG
   return true;
 }
 
-export function recordVoyage(profile: ExpeditionProfile, id: string, revision: number, run: ExpeditionRun, reward?: CardId) {
+export function recordVoyage(profile: ExpeditionProfile, id: string, revision: number, run: ExpeditionRun) {
   const previous = profile.active;
   if (previous && (previous.id !== id || previous.revision !== revision) || run.phase === 'fighting') return false;
   if (!previous && run.phase !== 'launch') return false;
-  if (reward && previous?.checkpoint.reward.includes(reward) && !run.reward.length) stockCard(profile, reward);
-
   const old = previous?.checkpoint;
+  if (old?.room === run.room) for (const index of run.rewardRevealed) {
+    const card = run.reward[index];
+    if (card && old.reward[index] === card && !old.rewardRevealed.includes(index)) stockCard(profile, card);
+  }
   const journal = profile.journal;
   for (const enemy of run.stats.seen) {
     if (!journal.seen.includes(enemy)) { journal.seen.push(enemy); journal.unread = true; }

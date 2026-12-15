@@ -24,12 +24,15 @@ const pressure = (health: number, speed: number, base: Wave): Wave => ({ ...base
 
 export const encounters: Record<string, readonly Wave[]> = {
   entrance: [
-    pressure(1.13, 1.05, along(.48, 9,
-      [0, ['recruit', 3], ['conscript', 1]], [7.5, ['recruit', 3], ['conscript', 1]],
-      [15, ['conscript', 2], ['recruit', 2]], [22.5, ['recruit', 3], ['shield', 1]],
-      [30, ['recruit', 2], ['conscript', 2]], [37.5, ['navy', 2], ['recruit', 2], ['rifle', 1]],
-      [45, ['recruit', 3], ['rifle', 2]], [52.5, ['conscript', 2], ['navy', 2], ['shield', 1]],
-      [60, ['navy', 2], ['heavy', 1], ['rifle', 1], ['conscript', 1]])),
+    pressure(1.13, 1.05, along(.62, 8,
+      [0, ['recruit', 2], ['conscript', 1]], [4, ['recruit', 2]],
+      [8, ['recruit', 2], ['conscript', 1]], [12, ['conscript', 2]],
+      [16, ['recruit', 2], ['conscript', 1]], [20, ['recruit', 2]],
+      [24, ['recruit', 1], ['shield', 1]], [28, ['conscript', 2], ['recruit', 1]],
+      [32, ['navy', 2]], [36, ['recruit', 2], ['rifle', 1]],
+      [40, ['navy', 2]], [44, ['recruit', 2], ['rifle', 1]],
+      [48, ['conscript', 2], ['rifle', 1]], [52, ['navy', 2], ['shield', 1]],
+      [56, ['conscript', 2], ['navy', 1]], [60, ['heavy', 1], ['rifle', 1], ['navy', 1]])),
   ],
   corridor: [
     wave(.33, 9, ['recruit', 10]),
@@ -45,18 +48,25 @@ export const encounters: Record<string, readonly Wave[]> = {
   ],
   ambush: [wave(.23, 14, ['navy', 8], ['conscript', 8], ['rifle', 3])],
   execution: [
-    pressure(1.37, 1.25, along(.49, 16,
-      [0, ['navy', 5]], [9, ['heavy', 2], ['support', 3]], [18, ['rifle', 3], ['navy', 4]],
-      [27, ['heavy', 3], ['conscript', 4]], [36, ['elite', 1], ['navy', 5]],
-      [45, ['shield', 3], ['rifle', 2]], [54, ['heavy', 3], ['navy', 4]], [60, ['elite', 1], ['navy', 3]])),
+    pressure(1.37, 1.25, along(.55, 16,
+      [0, ['navy', 5]], [5, ['heavy', 2], ['support', 2]], [10, ['rifle', 2], ['navy', 3]],
+      [15, ['heavy', 2], ['conscript', 3]], [20, ['elite', 1], ['navy', 2]], [25, ['shield', 2], ['rifle', 2]],
+      [30, ['heavy', 2], ['navy', 3]], [35, ['conscript', 3], ['rifle', 2]],
+      [40, ['shield', 2], ['navy', 3]], [45, ['rifle', 2], ['support', 2]],
+      [50, ['heavy', 2], ['navy', 3]], [55, ['shield', 2], ['conscript', 3]], [60, ['elite', 1], ['navy', 3]])),
   ],
   final: [
-    pressure(1.39, 1.35, along(.35, 18, [0, ['shield', 5], ['navy', 7]], [11, ['rifle', 3], ['navy', 5]],
-      [22, ['shield', 5], ['rifle', 4], ['support', 4]])),
-    { interval: .39, cap: 19, pressure: { health: 1.54, speed: 1.35 }, patrols: [
-      patrol([0, ['heavy', 3], ['navy', 6]]),
-      patrol([12, ['heavy', 3], ['elite', 2], ['navy', 8]]),
-      { seconds: 26, groups: [{ kind: 'jailer', count: 1, stats: { hp: 430, attackSeconds: 1.55 } }, { kind: 'heavy', count: 2 }, { kind: 'navy', count: 6 }] },
+    pressure(1.39, 1.35, along(.42, 18,
+      [0, ['shield', 3], ['navy', 5]], [5, ['navy', 4], ['rifle', 2]],
+      [10, ['navy', 4], ['shield', 3]], [15, ['rifle', 3], ['navy', 4]],
+      [21, ['shield', 4], ['support', 3]], [27, ['navy', 4], ['rifle', 3]])),
+    { interval: .42, cap: 19, pressure: { health: 1.54, speed: 1.35 }, patrols: [
+      patrol([0, ['heavy', 3], ['navy', 5]]),
+      patrol([5, ['navy', 4], ['rifle', 2]]),
+      patrol([10, ['heavy', 2], ['elite', 1], ['navy', 4]]),
+      patrol([15, ['elite', 1], ['navy', 4]]),
+      patrol([20, ['navy', 3], ['rifle', 3]]),
+      { seconds: 25, groups: [{ kind: 'jailer', count: 1, stats: { hp: 430, attackSeconds: 1.55 } }, { kind: 'heavy', count: 2 }, { kind: 'navy', count: 6 }] },
     ] },
   ],
 };

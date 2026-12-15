@@ -36,7 +36,7 @@ export function createCombatFeedback(root: HTMLElement, settings: DungeonFeelSet
 
   function play(run: ExpeditionRun, events: readonly CombatEvent[], camera: number) {
     const sounds = new Set<DungeonCue>();
-    const impact = run.effects.some(({ id, kind }) => id > effectSerial && kind === 'boss');
+    const impact = run.effects.some(({ id, kind, radius, weapon }) => id > effectSerial && (kind === 'boss' || kind === 'blast' && radius >= .095 && weapon !== 'gun'));
     for (const effect of run.effects) effectSerial = Math.max(effectSerial, effect.id);
     const boss = run.enemies.find(({ kind }) => kind === 'jailer');
     if (boss && bossSlot !== boss.slot) { bossSlot = boss.slot; sounds.add('wave'); }

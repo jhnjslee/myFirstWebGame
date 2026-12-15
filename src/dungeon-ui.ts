@@ -1,7 +1,7 @@
 import { battleLayers, loadDungeonArt } from './dungeon-arena';
 import { boxCenter, createCardEffects } from './dungeon-card-view';
 import { createCombatFeedback } from './dungeon-combat-feedback';
-import { contextMarkup, growthMarkup, iconButton, rosterMarkup, routeMarkup, skillDetails, slotKey, updateVitals, utilityMarkup,
+import { contextMarkup, growthMarkup, iconButton, rosterMarkup, routeMarkup, slotKey, updateVitals, utilityMarkup,
   type ExpeditionSelection } from './dungeon-expedition-view';
 import { dungeonFeel, readDungeonFeel, saveDungeonFeel } from './dungeon-feel';
 import { createHeroAnimator } from './dungeon-hero-motion';
@@ -120,7 +120,6 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       <aside id="dungeon-roster" class="exp-roster" aria-label="출전 선원"></aside>
       <aside id="dungeon-context" class="exp-context" aria-label="선원 편성" hidden></aside>
       <aside id="dungeon-utility" class="exp-utility" aria-label="던전 정보" hidden></aside>
-      <div id="dungeon-result-note" class="exp-result-note" hidden></div>
       <p id="dungeon-notice" class="exp-notice" role="status"></p>
       <footer id="dungeon-actions" class="exp-actions"></footer>
       <dialog id="dungeon-dialog" class="exp-dialog" aria-label="던전 메뉴"></dialog>
@@ -154,7 +153,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const dockEnd = (dock.offsetLeft + dock.offsetWidth - projection.left) / Math.max(1, projection.width);
     const living = run.party.filter(({ hp }) => hp > 0);
     const start = Math.min(lastLivingX(), ...living.map(({ x }) => x));
-    const clearance = Math.max(context.hidden ? .24 : .54, dockEnd + .07);
+    const clearance = Math.min(.70, Math.max(context.hidden ? .24 : .54, dockEnd + .07));
     return start - clearance;
   }
 
@@ -209,7 +208,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       controls = (room.kind === 'event' ? raidButton('skip-event', '지나가기') : '') + progress('start', labels[room.kind], disabled);
     } else if (run.phase === 'between-waves') controls = progress('next-wave', '다음 웨이브', disabled);
     else if (run.phase === 'won-room') {
-      controls = run.reward.length ? progress('view-reward', '보상 선택') :
+      controls = run.rewardPicks ? progress('view-reward', '보상 선택') :
         iconButton('shop', '보급 상점', 'bag') + progress('advance', run.room === rooms.length - 1 ? '항해 완료' : '다음 방');
     } else if (done(run)) {
       controls = raidButton('exit', '갑판으로') + progress('restart', '다시 출항');
@@ -221,32 +220,36 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const context = member('context');
     const utility = member('utility');
     const focus = document.activeElement instanceof HTMLElement && root.contains(document.activeElement) ? document.activeElement.dataset.raid : undefined;
-    const scroll = context.querySelector('.exp-context-body')?.scrollTop ?? 0;
-    const deckScroll = context.querySelector('.raid-deck')?.scrollLeft ?? 0;
+    const slotsScroll = context.querySelector('.exp-build-slots')?.scrollTop ?? 0;
+    const choicesScroll = context.querySelector('.exp-choice-body')?.scrollTop ?? 0;
     const utilityScroll = utility.querySelector('.raid-deck')?.scrollLeft ?? 0;
     const utilityBodyScroll = utility.querySelector('.exp-shop-body')?.scrollTop ?? 0;
-    const showContext = canOrganize(run) && Boolean(selection.crew || selection.recruit !== undefined);
-    context.hidden = !showContext;
-    context.innerHTML = showContext ? contextMarkup(run, selection, reveal) : '';
-    const body = context.querySelector('.exp-context-body');
-    const deck = context.querySelector('.raid-deck');
-    if (body && deck && reveal) context.querySelector('.exp-pick')?.scrollIntoView({ block: 'nearest' });
-    else if (body) body.scrollTop = scroll;
-    if (deck) deck.scrollLeft = deckScroll;
     utility.hidden = !selection.utility || combat();
+    utility.dataset.panel = selection.utility ?? '';
+    const showContext = canOrganize(run) && utility.hidden && Boolean(selection.crew || selection.recruit !== undefined);
+    context.hidden = !showContext;
+    context.dataset.layout = selection.crew && selection.recruit === undefined ? 'build' : 'crew';
+    context.innerHTML = showContext ? contextMarkup(run, selection, reveal) : '';
+    const slots = context.querySelector('.exp-build-slots');
+    const choices = context.querySelector('.exp-choice-body');
+    if (slots) slots.scrollTop = slotsScroll;
+    if (choices && !reveal) choices.scrollTop = choicesScroll;
     utility.innerHTML = utility.hidden ? '' : utilityMarkup(run, selection);
     const utilityDeck = utility.querySelector('.raid-deck');
     if (utilityDeck) utilityDeck.scrollLeft = utilityScroll;
     const utilityBody = utility.querySelector('.exp-shop-body');
     if (utilityBody) utilityBody.scrollTop = utilityBodyScroll;
-    if (focus && document.activeElement === document.body) root.querySelector<HTMLElement>(`[data-raid="${focus}"]`)?.focus({ preventScroll: true });
+    if (focus && document.activeElement === document.body) {
+      const fallback = selection.slot && focus.startsWith('card-') && context.querySelector<HTMLElement>(`[data-build-slot="${slotKey(selection.slot)}"]`);
+      (root.querySelector<HTMLElement>(`[data-raid="${focus}"]`) || fallback || undefined)?.focus({ preventScroll: true });
+    }
   }
 
-  function saveVoyage(reward?: CardId, discovered?: CrewId) {
+  function saveVoyage(discovered?: CrewId) {
     if (!voyageId || combat()) return;
     const profile = readExpeditionProfile();
     if (discovered) registerBuild(profile, run.builds[discovered], run.inventory, run.growth);
-    if (!recordVoyage(profile, voyageId, voyageRevision, run, reward)) {
+    if (!recordVoyage(profile, voyageId, voyageRevision, run)) {
       voyageId = undefined;
       notice('다른 탭의 최신 원정 기록이 유지됩니다.');
       return;
@@ -302,7 +305,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     if (events.length) feedback.play(run, events, camera);
     if (run.phase === 'won-room') {
       writeExpeditionGrowth(run.growth);
-      selection.utility = run.reward.length ? 'reward' : undefined;
+      selection.utility = run.rewardPicks ? 'reward' : undefined;
       cue('treasure');
     } else cue(run.phase === 'defeat' ? 'loss' : 'wave');
     paint();
@@ -322,7 +325,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   function begin(action: 'start' | 'skip-event' | 'next-wave') {
     const entered = action === 'next-wave' ? nextExpeditionWave(run) : enterExpeditionRoom(run, Math.random, action !== 'skip-event');
     if (!entered) return;
-    selection = { utility: run.reward.length ? 'reward' : undefined };
+    selection = { utility: run.rewardPicks ? 'reward' : undefined };
     paused = false;
     feedback.reset();
     if (combat()) {
@@ -359,7 +362,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       profile.active = undefined;
       writeExpeditionProfile(profile);
     }
-    selection = { utility: run.reward.length ? 'reward' : undefined };
+    selection = { utility: run.rewardPicks ? 'reward' : undefined };
     paused = false;
     speed = 1;
     camera = 0;
@@ -390,9 +393,9 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const origin = boxCenter(source);
     const issue = equipExpeditionCard(run, crew, slot, card);
     if (issue) { notice(issue); cue('fail'); cardEffects.flash(source, 'reject'); return; }
-    saveVoyage(undefined, crew);
+    saveVoyage(crew);
     selection.slot = slot;
-    selection.card = undefined;
+    selection.result = undefined;
     panel();
     const destination = member('context').querySelector(`[data-build-slot="${slotKey(slot)}"]`);
     if (card) {
@@ -400,7 +403,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       cardEffects.flash(destination, 'equip');
       cue('equip');
     } else if (previous) {
-      cardEffects.flight(previous, origin, boxCenter(member('context').querySelector('.raid-deck')), 'return', dungeonFeel.returnMs);
+      cardEffects.flight(previous, origin, boxCenter(member('context').querySelector('.exp-card-gallery')), 'return', dungeonFeel.returnMs);
       cue('undo');
     }
     const result = member('context').querySelector(`[data-result="${slot.index}"]`);
@@ -421,18 +424,20 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     dialog().showModal();
   }
 
-  const closeContext = () => { selection.crew = undefined; selection.recruit = undefined; selection.slot = undefined; selection.card = undefined; member('result-note').hidden = true; paint(); };
+  const closeContext = () => { selection.crew = undefined; selection.recruit = undefined; selection.slot = undefined; selection.result = undefined; paint(); };
   const selectUtility = (utility: ExpeditionSelection['utility']) => {
     selection.utility = selection.utility === utility ? undefined : utility;
     selection.offer = undefined;
+    selection.flippedReward = undefined;
     panel();
+    paintField();
   };
 
   root.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-raid]');
     if (!button || !active || button.disabled) return;
     const action = button.dataset.raid!;
-    const { crew, slot, card, offer } = selection;
+    const { crew, slot, offer } = selection;
     if (action === 'pause') pause();
     else if (action === 'speed') { speed = speed % 3 + 1; hud(); }
     else if (action === 'settings') settings();
@@ -472,48 +477,54 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       else if (setCrew(run, index, null)) { cue('undo'); closeContext(); }
     } else if (action === 'growth' && crew) {
       dialog().dataset.mode = 'growth';
-      dialog().innerHTML = growthMarkup(run, crew);
+      dialog().innerHTML = growthMarkup(run, crew, 'vitality');
       dialog().showModal();
-    } else if (action.startsWith('grow-') && crew && growCrew(run, crew, action.slice(5))) {
+    } else if (action.startsWith('node-') && crew && dialog().dataset.mode === 'growth') {
+      const id = action.slice(5);
+      const left = dialog().querySelector('.exp-growth-map')?.scrollLeft ?? 0;
+      dialog().innerHTML = growthMarkup(run, crew, id);
+      dialog().querySelector('.exp-growth-map')?.scrollTo({ left });
+      dialog().querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      cue('tap');
+    } else if (action.startsWith('unlock-') && crew && growCrew(run, crew, action.slice(7))) {
       writeExpeditionGrowth(run.growth);
-      dialog().innerHTML = growthMarkup(run, crew);
+      dialog().innerHTML = growthMarkup(run, crew, action.slice(7));
+      cardEffects.flash(dialog().querySelector('[aria-pressed="true"]'), 'result');
       cue('reveal');
       paint();
     } else if (action.startsWith('slot-') && crew) {
       const chosen = parseSlot(action.slice(5));
-      if (chosen && card && !equipIssue(run.builds, run.inventory, crew, chosen, card)) {
-        changeCard(crew, chosen, card, member('context').querySelector('.raid-game-card[aria-pressed="true"]'));
-      } else if (chosen) {
+      if (chosen) {
         selection.slot = chosen;
-        selection.card = undefined;
-        member('result-note').hidden = true;
+        selection.result = undefined;
         cue('deck');
         panel(true);
       }
     } else if (action.startsWith('result-') && crew) {
-      const note = member('result-note');
-      note.innerHTML = skillDetails(run.party.find((hero) => hero.crew === crew)?.skills[Number(action.slice(7))] ?? null);
-      note.hidden = !note.hidden || !note.innerHTML;
-    } else if (action.startsWith('card-') && isExpeditionCard(action.slice(5))) {
-      selection.card = action.slice(5) as CardId;
-      cue('grab');
-      panel();
-    } else if (action === 'equip' && crew && slot && card) {
-      changeCard(crew, slot, card, member('context').querySelector('.raid-game-card[aria-pressed="true"]'));
+      selection.result = Number(action.slice(7));
+      selection.slot = undefined;
+      panel(true);
+    } else if (action.startsWith('card-') && crew && slot) {
+      const id = action.slice(5);
+      if (isExpeditionCard(id)) changeCard(crew, slot, id, button);
     } else if (action === 'unequip' && crew && slot) {
       changeCard(crew, slot, null, member('context').querySelector(`[data-build-slot="${slotKey(slot)}"]`));
     } else if (action.startsWith('offer-') && isExpeditionCard(action.slice(6))) {
       selection.offer = action.slice(6) as CardId;
       cue('tap');
       panel();
-    } else if (action === 'claim' && offer && claimExpeditionCard(run, offer)) {
-      const origin = boxCenter(member('utility').querySelector('[aria-pressed="true"]'));
-      selection = {};
-      saveVoyage(offer);
-      paint();
-      cardEffects.flight(offer, origin, boxCenter(root.querySelector('[data-raid="pack"]')), 'reward', 260);
-      cue('treasure');
-      notice(`${cardFor(offer).name} 획득`);
+    } else if (action.startsWith('reward-')) {
+      const index = Number(action.slice(7));
+      const picked = claimExpeditionCard(run, index);
+      if (picked) {
+        selection.flippedReward = index;
+        paint();
+        if (document.activeElement === document.body) {
+          root.querySelector<HTMLElement>(run.rewardPicks ? '.exp-reward-back:not(:disabled)' : '[data-raid="advance"]')?.focus({ preventScroll: true });
+        }
+        cue('reveal');
+        notice(`${cardFor(picked).name} 획득`);
+      }
     } else if (action === 'buy' && offer && buyExpeditionCard(run, offer)) {
       selection.offer = undefined; cue('treasure'); notice(`${cardFor(offer).name} 구매`); paint();
     } else if (action === 'draw') {
@@ -542,7 +553,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
 
   const clearDrag = () => { dragCard = undefined; root.querySelectorAll('[data-drop-ready]').forEach((el) => el.removeAttribute('data-drop-ready')); };
   root.addEventListener('dragstart', (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLButtonElement>('.raid-deck [data-raid^="card-"]');
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>('.exp-card-gallery [data-raid^="card-"]');
     const id = target?.dataset.raid?.slice(5);
     if (!id || !isExpeditionCard(id) || !selection.crew || !event.dataTransfer) return;
     dragCard = id;

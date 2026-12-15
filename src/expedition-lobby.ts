@@ -148,10 +148,10 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
     root.querySelector<HTMLElement>(`[data-raid="tab-${next}"]`)?.focus({ preventScroll: true });
   }
 
-  function equip(id: CardId | null) {
+  function equip(id: CardId | null, source?: HTMLElement) {
     const { crew, slot } = selection;
     if (!slot) return;
-    const origin = boxCenter(root.querySelector('[data-raid^="pick-"][aria-pressed="true"]'));
+    const origin = boxCenter(source);
     const issue = equipPermanentCard(profile, crew, slot, id, growth);
     if (issue) { announce(issue, 'fail'); return; }
     save();
@@ -177,7 +177,7 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
     const target = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-raid]');
     if (!target || target.disabled || !isActive()) return;
     const action = target.dataset.raid!;
-    const { crew, card, slot, node, preset } = selection;
+    const { crew, card, slot, preset } = selection;
     if (action.startsWith('tab-') && Object.hasOwn(hubTabs, action.slice(4))) navigate(action.slice(4) as HubTab);
     else if (action === 'classic') actions.classic(classicFor[tab].station);
     else if (action === 'launch') {
@@ -206,20 +206,20 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
       selection.preview = Number(action.slice(7));
       selection.slot = selection.card = undefined;
       render();
-    } else if (action.startsWith('pick-') && isExpeditionCard(action.slice(5))) {
-      selection.card = action.slice(5) as CardId;
-      cue('grab');
-      render();
+    } else if (action.startsWith('pick-') && slot) {
+      const id = action.slice(5);
+      if (isExpeditionCard(id)) equip(id, target);
     } else if (action.startsWith('inspect-') && isExpeditionCard(action.slice(8))) {
       selection.card = action.slice(8) as CardId;
       cue('grab');
       render();
-    } else if (action === 'equip' && card && slot) equip(card);
-    else if (action === 'unequip' && slot) equip(null);
+    } else if (action === 'unequip' && slot) equip(null);
     else if (action === 'view-growth') navigate('growth');
     else if (action === 'view-crew') navigate('crew');
     else if (action.startsWith('node-')) { selection.node = action.slice(5); cue('tap'); render(); }
-    else if (action === 'unlock' && node && unlockNode(crew, growth[crew], node)) {
+    else if (action.startsWith('unlock-') && unlockNode(crew, growth[crew], action.slice(7))) {
+      const node = action.slice(7);
+      selection.node = node;
       writeExpeditionGrowth(growth);
       render();
       effects.flash(root.querySelector(`[data-raid="node-${node}"]`), 'result', 360);

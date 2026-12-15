@@ -57,10 +57,6 @@ export function elementIcon(element: Element) {
   return asset(`elements/${element === 'shadow' ? 'dark' : element}.png`);
 }
 
-export function heroEffect(crew: CrewId, motion: 'attack' | 'cast') {
-  return asset(`heroes/${heroAssetId[crew]}/effects/${motion}.png`);
-}
-
 export function heroAnimation(crew: CrewId, motion: HeroMotion) {
   const animations = manifest.heroes[heroAssetId[crew]].animations;
   const requested = animations[motion];

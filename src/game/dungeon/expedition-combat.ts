@@ -23,8 +23,8 @@ function nearest<T extends ExpeditionUnit>(units: readonly T[], origin: FieldPoi
   return best;
 }
 
-function effect(run: ExpeditionRun, kind: SceneEffect['kind'], from: FieldPoint, to: FieldPoint, radius: number, seconds: number, element?: Element, crew?: CrewId) {
-  run.effects.push({ id: ++run.serial, kind, from: point(from), to: point(to), radius, until: run.tick + ticks(seconds), element, crew });
+function effect(run: ExpeditionRun, kind: SceneEffect['kind'], from: FieldPoint, to: FieldPoint, radius: number, seconds: number, element?: Element, weapon?: SceneEffect['weapon']) {
+  run.effects.push({ id: ++run.visualSerial, kind, from: point(from), to: point(to), radius, started: run.tick, until: run.tick + ticks(seconds), element, weapon });
 }
 
 function harm(run: ExpeditionRun, side: 'party' | 'enemy', target: ExpeditionUnit, incoming: number, element?: Element, critical = false, periodic = false) {
@@ -33,6 +33,7 @@ function harm(run: ExpeditionRun, side: 'party' | 'enemy', target: ExpeditionUni
   const blocked = Math.min(harm, target.shield);
   const amount = Math.min(target.hp, harm - blocked);
   target.shield -= blocked;
+  if (blocked && side === 'party') effect(run, 'guard', target, target, .046, .23, 'water');
   target.hp -= amount;
   target.hitUntil = run.tick + ticks(.42);
   if (side === 'enemy' && target.hp === 0) {
@@ -50,7 +51,7 @@ function protect(run: ExpeditionRun, target: ExpeditionHero, amount: number, hea
   if (heal) target.hp += value;
   else target.shield += value;
   run.events.push({ side: 'party', slot: target.slot, kind: heal ? 'heal' : 'shield', amount: value, point: point(target) });
-  effect(run, 'field', target, target, .079, .44, heal ? 'wind' : 'earth');
+  effect(run, heal ? 'restore' : 'guard', target, target, .065, .44, heal ? 'wind' : 'water');
 }
 
 function setStatus(run: ExpeditionRun, unit: ExpeditionUnit, kind: Condition, power: number, seconds: number) {
@@ -116,7 +117,10 @@ function resolveImpact(run: ExpeditionRun, source: ExpeditionHero | undefined, t
   strike(target);
   if (area) {
     for (const enemy of run.enemies) if (fieldDistance(start, enemy) <= area) strike(enemy);
-    effect(run, area >= .095 && ['anchor', 'cannon'].includes(skill.weapon) ? 'boss' : 'field', source ?? start, start, area, .34, tint);
+    const heavy = skill.weapon === 'anchor' || skill.weapon === 'cannon' || skill.weapon === 'gun';
+    effect(run, heavy ? 'blast' : 'burst', source ?? start, start, area, .39, tint, skill.weapon);
+  } else if (skill.cast === 'bolt' || skill.cast === 'summon') {
+    effect(run, skill.weapon === 'gun' ? 'impact' : 'burst', source ?? start, start, .034, .25, tint, skill.weapon);
   }
   for (let index = 0; index < skill.pierce; index++) {
     const behind = run.enemies.filter((enemy) => enemy.x >= start.x - .01 && Math.abs(enemy.y - start.y) < .09);
@@ -142,7 +146,7 @@ function castSkill(run: ExpeditionRun, source: ExpeditionHero, skill: ResolvedSk
     if (skill.cast === 'buff') {
       for (const ally of eligible) {
         setStatus(run, ally, 'inspired', skill.power / 100, 2.3 * skill.duration);
-        effect(run, 'field', source, ally, .075, .45, 'wind');
+        effect(run, 'rally', source, ally, .075, .45, 'lightning');
       }
     } else {
       const ally = eligible.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.shield - b.shield)[0];
@@ -157,6 +161,7 @@ function castSkill(run: ExpeditionRun, source: ExpeditionHero, skill: ResolvedSk
       run.zones.push({ ...point(target), id: ++run.serial, owner: source.crew, skill, radius: Math.max(.08, skill.radius),
         element: primaryElement(skill) ?? 'water', pulse: run.tick, until: run.tick + ticks(2 * skill.duration) });
     } else if (skill.cast === 'bolt') {
+      if (skill.weapon === 'gun' || skill.weapon === 'cannon') effect(run, 'muzzle', source, target, .034, .18, primaryElement(skill), skill.weapon);
       const aimed = new Set<number>();
       for (let shot = 0; shot < skill.shots; shot++) {
         const enemy = shot === 0 ? target : nearest(run.enemies, source, skill.reach, aimed) ?? target;
@@ -165,7 +170,7 @@ function castSkill(run: ExpeditionRun, source: ExpeditionHero, skill: ResolvedSk
       }
     } else {
       for (let strike = 0; strike < skill.repeats && target; strike++) {
-        effect(run, 'slash', source, target, Math.max(.043, skill.radius), .21, primaryElement(skill), source.crew);
+        effect(run, 'slash', source, target, Math.max(.043, skill.radius), .28, primaryElement(skill), skill.weapon);
         resolveImpact(run, source, target, skill, damage, random);
         target = nearest(run.enemies, source, skill.reach);
       }
@@ -251,12 +256,13 @@ function moveParty(run: ExpeditionRun) {
         destination = { x: Math.min(front - .07, target.x - job.guard * .66),
           y: clamp((ally?.y ?? hero.y) + depthOffset, floor.top, floor.bottom) };
       } else {
-        destination = approach(hero, target, reach * .87, depthOffset);
+        const approaching = target.x >= hero.x ? Math.max(0, -target.velocity.x) : 0;
+        destination = approach(hero, target, reach * .87 + approaching * movement.meetLeadSeconds, depthOffset);
       }
     } else hero.facing = 'right';
     destination.x = Math.min(limit, destination.x);
-    travel(hero, destination, alive, rally.separation, hero.pace);
-    hero.walking = Math.hypot(hero.velocity.x, hero.velocity.y) > .04;
+    travel(hero, destination, alive, rally.separation, hero.pace * (target ? movement.pursuePace : movement.marchPace));
+    hero.walking = Math.hypot(hero.velocity.x, hero.velocity.y) > .025;
   }
 }
 
@@ -281,7 +287,7 @@ function moveEnemies(run: ExpeditionRun) {
       for (const hero of run.party) if (fieldDistance(target, hero) <= .13) harm(run, 'party', hero, damage);
     } else {
       harm(run, 'party', target, damage);
-      effect(run, enemy.stats.behavior === 'ranged' ? 'projectile' : 'slash', enemy, target, .035, .22, 'earth');
+      effect(run, enemy.stats.behavior === 'ranged' ? 'round' : 'slash', enemy, target, .035, .22, 'earth');
     }
     enemy.nextAttack = run.tick + ticks(enemy.stats.attackSeconds);
   }
@@ -304,7 +310,7 @@ function actParty(run: ExpeditionRun, random: () => number) {
     const damage = hero.damage * (1 + (hero.statuses.inspired?.power ?? 0));
     const amount = harm(run, 'enemy', target, damage, skill ? primaryElement(skill) : undefined);
     if (skill && amount) applyTraits(run, hero, target, skill, amount, random);
-    effect(run, 'slash', hero, target, .046, .2, undefined, hero.crew);
+    effect(run, 'slash', hero, target, .046, .25, undefined, hero.crew === 'giant' ? 'anchor' : 'blade');
     run.events.push({ side: 'party', slot: hero.slot, kind: 'attack', point: point(hero) });
   }
 }
@@ -340,7 +346,7 @@ function spawnEnemy(run: ExpeditionRun, wave: Wave, random: () => number) {
   run.enemies.push({ slot: ++run.serial, kind: entry.kind, stats, hp: maxHp, maxHp, armor: stats.armor, shield: 0, statuses: {}, hitUntil: 0,
     x: Math.max(run.patrolX + random() * tuning.enemy.entrySpread, rightEdge + tuning.enemy.trailingGap),
     y: floor.top + .018 + entryDepth * (spread - .036), facing: 'left', velocity: { x: 0, y: 0 },
-    pace: stats.speed * (wave.pressure?.speed ?? 1), nextAttack: run.tick + ticks(tuning.enemy.aimLead), attackCount: 0 });
+    pace: stats.speed * tuning.enemy.approachPace * (wave.pressure?.speed ?? 1), nextAttack: run.tick + ticks(tuning.enemy.aimLead), attackCount: 0 });
   if (!run.stats.seen.includes(entry.kind)) run.stats.seen.push(entry.kind);
   run.spawned++;
   run.spawnAt = run.tick + ticks(wave.interval);

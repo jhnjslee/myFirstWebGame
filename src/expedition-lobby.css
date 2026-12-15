@@ -111,14 +111,6 @@ body[data-page="expedition-hub"] .page { width: 100%; height: 100dvh; margin: 0;
 .voy-growth-header { grid-column: 1/-1; display: flex; gap: .39rem; align-items: center; justify-content: space-between; }
 .voy-growth-header .voy-crew-list { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .voy-growth-header > b { color: #f5d5a2; white-space: nowrap; }
-.voy-tree { display: grid; grid-template-columns: minmax(0,1fr) repeat(2,minmax(0,1fr)); gap: .28rem; padding: .22rem; }
-.voy-tree-branch { position: relative; }
-.voy-tree-branch button { display: flex; width: 100%; align-items: center; gap: .18rem; position: relative; margin-bottom: .3rem; white-space: normal; text-align: start; }
-.voy-tree-branch button .raid-pixel { --icon-size: .85rem; }
-.voy-tree-branch button + button::before { content: ''; position: absolute; inset: -.33rem auto auto .85rem; width: 1px; height: .3rem; background: #a28258; }
-.voy-tree-branch button[data-node="unlocked"]::before { background: #e5b876; box-shadow: 0 0 .35rem #e5b876a8; }
-.voy-tree-branch button[data-node="unlocked"] { color: #f7d8a3; border-color: #bc9960; }
-.voy-tree-branch button[data-node="locked"] { opacity: .62; }
 .voy-node-detail { border-inline-start: 1px solid var(--voy-trim); padding: .25rem .4rem; }
 .voy-delta { color: #f5d395; font-variant-numeric: tabular-nums; }
 .voy-delta span { display: block; }
@@ -193,7 +185,6 @@ body[data-page="expedition-hub"] .page { width: 100%; height: 100dvh; margin: 0;
   .voy-hud .raid-pixel { --icon-size: .78rem; }
   .voy-side { padding: .19rem .1rem; }
   .voy-crew-list button { min-height: 1.95rem; font-size: .63rem; }
-  .voy-tree-branch button { min-height: 1.85rem; padding: .23rem .1rem; font-size: .65rem; }
   .voy-filters { gap: .18rem; }
   .voy-filters :is(input, select, button) { height: 1.54rem; min-height: 1.54rem; }
   .voy-hero-art figcaption { padding: .28rem .18rem .24rem; }

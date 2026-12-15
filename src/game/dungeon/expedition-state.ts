@@ -61,13 +61,14 @@ export interface Summon extends FieldPoint {
 }
 export interface SceneEffect {
   id: number;
-  kind: 'slash' | 'projectile' | 'field' | 'chain' | 'boss' | 'drop';
+  kind: 'slash' | 'muzzle' | 'round' | 'impact' | 'blast' | 'burst' | 'chain' | 'guard' | 'restore' | 'rally' | 'boss';
   from: FieldPoint;
   to: FieldPoint;
   radius: number;
+  started: number;
   until: number;
   element?: Element;
-  crew?: CrewId;
+  weapon?: ResolvedSkill['weapon'];
 }
 export interface CombatEvent {
   side: 'party' | 'enemy';
@@ -110,6 +111,7 @@ export interface ExpeditionRun {
   combatTicks: number;
   gold: number;
   serial: number;
+  visualSerial: number;
   defeated: number;
   queue: Spawn[];
   spawned: number;
@@ -118,6 +120,8 @@ export interface ExpeditionRun {
   patrolX: number;
   waveStartX: number;
   reward: CardId[];
+  rewardPicks: number;
+  rewardRevealed: number[];
   offers: CardId[];
 }
 

@@ -3,7 +3,7 @@ import { sailors } from './game/characters';
 import { createEnemySheet, enemyFrame } from './game/pixel-art';
 import { navySidePortrait } from './game/navy-art';
 import { enemyFor, type CrewId, type EnemyId } from './game/dungeon/chapter';
-import { statusLabels, type ExpeditionRun } from './game/dungeon/expedition-state';
+import { conditionNames, type Condition, type ExpeditionRun } from './game/dungeon/expedition-state';
 import { floorSpriteScale, type DungeonScene } from './dungeon-scenes';
 import { dungeonPointStyle } from './dungeon-projection';
 
@@ -81,7 +81,7 @@ export function battleLayers(run: ExpeditionRun, scene: DungeonScene, camera: nu
     const placement = `class="dungeon-unit" data-side="party" data-crew="${unit.crew}" data-defeated="${!unit.hp}" style="${position}"`;
     heroes.push({ crew: unit.crew, slot: unit.slot, position, walking: unit.walking, facing: unit.facing });
     layers.shadows += `<div ${placement}><span class="dungeon-foot-shadow"></span></div>`;
-    const labels = statusLabels(unit);
+    const labels = Object.keys(unit.statuses).map((key) => conditionNames[key as Condition]);
     if (labels.length) layers.feedback += `<div ${placement}><span class="dungeon-field-status">${labels.join(' · ')}</span></div>`;
   }
   return { layers, heroes };
