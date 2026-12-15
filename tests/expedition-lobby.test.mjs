@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import { after, test } from 'node:test';
+import { createServer } from 'vite';
+
+const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true, include: [] },
+  server: { middlewareMode: true, hmr: false, ws: false } });
+after(() => vite.close());
+const load = (name) => vite.ssrLoadModule(`/src/game/dungeon/${name}.ts`);
+const { freshExpeditionProfile, normalizeExpeditionProfile, equipPermanentCard, savePreset, loadPreset,
+  buyTradeCard, drawTradeCard, exchangeTraining, recordVoyage, expeditionLedgerBalance } = await load('expedition-profile');
+const { createExpedition, readyExpedition, enterExpeditionRoom, tickExpedition, claimExpeditionCard, advanceExpedition,
+  restoreExpedition, equipExpeditionCard } = await load('expedition');
+const { freshGrowth, freePoints } = await load('expedition-growth');
+const { resolveSkill, upgradeCard } = await load('expedition-build');
+
+const slot = (kind, index = 0) => ({ kind, index });
+const rng = () => .18;
+const record = (profile, id, run, reward) => recordVoyage(profile, id, profile.active?.revision ?? 0, run, reward);
+
+test('permanent ship builds preview the exact skill carried into a new expedition', () => {
+  const profile = freshExpeditionProfile();
+  const growth = freshGrowth();
+  assert.equal(equipPermanentCard(profile, 'captain', slot('link'), 'repeat', growth), '');
+  assert.equal(equipPermanentCard(profile, 'captain', slot('base', 1), 'shot', growth), '');
+  assert.equal(profile.journal.combinations[0].name, '연속 베기');
+  const run = createExpedition(growth, profile);
+  const candidate = resolveSkill(profile.builds.captain, 0, profile.inventory, growth.captain);
+  assert.deepEqual(run.party[0].skills[0], candidate);
+  assert.equal(equipExpeditionCard(run, 'captain', slot('link'), null), '');
+  assert.equal(profile.builds.captain.pairs[0].link, 'repeat');
+});
+
+test('saved presets must fit current inventory and apply atomically', () => {
+  const profile = freshExpeditionProfile();
+  const growth = freshGrowth();
+  assert.equal(equipPermanentCard(profile, 'captain', slot('trait'), 'ember', growth), '');
+  assert.equal(savePreset(profile, 'captain', 0), true);
+  assert.equal(equipPermanentCard(profile, 'captain', slot('trait'), null, growth), '');
+  assert.equal(equipPermanentCard(profile, 'giant', slot('trait'), 'ember', growth), '');
+  const before = structuredClone(profile.builds);
+  assert.match(loadPreset(profile, 'captain', 0, growth), /남은 카드/);
+  assert.deepEqual(profile.builds, before);
+  assert.equal(equipPermanentCard(profile, 'giant', slot('trait'), null, growth), '');
+  assert.equal(loadPreset(profile, 'captain', 0, growth), '');
+  assert.equal(profile.builds.captain.traits[0], 'ember');
+});
+
+test('trade and training consume the ship currency separately from expedition gold', () => {
+  const profile = freshExpeditionProfile();
+  const run = createExpedition(freshGrowth(), profile);
+  assert.equal(buyTradeCard(profile, 'lunge'), true);
+  assert.equal(buyTradeCard(profile, 'lunge'), false);
+  assert.equal(profile.inventory.copies.lunge, 1);
+  assert.equal(run.inventory.copies.lunge, undefined);
+  assert.equal(run.gold, 0);
+  assert.equal(drawTradeCard(profile, undefined, rng), undefined);
+  profile.seals = 30;
+  const picked = drawTradeCard(profile, 'captain', () => 0);
+  assert.equal(picked, 'slash');
+  assert.equal(profile.inventory.copies.slash, 2);
+  assert.equal(upgradeCard(profile.inventory, profile.builds, 'slash'), false);
+  profile.inventory.copies.slash++;
+  assert.equal(upgradeCard(profile.inventory, profile.builds, 'slash'), true);
+  const growth = freshGrowth();
+  assert.equal(exchangeTraining(profile, growth, 'captain', 2), true);
+  assert.equal(freePoints(growth.captain), 1);
+});
+
+test('a checkpoint resumes the last maintenance state and preserves separate run card stock', () => {
+  const profile = freshExpeditionProfile();
+  const run = createExpedition(freshGrowth(), profile);
+  assert.equal(record(profile, 'test-voyage', run), true);
+  assert.equal(readyExpedition(run), true);
+  run.gold = 4;
+  run.party[0].hp -= 7;
+  assert.equal(record(profile, 'test-voyage', run), true);
+  assert.equal(enterExpeditionRoom(run, rng), true);
+  for (let step = 0; step < 60; step++) tickExpedition(run, rng);
+  assert.equal(run.phase, 'fighting');
+  assert.equal(record(profile, 'test-voyage', run), false);
+  const saved = normalizeExpeditionProfile(JSON.parse(JSON.stringify(profile))).active.checkpoint;
+  const restored = restoreExpedition(saved, freshGrowth());
+  assert.equal(restored.phase, 'prepare');
+  assert.equal(restored.gold, 4);
+  assert.equal(restored.party[0].hp, 107);
+  assert.deepEqual(restored.builds, profile.builds);
+  assert.deepEqual(restored.stats.seen, []);
+});
+
+test('finished waves settle once and stale tabs cannot award the same expedition card', () => {
+  const profile = freshExpeditionProfile();
+  const run = createExpedition(freshGrowth(), profile);
+  record(profile, 'voyage', run);
+  readyExpedition(run);
+  record(profile, 'voyage', run);
+  enterExpeditionRoom(run, rng);
+  for (let step = 0; step < 1400 && run.phase === 'fighting'; step++) tickExpedition(run, rng);
+  assert.equal(run.phase, 'won-room');
+  assert.equal(record(profile, 'voyage', run), true);
+  const seals = profile.seals;
+  assert.equal(seals, expeditionLedgerBalance.startingSeals + expeditionLedgerBalance.roomSeals);
+  assert.ok(profile.journal.seen.includes('recruit'));
+  assert.ok(profile.journal.kills.recruit > 0);
+  const old = profile.active.revision;
+  const duplicate = structuredClone(run);
+  const card = run.reward[0];
+  const before = profile.inventory.copies[card] ?? 0;
+  assert.equal(claimExpeditionCard(run, card), true);
+  assert.equal(record(profile, 'voyage', run, card), true);
+  assert.equal(profile.inventory.copies[card], before + 1);
+  assert.equal(recordVoyage(profile, 'voyage', old, duplicate), false);
+  assert.equal(record(profile, 'voyage', run, card), true);
+  assert.equal(profile.inventory.copies[card], before + 1);
+  assert.equal(profile.seals, seals);
+  assert.equal(advanceExpedition(run), true);
+  assert.equal(record(profile, 'voyage', run), true);
+  assert.equal(profile.active.checkpoint.room, 1);
+});
+
+test('normalization preserves valid older expedition records and rejects corrupted cards', () => {
+  const profile = freshExpeditionProfile();
+  profile.inventory.copies.slash = 12;
+  const prepared = structuredClone(profile);
+  prepared.inventory.copies.unknown = 11;
+  prepared.inventory.upgrades.slash = 22;
+  prepared.builds.captain.pairs[0].base = 'unknown';
+  prepared.journal.combinations = [{ base: 'slash', link: 'multishot', name: 'invalid' }];
+  const normalized = normalizeExpeditionProfile(prepared);
+  assert.equal(normalized.inventory.copies.slash, 12);
+  assert.equal(normalized.inventory.copies.unknown, undefined);
+  assert.equal(normalized.inventory.upgrades.slash, 3);
+  assert.equal(normalized.builds.captain.pairs[0].base, null);
+  assert.equal(normalized.journal.combinations.length, 0);
+});

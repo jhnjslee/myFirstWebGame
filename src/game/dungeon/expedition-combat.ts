@@ -35,7 +35,11 @@ function harm(run: ExpeditionRun, side: 'party' | 'enemy', target: ExpeditionUni
   target.shield -= blocked;
   target.hp -= amount;
   target.hitUntil = run.tick + ticks(.42);
-  if (side === 'enemy' && target.hp === 0) run.defeated++;
+  if (side === 'enemy' && target.hp === 0) {
+    run.defeated++;
+    const enemy = target as ExpeditionEnemy;
+    run.stats.kills[enemy.kind] = (run.stats.kills[enemy.kind] ?? 0) + 1;
+  }
   run.events.push({ side, slot: target.slot, kind: 'damage', amount, blocked, critical, periodic, element, defeated: target.hp === 0, point: point(target) });
   return amount;
 }
@@ -117,7 +121,7 @@ function resolveImpact(run: ExpeditionRun, source: ExpeditionHero | undefined, t
   for (let index = 0; index < skill.pierce; index++) {
     const behind = run.enemies.filter((enemy) => enemy.x >= start.x - .01 && Math.abs(enemy.y - start.y) < .09);
     const next = nearest(behind, start, .2 + index * .07, hit);
-    if (next) strike(next, .83);
+    if (next) strike(next, skill.piercePower);
   }
   if (skill.bounce) {
     const next = nearest(run.enemies, start, .19, hit);
@@ -166,6 +170,7 @@ function castSkill(run: ExpeditionRun, source: ExpeditionHero, skill: ResolvedSk
       }
     }
   }
+  run.stats.casts[source.crew] = (run.stats.casts[source.crew] ?? 0) + 1;
   run.events.push({ side: 'party', slot: source.slot, kind: 'skill', skill, skillSlot: index,
     motion: skill.cast === 'melee' || skill.cast === 'area' ? 'attack' : 'cast', element: primaryElement(skill), point: point(source) });
   return true;
@@ -279,6 +284,7 @@ function spawnEnemy(run: ExpeditionRun, wave: Wave, random: () => number) {
     x: rightEdge + tuning.enemy.entryGap + random() * tuning.enemy.entrySpread,
     y: floor.top + .018 + random() * (floor.bottom - floor.top - .035), facing: 'left',
     pace: stats.speed * (wave.pressure?.speed ?? 1), nextAttack: run.tick + ticks(.56), attackCount: 0 });
+  if (!run.stats.seen.includes(entry.kind)) run.stats.seen.push(entry.kind);
   run.spawned++;
   run.spawnAt = run.tick + ticks(wave.interval);
 }

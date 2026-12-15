@@ -28,6 +28,8 @@ src/
 ├── main.ts                 선원 선택, 입력, 전투 실행, HUD와 대화상자
 ├── menu-input.ts           메뉴 키 입력과 목록 갱신 시 포커스 유지
 ├── ship-ui.ts              해적선 캔버스, 이동 입력과 상호작용
+├── expedition-lobby.ts     갑판 시설과 원정 메뉴 연결
+├── expedition-lobby-view.ts  원정·선원·성장·카드·교역·도감 화면
 ├── dungeon-ui.ts           출전·카드 편성과 던전 세션 화면
 ├── dungeon-arena.ts        2.5D 감옥 배경과 선원 렌더링
 ├── dungeon-wave-view.ts    몬스터 표시 재사용, 원소 투사체와 장판 렌더링
@@ -62,6 +64,8 @@ src/
 `landscape-hint.ts`는 터치 기기가 세로 화면에 들어올 때 입력을 받지 않는 회전 안내를 2.8초간 표시한다. 화면 회전은 생존·던전의 전투 상태와 BGM을 유지한다.
 
 던전은 `expedition.ts`에서 출전, 웨이브, 상점과 보상을 처리한다. `expedition-build.ts`의 결과 스킬을 편성 패널과 `expedition-combat.ts`가 공용으로 사용한다. 전투는 50ms 고정 단계와 월드 좌표로 진행하고, `dungeon-projection.ts`가 화면 크기와 전장 바닥에 맞춰 투영한다. 성장 기록은 별도 저장 키를 사용한다. [던전 설계](expedition-design.md)
+
+`expedition-profile.ts`는 영구 카드·프리셋·교역 인장·도감·진행 중 원정을 저장한다. `expedition.ts`가 정비 단계의 진행 정보를 캡처하며 기록 번호로 이전 판의 중복 정산을 방지한다. 시설 경로를 분기하는 코드는 `main.ts`에 있고 갑판 좌표와 생존 프로필은 기존 모듈이 처리한다. [원정 메뉴와 저장 정책](expedition-lobby.md)
 
 항해실과 훈련실은 선원과 지도 표식을 함께 표시한다. 선원 스탯은 장비·프로필에서 읽고, `stageUnlocked`가 정식 항해의 출항 조건을 결정한다. 연습 전투는 정식 전투의 충돌과 보스 패턴을 사용하고 자동 출현과 프로필 보상 처리를 건너뛴다.
 

@@ -51,6 +51,8 @@ export function heroPortrait(crew: CrewId, compact: boolean) {
   return `<img src="${asset(`heroes/${heroAssetId[crew]}/${file}`)}" alt="" draggable="false" />`;
 }
 
+export const heroIllustration = (crew: CrewId) => asset(`heroes/${heroAssetId[crew]}/battle.png`);
+
 export function elementIcon(element: Element) {
   return asset(`elements/${element === 'shadow' ? 'dark' : element}.png`);
 }

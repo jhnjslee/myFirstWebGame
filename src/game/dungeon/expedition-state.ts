@@ -82,6 +82,12 @@ export interface CombatEvent {
   motion?: 'attack' | 'cast';
   element?: Element;
 }
+export interface VoyageStats {
+  seen: EnemyId[];
+  kills: Partial<Record<EnemyId, number>>;
+  casts: Partial<Record<CrewId, number>>;
+}
+
 export interface ExpeditionRun {
   phase: ExpeditionPhase;
   roster: (CrewId | null)[];
@@ -96,6 +102,7 @@ export interface ExpeditionRun {
   effects: SceneEffect[];
   events: CombatEvent[];
   room: number;
+  stats: VoyageStats;
   wave: number;
   tick: number;
   combatTicks: number;

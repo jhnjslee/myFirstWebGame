@@ -1,6 +1,6 @@
-import { rooms, type CrewId } from './chapter';
+import { crewIds, rooms, type CrewId } from './chapter';
 import { expeditionBalance as tuning } from './expedition-balance';
-import { buildWithCard, characterStats, equipIssue, newBuilds, newInventory, resolveSkill, upgradeCard, type LoadoutSlot } from './expedition-build';
+import { buildWithCard, characterStats, equipIssue, newBuilds, newInventory, resolveSkill, upgradeCard, type Builds, type Inventory, type LoadoutSlot } from './expedition-build';
 import { cardFor, cardIds, type CardId } from './expedition-cards';
 import { freshGrowth, unlockNode, type ExpeditionGrowth } from './expedition-growth';
 import type { ExpeditionHero, ExpeditionRun, FieldPoint } from './expedition-state';
@@ -13,10 +13,45 @@ export const canOrganize = (run: ExpeditionRun) => !done(run) && run.phase !== '
 export const rallyPoint = { x: tuning.rally.x, y: tuning.rally.y };
 const rallyOffsets: readonly FieldPoint[] = [{ x: 0, y: -.03 }, { x: -.041, y: .057 }, { x: .047, y: .025 }, { x: -.069, y: -.054 }];
 
-export function createExpedition(growth: ExpeditionGrowth = freshGrowth()): ExpeditionRun {
-  const run: ExpeditionRun = { phase: 'launch', roster: ['captain', null, null, null], builds: newBuilds(), inventory: newInventory(), growth,
+export function createExpedition(growth: ExpeditionGrowth = freshGrowth(), loadout?: { builds: Builds; inventory: Inventory }): ExpeditionRun {
+  const run: ExpeditionRun = { phase: 'launch', roster: ['captain', null, null, null], builds: loadout ? structuredClone(loadout.builds) : newBuilds(),
+    inventory: loadout ? structuredClone(loadout.inventory) : newInventory(), growth,
     veterans: {}, party: [], enemies: [], projectiles: [], zones: [], effects: [], events: [], room: 0, wave: 0, tick: 0, combatTicks: 0,
-    gold: 0, serial: 4, defeated: 0, queue: [], spawned: 0, spawnAt: 0, waveStartX: rallyPoint.x, reward: [], offers: [] };
+    gold: 0, stats: { seen: [], kills: {}, casts: {} }, serial: 4, defeated: 0, queue: [], spawned: 0, spawnAt: 0, waveStartX: rallyPoint.x, reward: [], offers: [] };
+  syncParty(run);
+  return run;
+}
+
+export type ExpeditionCheckpoint = Pick<ExpeditionRun, 'phase' | 'roster' | 'builds' | 'inventory' | 'room' | 'wave' | 'stats' |
+  'waveStartX' | 'combatTicks' | 'gold' | 'reward' | 'offers'> & {
+  vitals: Partial<Record<CrewId, FieldPoint & Pick<ExpeditionHero, 'hp' | 'maxHp' | 'shield'>>>;
+};
+
+export function expeditionCheckpoint(run: ExpeditionRun): ExpeditionCheckpoint {
+  const { phase, roster, builds, inventory, room, wave, stats, waveStartX, combatTicks, gold, reward, offers } = run;
+  const vitals: ExpeditionCheckpoint['vitals'] = {};
+  for (const crew of crewIds) {
+    const hero = run.veterans[crew];
+    if (!hero) continue;
+    const { x, y, hp, maxHp, shield } = hero;
+    vitals[crew] = { x, y, hp, maxHp, shield };
+  }
+  return structuredClone({ phase, roster, builds, inventory, room, wave, stats, waveStartX, combatTicks, gold, reward, offers, vitals });
+}
+
+export function restoreExpedition(checkpoint: ExpeditionCheckpoint, growth: ExpeditionGrowth): ExpeditionRun {
+  const { vitals, roster, ...saved } = structuredClone(checkpoint);
+  const run = createExpedition(growth);
+  Object.assign(run, saved, { roster: [...crewIds], veterans: {} });
+  syncParty(run);
+  for (const crew of crewIds) {
+    const hero = run.veterans[crew]!;
+    const prior = vitals[crew];
+    if (!prior) continue;
+    const { hp, maxHp, x, y, shield } = prior;
+    Object.assign(hero, { x, y, shield, hp: hp ? Math.min(hero.maxHp, Math.max(1, hp + hero.maxHp - maxHp)) : 0 });
+  }
+  run.roster = roster;
   syncParty(run);
   return run;
 }

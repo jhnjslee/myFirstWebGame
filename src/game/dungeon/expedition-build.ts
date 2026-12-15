@@ -12,7 +12,7 @@ export type LoadoutSlot = { kind: 'base' | 'link' | 'trait'; index: number };
 export type Trait = { id: TraitId; chance: number; strength: number; seconds: number };
 export type ResolvedSkill = Pick<BaseCard, 'weapon' | 'cast' | 'art' | 'element'> & {
   name: string; detail: string; base: BaseId; link: LinkId | null; power: number; reach: number; cooldown: number;
-  radius: number; repeats: number; shots: number; pierce: number; bounce: number; tracking: boolean; push: number;
+  radius: number; repeats: number; shots: number; pierce: number; piercePower: number; bounce: number; tracking: boolean; push: number;
   duration: number; critical: number; criticalPower: number; traits: Trait[];
 };
 
@@ -117,9 +117,10 @@ export function resolveSkill(build: CharacterBuild, slot: number, inventory: Inv
     base: pair.base, link: link ? pair.link : null, weapon: base.weapon, cast: base.cast === 'melee' && radius > 0 ? 'area' : base.cast, art: base.art,
     element: base.element, power: power * (repeats > 1 || shots > 1 ? Math.min(1, (link?.power ?? .78) * linkScale + nodes.repeat) : 1)
       * (support && transformed('duration') ? 1.22 * linkScale : 1),
-    reach: base.reach + nodes.reach + (transformed('track') ? .06 : 0),
+    reach: base.reach + nodes.reach + (transformed('track') ? .06 * linkScale : 0),
     cooldown: Math.max(.24, base.cooldown * (1 - nodes.cooldown - rank * expeditionBalance.upgrades.cooldown) / (1 + haste)),
     radius, repeats, shots, pierce: nodes.pierce + (transformed('pierce') ? Math.floor((link?.power ?? 0) * linkScale) : 0),
+    piercePower: transformed('pierce') ? Math.min(1, .83 * linkScale) : .83,
     bounce: transformed('bounce') ? (link?.power ?? 0) * linkScale : 0, tracking: transformed('track'),
     push: transformed('push') ? (link?.power ?? 0) * linkScale : transformed('shock') ? .031 : 0,
     duration: transformed('duration') ? (link?.power ?? 1) * linkScale : 1, critical: Math.min(.65, nodes.critical),

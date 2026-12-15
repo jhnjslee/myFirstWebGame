@@ -17,11 +17,13 @@ import { cardFor, isExpeditionCard, type CardId } from './game/dungeon/expeditio
 import { readExpeditionGrowth, writeExpeditionGrowth } from './game/dungeon/expedition-growth';
 import { advanceExpedition, buyExpeditionCard, canOrganize, claimExpeditionCard, createExpedition, done, drawExpeditionCard,
   enterExpeditionRoom, equipExpeditionCard, expeditionStep, growCrew, nextExpeditionWave, rallyPoint, readyExpedition,
-  reinforceExpeditionCard, roomWaves, setCrew, tickExpedition } from './game/dungeon/expedition';
+  reinforceExpeditionCard, restoreExpedition, roomWaves, setCrew, tickExpedition } from './game/dungeon/expedition';
+import { readExpeditionProfile, recordVoyage, registerBuild, writeExpeditionProfile } from './game/dungeon/expedition-profile';
 import './dungeon.css';
 
 interface DungeonAudio {
   sync(): void;
+  exit(): void;
   sound(): boolean;
   volume(): number;
   setSound(value: boolean): void;
@@ -52,6 +54,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   const text = (id: string, value: string) => { const node = member(id); if (node.textContent !== value) node.textContent = value; };
   const dialog = () => member<HTMLDialogElement>('dialog');
   let run = createExpedition();
+  let voyageId: string | undefined;
+  let voyageRevision = 0;
   let selection: ExpeditionSelection = {};
   let active = false;
   let paused = false;
@@ -117,7 +121,6 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       <p id="dungeon-notice" class="exp-notice" role="status"></p>
       <footer id="dungeon-actions" class="exp-actions"></footer>
       <dialog id="dungeon-dialog" class="exp-dialog" aria-label="던전 메뉴"></dialog>
-      <button type="button" data-page="home" hidden>갑판으로</button>
     </div>`;
     dialog().addEventListener('close', () => { if (active && dialog().dataset.mode === 'settings') audio.saveVolume(); });
     resize.observe(member('arena'));
@@ -223,6 +226,20 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     if (focus && document.activeElement === document.body) root.querySelector<HTMLElement>(`[data-raid="${focus}"]`)?.focus({ preventScroll: true });
   }
 
+  function saveVoyage(reward?: CardId, discovered?: CrewId) {
+    if (!voyageId || combat()) return;
+    const profile = readExpeditionProfile();
+    if (discovered) registerBuild(profile, run.builds[discovered], run.inventory, run.growth);
+    if (!recordVoyage(profile, voyageId, voyageRevision, run, reward)) {
+      voyageId = undefined;
+      notice('다른 탭의 최신 원정 기록이 유지됩니다.');
+      return;
+    }
+    voyageRevision++;
+    writeExpeditionProfile(profile);
+    if (done(run)) voyageId = undefined;
+  }
+
   function paint(reveal = false) {
     root.dataset.phase = run.phase;
     member('roster').innerHTML = rosterMarkup(run, selection);
@@ -232,6 +249,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     actions();
     paintField();
     syncMusic();
+    saveVoyage();
   }
 
   function stop() {
@@ -301,14 +319,26 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     }
   }
 
-  function reset() {
+  function reset(mode: 'new' | 'resume' = 'new') {
     stop();
     animator.clear();
     field.clear();
     feedback.reset();
     cardEffects.skip();
-    run = createExpedition(readExpeditionGrowth());
-    selection = {};
+    const growth = readExpeditionGrowth();
+    const profile = readExpeditionProfile();
+    if (mode === 'resume' && profile.active) {
+      voyageId = profile.active.id;
+      voyageRevision = profile.active.revision;
+      run = restoreExpedition(profile.active.checkpoint, growth);
+    } else {
+      voyageId = crypto.randomUUID();
+      voyageRevision = 0;
+      run = createExpedition(growth, profile);
+      profile.active = undefined;
+      writeExpeditionProfile(profile);
+    }
+    selection = { utility: run.reward.length ? 'reward' : undefined };
     paused = false;
     speed = 1;
     camera = 0;
@@ -339,6 +369,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const origin = boxCenter(source);
     const issue = equipExpeditionCard(run, crew, slot, card);
     if (issue) { notice(issue); cue('fail'); cardEffects.flash(source, 'reject'); return; }
+    saveVoyage(undefined, crew);
     selection.slot = slot;
     selection.card = undefined;
     panel();
@@ -384,7 +415,10 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     if (action === 'pause') pause();
     else if (action === 'speed') { speed = speed % 3 + 1; hud(); }
     else if (action === 'settings') settings();
-    else if (action === 'exit') root.querySelector<HTMLButtonElement>('[data-page="home"]')!.click();
+    else if (action === 'exit') {
+      if (dialog().open) dialog().close();
+      audio.exit();
+    }
     else if (action === 'restart') reset();
     else if (action === 'close-growth') dialog().close();
     else if (!canOrganize(run)) return;
@@ -454,6 +488,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     } else if (action === 'claim' && offer && claimExpeditionCard(run, offer)) {
       const origin = boxCenter(member('utility').querySelector('[aria-pressed="true"]'));
       selection = {};
+      saveVoyage(offer);
       paint();
       cardEffects.flight(offer, origin, boxCenter(root.querySelector('[data-raid="pack"]')), 'reward', 260);
       cue('treasure');
@@ -513,13 +548,13 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
 
   return {
     music,
-    show() {
+    show(mode: 'new' | 'resume' = 'resume') {
       active = true;
       shell();
-      reset();
+      reset(mode);
       sound.environment(audio.sound());
       void loadDungeonArt().then(() => { if (active) paintField(); });
-      land('captain');
+      if (run.phase === 'launch' && run.roster.includes('captain')) land('captain');
     },
     hide() {
       active = false;
