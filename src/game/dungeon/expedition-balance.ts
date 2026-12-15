@@ -7,7 +7,6 @@ export const expeditionBalance = {
   movement: { accelerationSeconds: .16, steeringSeconds: .24, depthPace: .57, targetHold: .09, separationRate: .54, drift: .017, marchPace: .57, pursuePace: .69, meetLeadSeconds: .32 },
   enemy: { entryGap: .43, entrySpread: .15, trailingGap: .24, approachPace: 1.42, population: [0, .70, .88, 1.09, 1.24],
     capBonus: 4, separation: .065, healthScale: [1.13, 1.13, 1.21, 1.30, 1.39], damageScale: [.94, .94, 1.06, 1.16, 1.22], aimLead: .56 },
-  camera: { walkLeft: .28, walkRight: .54, fightLeft: .21, fightRight: .76, contactDistance: .31, easeSeconds: .45, backdropPace: .44 },
   party: { intermissionHeal: .24, roomHeal: .18, restHeal: .48, supportDistance: .33 },
   reward: { choices: 6, ordinaryPicks: 1, bossPicks: 3, growthXP: 2, bossGrowthXP: 4, eventAmbush: .45 },
   shop: { price: 7, draw: 5, offers: 4 },

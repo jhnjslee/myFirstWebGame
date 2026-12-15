@@ -1,9 +1,10 @@
+import { vfxValue } from './dungeon-vfx-settings';
+
 export const dungeonFeel = {
   deckOpenMs: 260, cardMs: 180, returnMs: 220, resultMs: 380,
-  flashMs: 56, stopMs: 42, recoilMs: 150, damageMs: 490, shakeMs: 145, shakePixels: 3, maxPops: 10,
 };
 
-export const defaultDungeonFeel = { ui: 65, combat: 70, ambient: 14, effects: 80, shake: true };
+export const defaultDungeonFeel = { ui: 65, combat: 70, ambient: 14, effects: 80, shake: true, actorScale: vfxValue('actorScale', undefined), cameraZoom: vfxValue('cameraZoom', undefined) };
 export type DungeonFeelSettings = typeof defaultDungeonFeel;
 const key = 'crimson-rose-crew.dungeon-feel.v1';
 
@@ -15,6 +16,8 @@ export function readDungeonFeel(): DungeonFeelSettings {
     const value = saved[name];
     if (typeof value === 'number' && Number.isFinite(value)) values[name] = Math.min(100, Math.max(0, value));
   }
+  values.actorScale = vfxValue('actorScale', saved.actorScale);
+  values.cameraZoom = vfxValue('cameraZoom', saved.cameraZoom);
   if (typeof saved.shake === 'boolean') values.shake = saved.shake;
   return values;
 }

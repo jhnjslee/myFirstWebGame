@@ -1,3 +1,4 @@
+import { vfxPartyScreenX } from './dungeon-vfx-settings';
 import type { FieldPoint } from './game/dungeon/expedition-state';
 
 const farFloor = .505;
@@ -30,6 +31,23 @@ export function dungeonProjection(width: number, height: number, artWidth: numbe
   };
 }
 
+export function zoomDungeonProjection(projection: DungeonProjection, scale: number): DungeonProjection {
+  return {
+    left: projection.left + projection.width * vfxPartyScreenX * (1 - scale),
+    top: projection.top + projection.height * nearFloor * (1 - scale),
+    width: projection.width * scale,
+    height: projection.height * scale,
+    spriteWidth: projection.spriteWidth * scale,
+  };
+}
+
+export function followDungeonParty(points: readonly FieldPoint[], camera: number, projection: DungeonProjection, viewportWidth: number) {
+  if (!points.length) return camera;
+  const center = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+  const worldXAt = (screenRatio: number) => (viewportWidth * screenRatio - projection.left) / projection.width;
+  return clamp(camera, center - worldXAt(.35), center - worldXAt(.30));
+}
+
 export function projectDungeonPoint(point: FieldPoint, projection: DungeonProjection): FieldPoint {
   return { x: projection.left + point.x * projection.width, y: projection.top + point.y * projection.height };
 }
@@ -43,5 +61,6 @@ export function setDungeonProjection(arena: HTMLElement, projection: DungeonProj
     'world-left': projection.left, 'world-top': projection.top, 'world-width': projection.width,
     'world-height': projection.height, 'sprite-width': projection.spriteWidth,
   })) arena.style.setProperty(`--${key}`, `${value}px`);
+  arena.style.setProperty('--map-zoom-origin', `${projection.top + projection.height * nearFloor}px`);
   arena.style.setProperty('--backdrop-anchor-y', `${backdropAnchorY * 100}%`);
 }

@@ -17,7 +17,7 @@ export function createExpedition(growth: ExpeditionGrowth = freshGrowth(), loado
   const run: ExpeditionRun = { phase: 'launch', roster: ['captain', null, null, null], builds: loadout ? structuredClone(loadout.builds) : newBuilds(),
     inventory: loadout ? structuredClone(loadout.inventory) : newInventory(), growth,
     veterans: {}, party: [], enemies: [], projectiles: [], zones: [], effects: [], events: [], room: 0, wave: 0, tick: 0, combatTicks: 0,
-    gold: 0, stats: { seen: [], kills: {}, casts: {} }, serial: 4, visualSerial: 0, defeated: 0, queue: [], spawned: 0, spawnAt: 0, waveStarted: 0, patrolX: 0, waveStartX: rallyPoint.x, reward: [], rewardPicks: 0, rewardRevealed: [], offers: [] };
+    gold: 0, stats: { seen: [], kills: {}, casts: {} }, serial: 4, visualSerial: 0, defeated: 0, queue: [], spawned: 0, spawnAt: 0, quietSince: 0, waveStarted: 0, patrolX: 0, waveStartX: rallyPoint.x, reward: [], rewardPicks: 0, rewardRevealed: [], offers: [] };
   syncParty(run);
   return run;
 }
@@ -132,6 +132,7 @@ function startWave(run: ExpeditionRun, wave: Wave) {
   run.queue = spawnOrder(wave, tuning.enemy.population[crewCount]);
   run.waveStarted = run.tick + Math.round(waveLead / tuning.step);
   run.spawnAt = run.waveStarted;
+  run.quietSince = run.waveStarted;
   run.spawned = 0;
   run.defeated = 0;
   run.events = [];

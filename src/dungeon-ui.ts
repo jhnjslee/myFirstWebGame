@@ -1,4 +1,4 @@
-import { battleLayers, loadDungeonArt } from './dungeon-arena';
+import { battleLayers, dungeonFieldMarkup, loadDungeonArt } from './dungeon-arena';
 import { boxCenter, createCardEffects } from './dungeon-card-view';
 import { createCombatFeedback } from './dungeon-combat-feedback';
 import { contextMarkup, growthMarkup, iconButton, rosterMarkup, routeMarkup, slotKey, updateVitals, utilityMarkup,
@@ -6,15 +6,16 @@ import { contextMarkup, growthMarkup, iconButton, rosterMarkup, routeMarkup, slo
 import { dungeonFeel, readDungeonFeel, saveDungeonFeel } from './dungeon-feel';
 import { createHeroAnimator } from './dungeon-hero-motion';
 import { pixelIcon } from './dungeon-icons';
-import { dungeonPointStyle, dungeonProjection, projectDungeonPoint, setDungeonProjection } from './dungeon-projection';
+import { dungeonPointStyle, dungeonProjection, followDungeonParty, projectDungeonPoint, setDungeonProjection, zoomDungeonProjection } from './dungeon-projection';
 import { raidButton } from './dungeon-raid-view';
 import { dungeonSceneFor } from './dungeon-scenes';
 import { createChapterField, easePassage, passageMs } from './dungeon-chapter-field';
 import { createDungeonSound, type DungeonCue } from './dungeon-sound';
+import { defaultDungeonVfx, vfxRanges, vfxValue } from './dungeon-vfx-settings';
 import { createWaveView } from './dungeon-wave-view';
 import { crewIds, dungeonName, rooms, type CrewId } from './game/dungeon/chapter';
-import { expeditionBalance } from './game/dungeon/expedition-balance';
 import { equippedCard, equipIssue, type LoadoutSlot } from './game/dungeon/expedition-build';
+import { nextSpawnTick } from './game/dungeon/expedition-combat';
 import { cardFor, isExpeditionCard, type CardId } from './game/dungeon/expedition-cards';
 import { readExpeditionGrowth, writeExpeditionGrowth } from './game/dungeon/expedition-growth';
 import { advanceExpedition, buyExpeditionCard, canOrganize, claimExpeditionCard, createExpedition, done, drawExpeditionCard,
@@ -29,6 +30,8 @@ interface DungeonAudio {
   sound(): boolean;
   volume(): number;
   setSound(value: boolean): void;
+  bgmEnabled(): boolean;
+  setBgmEnabled(enabled: boolean): void;
   previewVolume(value: number): void;
   saveVolume(): void;
 }
@@ -51,7 +54,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   const sound = createDungeonSound();
   const feel = readDungeonFeel();
   const cue = (event: DungeonCue) => { if (audio.sound()) sound.play(event); };
-  const feedback = createCombatFeedback(root, feel, cue);
+  const vfx = { ...defaultDungeonVfx, actorScale: feel.actorScale, cameraZoom: feel.cameraZoom };
+  const feedback = createCombatFeedback(root, feel, vfx, cue);
   const member = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector<T>(`#dungeon-${id}`)!;
   const text = (id: string, value: string) => { const node = member(id); if (node.textContent !== value) node.textContent = value; };
   const dialog = () => member<HTMLDialogElement>('dialog');
@@ -91,7 +95,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const arena = member('arena');
     if (!arena.clientWidth || !arena.clientHeight) return;
     const { width, height } = scene().backdrop;
-    projection = dungeonProjection(arena.clientWidth, arena.clientHeight, width, height, scene().floor);
+    projection = zoomDungeonProjection(dungeonProjection(arena.clientWidth, arena.clientHeight, width, height, scene().floor), vfx.cameraZoom);
+    arena.style.setProperty('--map-zoom', String(Math.max(1, vfx.cameraZoom)));
     setDungeonProjection(arena, projection);
   }
 
@@ -99,14 +104,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
 
   function shell() {
     root.innerHTML = `<div class="raid-shell expedition-shell">
-      <div class="raid-stage"><div id="dungeon-arena" class="dungeon-arena" role="region" aria-label="던전 전장">
-        <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"></div>
-        <div id="dungeon-shadows" class="dungeon-layer" aria-hidden="true"></div>
-        <div id="dungeon-units" class="dungeon-layer" aria-hidden="true"><div id="dungeon-enemies" class="dungeon-enemy-actors"></div></div>
-        <canvas id="dungeon-spells" class="dungeon-layer" aria-hidden="true"></canvas>
-        <div id="dungeon-feedback" class="dungeon-layer" aria-hidden="true"></div>
-        <div id="dungeon-impacts" class="dungeon-layer" aria-hidden="true"></div>
-      </div></div>
+      ${dungeonFieldMarkup(scene())}
       <header class="exp-hud">
         <div class="exp-title">${pixelIcon('wheel')}<div><small id="dungeon-mode"></small><h1 id="dungeon-title" tabindex="-1">${dungeonName}</h1></div></div>
         <div class="exp-progress"><strong id="dungeon-room"></strong><div id="dungeon-route"></div></div>
@@ -143,14 +141,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   const lastLivingX = () => Math.max(rallyPoint.x, ...run.party.filter(({ hp }) => hp > 0).map(({ x }) => x));
 
   function cameraTarget() {
-    if (combat()) {
-      const frame = expeditionBalance.camera;
-      const engaged = run.enemies.length > 0 && run.enemies.some((enemy) => run.party.some((hero) => hero.hp && Math.abs(hero.x - enemy.x) < frame.contactDistance));
-      const front = lastLivingX();
-      const rear = Math.min(front, ...run.party.filter(({ hp }) => hp > 0).map(({ x }) => x));
-      return Math.max(front - (engaged ? frame.fightRight : frame.walkRight),
-        Math.min(camera, rear - (engaged ? frame.fightLeft : frame.walkLeft)));
-    }
+    if (combat()) return followDungeonParty(run.party.filter(({ hp }) => hp > 0), camera, projection, member('arena').clientWidth);
     const context = member('context');
     const dock = context.hidden ? member('roster') : context;
     const dockEnd = (dock.offsetLeft + dock.offsetWidth - projection.left) / Math.max(1, projection.width);
@@ -160,22 +151,22 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     return start - clearance;
   }
 
-  function paintField(smooth = false) {
-    const target = cameraTarget();
-    const ease = 1 - Math.exp(-expeditionStep / expeditionBalance.camera.easeSeconds);
-    if (!passage) camera = smooth ? camera + (target - camera) * ease : target;
+  function paintField(combatStep = false, events = run.events) {
+    if (!passage) camera = cameraTarget();
     const arena = member('arena');
     const pan = Math.max(0, Math.min(100, (camera + .04) * 17));
     const progress = passage ? easePassage(passage.progress) : 0;
     backdrop.paint(run.room, passage ? pan + (100 - pan) * progress : pan, passage);
     arena.style.setProperty('--stride-time', `${stepMs / speed}ms`);
     arena.dataset.selected = selection.crew ?? '';
+    arena.dataset.follow = String(combat() && (combatStep || arena.dataset.follow === 'true'));
     const trail = passage ? passage.boarding ? progress * .85 : Math.sin(Math.PI * progress) * .23 : 0;
-    const visual = battleLayers(run, scene(), camera - trail, Boolean(passage));
-    animator.update(member('units'), run, visual.heroes, 260 / speed, paused, feel.effects > 0);
+    const visual = battleLayers(run, scene(), camera - trail, vfx.actorScale, Boolean(passage));
+    animator.update(member('units'), run, visual.heroes, 260 / speed, paused, feel.effects > 0, events);
     member('shadows').innerHTML = visual.layers.shadows;
     member('feedback').innerHTML = visual.layers.feedback;
-    field.update(member('enemies'), member<HTMLCanvasElement>('spells'), run, scene(), projection, feel.effects, camera);
+    if (combatStep) feedback.play(run, events, camera);
+    field.update(member('enemies'), member<HTMLCanvasElement>('spells'), run, scene(), projection, feel.effects, camera, vfx, feedback.particles, events);
   }
 
   function hud() {
@@ -185,8 +176,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     text('room', room.name);
     text('time', timeLabel(run.combatTicks));
     text('gold', String(run.gold));
-    const next = run.queue[run.spawned];
-    const secondsUntilArrival = next ? Math.ceil((run.waveStarted - run.tick) * expeditionStep + next.afterSeconds) : 0;
+    const wave = waves[run.wave];
+    const secondsUntilArrival = wave && run.queue[run.spawned] ? Math.ceil((nextSpawnTick(run, wave) - run.tick) * expeditionStep) : 0;
     const waveStatus = run.spawned > 0 && !run.enemies.length && secondsUntilArrival > 0 ? `증원 ${secondsUntilArrival}초` : `남은 적 ${run.queue.length - run.defeated}`;
     text('wave', combat() ? waveStatus : waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : `${run.room + 1} / ${rooms.length}`);
     member('wave-chip').title = waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : room.name;
@@ -298,17 +289,19 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     }
     if (combat()) {
       if (stepped) {
-        paintField(true);
+        paintField(true, events);
         updateVitals(root, run);
         hud();
-        if (events.length || run.effects.length) feedback.play(run, events, camera);
         syncMusic();
+      }
+      if (!stepped && (run.projectiles.length || run.zones.length || run.effects.length || feedback.particles.size())) {
+        field.paintEffects(member<HTMLCanvasElement>('spells'), run, projection, feel.effects, camera, vfx, feedback.particles, elapsed / stepMs);
       }
       frame = requestAnimationFrame(simulate);
       return;
     }
-    stop();
     if (events.length) feedback.play(run, events, camera);
+    stop();
     if (run.phase === 'won-room') {
       writeExpeditionGrowth(run.growth);
       selection.utility = run.rewardPicks ? 'reward' : undefined;
@@ -334,11 +327,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     selection = { utility: run.rewardPicks ? 'reward' : undefined };
     paused = false;
     feedback.reset();
-    if (combat()) {
-      const lead = lastLivingX();
-      const rear = Math.min(lead, ...run.party.filter(({ hp }) => hp > 0).map(({ x }) => x));
-      camera = rear - expeditionBalance.camera.walkLeft;
-    }
+    if (combat()) camera = cameraTarget();
     paint();
     if (combat()) {
       cue('wave');
@@ -450,9 +439,15 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const labels = { ui: 'UI 효과음', combat: '전투 효과음', ambient: '환경음', effects: '이펙트 강도' };
     dialog().dataset.mode = 'settings';
     dialog().innerHTML = `<header><h2>던전 설정</h2>${iconButton('close-growth', '닫기', 'cross')}</header>
-      <section class="exp-settings"><label>BGM<input data-feel="bgm" type="range" min="0" max="100" value="${audio.volume()}"></label>
+      <section class="exp-settings"><label>배경음악 재생<input data-feel="bgmEnabled" type="checkbox" ${audio.bgmEnabled() ? 'checked' : ''}></label>
+        <label>배경음악 음량<input data-feel="bgm" type="range" min="0" max="100" value="${audio.volume()}"></label>
         ${(['ui', 'combat', 'ambient', 'effects'] as const).map((name) => `<label>${labels[name]}<input data-feel="${name}" type="range" min="0" max="100" value="${feel[name]}"></label>`).join('')}
-        <label>소리<input data-feel="sound" type="checkbox" ${audio.sound() ? 'checked' : ''}></label>
+        ${(['actorScale', 'cameraZoom'] as const).map((key) => {
+          const range = vfxRanges[key];
+          return `<label>${range.label}<input data-feel="${key}" type="range" min="${range.min}" max="${range.max}" step="${range.step}" value="${feel[key]}"></label>`;
+        }).join('')}
+        ${import.meta.env.DEV ? '<a class="dungeon-studio-link" href="/dev/vfx-studio/" target="_blank" rel="noopener">VFX Studio</a>' : ''}
+        <label>효과음<input data-feel="sound" type="checkbox" ${audio.sound() ? 'checked' : ''}></label>
         <label>화면 흔들림<input data-feel="shake" type="checkbox" ${feel.shake ? 'checked' : ''}></label>
         ${raidButton('exit', '갑판으로')}</section>`;
     dialog().showModal();
@@ -570,7 +565,13 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const input = event.target as HTMLInputElement;
     const key = input.dataset.feel;
     if (key === 'bgm') audio.previewVolume(input.valueAsNumber);
-    else if (key === 'sound') {
+    else if (key === 'bgmEnabled') audio.setBgmEnabled(input.checked);
+    else if (key === 'actorScale' || key === 'cameraZoom') {
+      feel[key] = vfx[key] = vfxValue(key, input.valueAsNumber);
+      saveDungeonFeel(feel);
+      resizeField();
+      paintField();
+    } else if (key === 'sound') {
       audio.setSound(input.checked);
       sound.environment(input.checked);
     } else if (key === 'shake' || key === 'ui' || key === 'combat' || key === 'ambient' || key === 'effects') {
@@ -614,6 +615,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     show(mode: 'new' | 'resume' = 'resume') {
       active = true;
       Object.assign(feel, readDungeonFeel());
+      Object.assign(vfx, { actorScale: feel.actorScale, cameraZoom: feel.cameraZoom });
       sound.update(feel);
       shell();
       reset(mode);

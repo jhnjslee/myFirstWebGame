@@ -69,6 +69,7 @@ export interface SceneEffect {
   started: number;
   until: number;
   element?: Element;
+  poison?: boolean;
   weapon?: ResolvedSkill['weapon'];
 }
 export interface CombatEvent {
@@ -80,6 +81,9 @@ export interface CombatEvent {
   blocked?: number;
   defeated?: boolean;
   periodic?: boolean;
+  poison?: boolean;
+  heavy?: boolean;
+  from?: FieldPoint;
   critical?: boolean;
   skill?: ResolvedSkill;
   skillSlot?: number;
@@ -117,6 +121,7 @@ export interface ExpeditionRun {
   queue: Spawn[];
   spawned: number;
   spawnAt: number;
+  quietSince: number;
   waveStarted: number;
   patrolX: number;
   waveStartX: number;

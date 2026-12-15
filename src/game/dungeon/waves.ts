@@ -10,21 +10,33 @@ type GroupEntry = readonly [EnemyId, number];
 type Arrival = readonly [seconds: number, ...groups: GroupEntry[]];
 interface Patrol { seconds: number; groups: readonly SpawnGroup[] }
 
+interface WaveDensity {
+  frequency?: number;
+  population?: number;
+  packSize?: number;
+  maxQuietSeconds?: number;
+}
+
 export interface Wave {
   interval: number;
   cap: number;
   patrols: readonly Patrol[];
+  density?: WaveDensity;
   pressure?: { health: number; speed: number };
 }
 
 const patrol = ([seconds, ...groups]: Arrival): Patrol => ({ seconds, groups: groups.map(([kind, count]) => ({ kind, count })) });
-const along = (interval: number, cap: number, ...arrivals: Arrival[]): Wave => ({ interval, cap, patrols: arrivals.map(patrol) });
-const wave = (interval: number, cap: number, ...groups: GroupEntry[]) => along(interval, cap, [0, ...groups]);
+const scripted = (interval: number, cap: number, ...arrivals: Arrival[]): Wave =>
+  ({ interval, cap, patrols: arrivals.map(patrol), density: { packSize: 2 } });
+const along = (interval: number, cap: number, ...arrivals: Arrival[]): Wave =>
+  ({ ...scripted(interval, cap, ...arrivals), density: { packSize: 2, maxQuietSeconds: 2.25 } });
+const wave = (interval: number, cap: number, ...groups: GroupEntry[]) =>
+  ({ ...scripted(interval, cap, [0, ...groups]), density: { packSize: 2, maxQuietSeconds: 1.4 } });
 const pressure = (health: number, speed: number, base: Wave): Wave => ({ ...base, pressure: { health, speed } });
 
 export const encounters: Record<string, readonly Wave[]> = {
   entrance: [
-    pressure(1.13, 1.05, along(.62, 8,
+    pressure(1.13, 1.05, scripted(.62, 8,
       [0, ['recruit', 2], ['conscript', 1]], [4, ['recruit', 2]],
       [8, ['recruit', 2], ['conscript', 1]], [12, ['conscript', 2]],
       [16, ['recruit', 2], ['conscript', 1]], [20, ['recruit', 2]],
@@ -49,7 +61,7 @@ export const encounters: Record<string, readonly Wave[]> = {
   square: [
     wave(.46, 9, ['heavy', 2], ['navy', 5]),
     wave(.42, 10, ['rifle', 3], ['shield', 3], ['heavy', 2]),
-    along(.46, 10, [0, ['navy', 5], ['heavy', 2]], [7, ['chapterMidboss', 1]]),
+    scripted(.46, 10, [0, ['navy', 5], ['heavy', 2]], [7, ['chapterMidboss', 1]]),
   ],
   street: [
     wave(.46, 9, ['navy', 4], ['bounty', 3]),
@@ -64,7 +76,7 @@ export const encounters: Record<string, readonly Wave[]> = {
   final: [
     pressure(1.14, 1.12, wave(.44, 11, ['shield', 4], ['navy', 6])),
     pressure(1.16, 1.14, along(.42, 12, [0, ['navy', 5], ['rifle', 3]], [8, ['heavy', 3], ['bounty', 2]])),
-    along(.42, 12, [0, ['navy', 4], ['heavy', 2]], [8, ['jailer', 1]]),
+    scripted(.42, 12, [0, ['navy', 4], ['heavy', 2]], [8, ['jailer', 1]]),
   ],
 };
 
@@ -73,15 +85,19 @@ export interface Spawn {
   stats?: SpawnGroup['stats'];
   afterSeconds: number;
   patrol: number;
+  pack: number;
 }
 
 export const isStageBoss = (kind: EnemyId) => kind === 'jailer' || kind === 'chapterMidboss';
 
 export function spawnOrder(wave: Wave, population: number) {
+  const frequency = Math.max(.1, wave.density?.frequency ?? 1);
+  const countScale = population * Math.max(0, wave.density?.population ?? 1);
+  const packSize = Math.max(1, Math.min(wave.cap, Math.floor(wave.density?.packSize ?? 1)));
   return wave.patrols.flatMap(({ seconds, groups }, patrol) => {
     const order: SpawnGroup[] = [];
     const boss: SpawnGroup[] = [];
-    const remaining = groups.map(({ kind, count }) => isStageBoss(kind) ? 1 : Math.max(1, Math.round(count * population)));
+    const remaining = groups.map(({ kind, count }) => isStageBoss(kind) ? 1 : countScale === 0 ? 0 : Math.max(1, Math.round(count * countScale)));
     while (remaining.some((count) => count > 0)) {
       groups.forEach((group, index) => {
         if (remaining[index] <= 0) return;
@@ -90,6 +106,9 @@ export function spawnOrder(wave: Wave, population: number) {
       });
     }
     order.splice(Math.floor(order.length * .65), 0, ...boss);
-    return order.map(({ kind, stats }, index): Spawn => ({ kind, stats, afterSeconds: seconds + index * wave.interval, patrol }));
+    return order.map(({ kind, stats }, index): Spawn => {
+      const pack = Math.floor(index / packSize);
+      return { kind, stats, afterSeconds: seconds + pack * packSize * wave.interval / frequency, patrol, pack };
+    });
   });
 }

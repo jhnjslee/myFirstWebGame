@@ -14,10 +14,12 @@ const { createExpedition, setCrew, equipExpeditionCard, reinforceExpeditionCard,
   drawExpeditionCard, advanceExpedition, growCrew, roomWaves } = await vite.ssrLoadModule(path + 'expedition.ts');
 const { resolveSkill, buildWithCard, cardOptions, spareCards } = await vite.ssrLoadModule(path + 'expedition-build.ts');
 const { freshGrowth, normalizeGrowth, freePoints } = await vite.ssrLoadModule(path + 'expedition-growth.ts');
-const { fieldDistance, harborCaptainPhase } = await vite.ssrLoadModule(path + 'expedition-combat.ts');
+const { fieldDistance, harborCaptainPhase, simulateExpeditionStep } = await vite.ssrLoadModule(path + 'expedition-combat.ts');
 const { chapterScenes } = await vite.ssrLoadModule('/src/dungeon-scenes.ts');
 const { chapterActors, sheetCells } = await vite.ssrLoadModule('/src/dungeon-chapter-sprites.ts');
-const { dungeonProjection, projectDungeonPoint } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
+const { dungeonProjection, followDungeonParty, projectDungeonPoint, zoomDungeonProjection } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
+
+const { spawnOrder } = await vite.ssrLoadModule(path + 'waves.ts');
 
 const constant = () => .42;
 function seed(value = 319) {
@@ -301,4 +303,35 @@ test('defeat ends the simulation and starts a clean next run', () => {
   assert.equal(tickExpedition(run, constant), 'defeat');
   assert.equal(run.tick, prior);
   assert.equal(createExpedition().phase, 'launch');
+});
+
+test('wave density schedules groups by pack, preserves bosses, and can advance a quiet wave', () => {
+  const wave = { interval: 1, cap: 3, density: { frequency: 2, population: 2, packSize: 2, maxQuietSeconds: .1 },
+    patrols: [{ seconds: 3, groups: [{ kind: 'recruit', count: 2 }, { kind: 'jailer', count: 1 }] }] };
+  const queue = spawnOrder(wave, 1);
+  assert.deepEqual(queue.map(({ pack, afterSeconds }) => [pack, afterSeconds]), [[0, 3], [0, 3], [1, 4], [1, 4], [2, 5]]);
+  assert.equal(queue.filter(({ kind }) => kind === 'jailer').length, 1);
+  const run = createExpedition();
+  run.queue = queue;
+  simulateExpeditionStep(run, wave, constant);
+  assert.equal(run.spawned, 0);
+  simulateExpeditionStep(run, wave, constant);
+  assert.equal(run.spawned, 2);
+  assert.equal(run.enemies.length, 2);
+  simulateExpeditionStep(run, wave, constant);
+  assert.equal(run.spawned, 2);
+});
+
+test('letterbox-free landscape camera anchors the party while keeping its floor point on zoom', () => {
+  const party = [{ x: 3.2, y: .702 }, { x: 3.35, y: .815 }];
+  for (const [width, height] of [[1280, 720], [844, 390], [568, 320]]) {
+    const scene = chapterScenes[0];
+    const plain = dungeonProjection(width, height, scene.backdrop.width, scene.backdrop.height, scene.floor);
+    const zoomed = zoomDungeonProjection(plain, 1.25);
+    const camera = followDungeonParty(party, 0, zoomed, width);
+    const center = projectDungeonPoint({ x: (party[0].x + party[1].x) / 2 - camera, y: .865 }, zoomed);
+    assert.ok(center.x >= width * .30 - .01 && center.x <= width * .35 + .01);
+    assert.ok(Math.abs(center.y - projectDungeonPoint({ x: 0, y: .865 }, plain).y) < .01);
+    assert.deepEqual(party, [{ x: 3.2, y: .702 }, { x: 3.35, y: .815 }]);
+  }
 });

@@ -3,7 +3,7 @@ import { expeditionBalance as tuning } from './expedition-balance';
 import { isSupport, primaryElement, type ResolvedSkill } from './expedition-build';
 import { expeditionJobs, traitCards } from './expedition-cards';
 import type { Element } from './elements';
-import type { Condition, ExpeditionEnemy, ExpeditionHero, ExpeditionRun, ExpeditionUnit, FieldPoint, Projectile, SceneEffect } from './expedition-state';
+import type { CombatEvent, Condition, ExpeditionEnemy, ExpeditionHero, ExpeditionRun, ExpeditionUnit, FieldPoint, Projectile, SceneEffect } from './expedition-state';
 import type { Wave } from './waves';
 
 const { step, depthWeight, floor, rally, movement } = tuning;
@@ -23,11 +23,11 @@ function nearest<T extends ExpeditionUnit>(units: readonly T[], origin: FieldPoi
   return best;
 }
 
-function effect(run: ExpeditionRun, kind: SceneEffect['kind'], from: FieldPoint, to: FieldPoint, radius: number, seconds: number, element?: Element, weapon?: SceneEffect['weapon']) {
-  run.effects.push({ id: ++run.visualSerial, kind, from: point(from), to: point(to), radius, started: run.tick, until: run.tick + ticks(seconds), element, weapon });
+function effect(run: ExpeditionRun, kind: SceneEffect['kind'], from: FieldPoint, to: FieldPoint, radius: number, seconds: number, element?: Element, weapon?: SceneEffect['weapon'], poison = false) {
+  run.effects.push({ id: ++run.visualSerial, kind, from: point(from), to: point(to), radius, started: run.tick, until: run.tick + ticks(seconds), element, weapon, poison });
 }
 
-function harm(run: ExpeditionRun, side: 'party' | 'enemy', target: ExpeditionUnit, incoming: number, element?: Element, critical = false, periodic = false) {
+function harm(run: ExpeditionRun, side: 'party' | 'enemy', target: ExpeditionUnit, incoming: number, element?: Element, critical = false, periodic = false, feedback?: Pick<CombatEvent, 'from' | 'heavy' | 'poison'>) {
   if (target.hp <= 0) return 0;
   const boss = side === 'enemy' && (target as ExpeditionEnemy).kind === 'jailer' ? target as ExpeditionEnemy : undefined;
   if (boss && (boss.phaseGuardUntil ?? 0) > run.tick) return 0;
@@ -49,7 +49,7 @@ function harm(run: ExpeditionRun, side: 'party' | 'enemy', target: ExpeditionUni
     const enemy = target as ExpeditionEnemy;
     run.stats.kills[enemy.kind] = (run.stats.kills[enemy.kind] ?? 0) + 1;
   }
-  run.events.push({ side, slot: target.slot, kind: 'damage', amount, blocked, critical, periodic, element, defeated: target.hp === 0, point: point(target) });
+  run.events.push({ side, slot: target.slot, kind: 'damage', amount, blocked, critical, periodic, element, ...feedback, defeated: target.hp === 0, point: point(target) });
   return amount;
 }
 
@@ -74,7 +74,7 @@ function updateConditions(run: ExpeditionRun, unit: ExpeditionUnit, side: 'party
     if (condition.until <= run.tick) { delete unit.statuses[kind]; continue; }
     if ((kind === 'burn' || kind === 'poison') && condition.next <= run.tick) {
       condition.next = run.tick + ticks(.47);
-      harm(run, side, unit, condition.power * condition.stacks, kind === 'burn' ? 'fire' : 'shadow', false, true);
+      harm(run, side, unit, condition.power * condition.stacks, kind === 'burn' ? 'fire' : 'shadow', false, true, { poison: kind === 'poison' });
     }
   }
 }
@@ -110,14 +110,17 @@ function weakestAlly(run: ExpeditionRun, origin: FieldPoint, reach: number) {
     .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp || a.shield - b.shield)[0];
 }
 
+const poisonVfx = (skill: ResolvedSkill) => skill.base === 'toxin' || skill.traits[0]?.id === 'venom';
+
 function resolveImpact(run: ExpeditionRun, source: ExpeditionHero | undefined, target: ExpeditionEnemy, skill: ResolvedSkill, damage: number, random: () => number, area = skill.radius) {
   const tint = primaryElement(skill);
+  const poison = poisonVfx(skill);
   const hit = new Set<number>();
   const strike = (enemy: ExpeditionEnemy, scale = 1) => {
     if (hit.has(enemy.slot) || !enemy.hp) return;
     hit.add(enemy.slot);
     const critical = skill.critical > 0 && random() < skill.critical;
-    const amount = harm(run, 'enemy', enemy, damage * scale * (critical ? skill.criticalPower : 1), tint, critical);
+    const amount = harm(run, 'enemy', enemy, damage * scale * (critical ? skill.criticalPower : 1), tint, critical, false, { from: source && point(source), heavy: area >= .095, poison });
     if (skill.push && enemy.stats.behavior !== 'boss') enemy.x += skill.push;
     if (source?.hp && amount) applyTraits(run, source, enemy, skill, amount, random);
   };
@@ -126,9 +129,9 @@ function resolveImpact(run: ExpeditionRun, source: ExpeditionHero | undefined, t
   if (area) {
     for (const enemy of run.enemies) if (fieldDistance(start, enemy) <= area) strike(enemy);
     const heavy = skill.weapon === 'anchor' || skill.weapon === 'cannon' || skill.weapon === 'gun';
-    effect(run, heavy ? 'blast' : 'burst', source ?? start, start, area, .39, tint, skill.weapon);
+    effect(run, heavy ? 'blast' : 'burst', source ?? start, start, area, .39, tint, skill.weapon, poison);
   } else if (skill.cast === 'bolt' || skill.cast === 'summon') {
-    effect(run, skill.weapon === 'gun' ? 'impact' : 'burst', source ?? start, start, .034, .25, tint, skill.weapon);
+    effect(run, skill.weapon === 'gun' ? 'impact' : 'burst', source ?? start, start, .034, .25, tint, skill.weapon, poison);
   }
   for (let index = 0; index < skill.pierce; index++) {
     const behind = run.enemies.filter((enemy) => enemy.x >= start.x - .01 && Math.abs(enemy.y - start.y) < .09);
@@ -178,7 +181,7 @@ function castSkill(run: ExpeditionRun, source: ExpeditionHero, skill: ResolvedSk
       }
     } else {
       for (let strike = 0; strike < skill.repeats && target; strike++) {
-        effect(run, 'slash', source, target, Math.max(.043, skill.radius), .28, primaryElement(skill), skill.weapon);
+        effect(run, 'slash', source, target, Math.max(.043, skill.radius), .28, primaryElement(skill), skill.weapon, poisonVfx(skill));
         resolveImpact(run, source, target, skill, damage, random);
         target = nearest(run.enemies, source, skill.reach);
       }
@@ -297,9 +300,9 @@ function moveEnemies(run: ExpeditionRun) {
     const damage = enemy.stats.damage * tuning.enemy.damageScale[run.party.length] * (1 - (enemy.statuses.weak?.power ?? 0));
     if (heavy) {
       effect(run, 'boss', enemy, target, .13, .48, 'earth');
-      for (const hero of run.party) if (fieldDistance(target, hero) <= .13) harm(run, 'party', hero, damage);
+      for (const hero of run.party) if (fieldDistance(target, hero) <= .13) harm(run, 'party', hero, damage, undefined, false, false, { from: point(enemy), heavy: true });
     } else {
-      harm(run, 'party', target, damage);
+      harm(run, 'party', target, damage, undefined, false, false, { from: point(enemy) });
       effect(run, enemy.stats.behavior === 'ranged' ? 'round' : 'slash', enemy, target, .035, .22, 'earth');
     }
     enemy.nextAttack = run.tick + ticks(enemy.stats.attackSeconds * (enraged ? .82 : 1));
@@ -321,7 +324,7 @@ function actParty(run: ExpeditionRun, random: () => number) {
     hero.nextAttack = run.tick + ticks(1.03);
     const skill = hero.skills.find((entry): entry is ResolvedSkill => Boolean(entry));
     const damage = hero.damage * (1 + (hero.statuses.inspired?.power ?? 0));
-    const amount = harm(run, 'enemy', target, damage, skill ? primaryElement(skill) : undefined);
+    const amount = harm(run, 'enemy', target, damage, skill ? primaryElement(skill) : undefined, false, false, { from: point(hero) });
     if (skill && amount) applyTraits(run, hero, target, skill, amount, random);
     effect(run, 'slash', hero, target, .046, .25, undefined, hero.crew === 'giant' ? 'anchor' : 'blade');
     run.events.push({ side: 'party', slot: hero.slot, kind: 'attack', point: point(hero) });
@@ -344,10 +347,7 @@ function moveProjectile(run: ExpeditionRun, shot: Projectile, random: () => numb
   return true;
 }
 
-function spawnEnemy(run: ExpeditionRun, wave: Wave, random: () => number) {
-  const entry = run.queue[run.spawned];
-  if (!entry || run.tick < run.spawnAt || run.tick < run.waveStarted + Math.round(entry.afterSeconds / step)
-    || run.enemies.length >= wave.cap + tuning.enemy.capBonus) return;
+function spawnEnemy(run: ExpeditionRun, wave: Wave, entry: ExpeditionRun['queue'][number], random: () => number) {
   const stats = { ...enemyFor(entry.kind), ...entry.stats };
   const maxHp = Math.round(stats.hp * tuning.enemy.healthScale[run.party.length] * (wave.pressure?.health ?? 1));
   const rightEdge = Math.max(...run.party.filter(({ hp }) => hp).map(({ x }) => x), run.waveStartX);
@@ -362,7 +362,34 @@ function spawnEnemy(run: ExpeditionRun, wave: Wave, random: () => number) {
     pace: stats.speed * tuning.enemy.approachPace * (wave.pressure?.speed ?? 1), nextAttack: run.tick + ticks(tuning.enemy.aimLead), attackCount: 0 });
   if (!run.stats.seen.includes(entry.kind)) run.stats.seen.push(entry.kind);
   run.spawned++;
-  run.spawnAt = run.tick + ticks(wave.interval);
+}
+
+export function nextSpawnTick(run: ExpeditionRun, wave: Wave) {
+  const entry = run.queue[run.spawned];
+  if (!entry) return Infinity;
+  const scheduled = run.waveStarted + Math.round(entry.afterSeconds / step);
+  const quiet = wave.density?.maxQuietSeconds;
+  const earlier = quiet === undefined ? Infinity : run.quietSince + ticks(quiet);
+  return Math.max(run.spawnAt, Math.min(scheduled, earlier));
+}
+
+function spawnPack(run: ExpeditionRun, wave: Wave, random: () => number) {
+  if (run.enemies.some(({ hp }) => hp > 0)) run.quietSince = run.tick;
+  const first = run.queue[run.spawned];
+  if (!first || run.tick < nextSpawnTick(run, wave)) return;
+
+  const cap = wave.cap + tuning.enemy.capBonus;
+  while (run.enemies.length < cap) {
+    const entry = run.queue[run.spawned];
+    if (!entry || entry.patrol !== first.patrol || entry.pack !== first.pack) break;
+    spawnEnemy(run, wave, entry, random);
+    run.quietSince = run.tick;
+  }
+
+  // An interrupted pack resumes as soon as a place frees up.
+  const next = run.queue[run.spawned];
+  if (next && next.patrol === first.patrol && next.pack === first.pack) return;
+  run.spawnAt = run.tick + ticks(wave.interval / Math.max(.1, wave.density?.frequency ?? 1));
 }
 
 export function simulateExpeditionStep(run: ExpeditionRun, wave: Wave, random: () => number) {
@@ -371,7 +398,7 @@ export function simulateExpeditionStep(run: ExpeditionRun, wave: Wave, random: (
   run.events = [];
   for (const hero of run.party) if (hero.hp) updateConditions(run, hero, 'party');
   for (const enemy of run.enemies) if (enemy.hp) updateConditions(run, enemy, 'enemy');
-  spawnEnemy(run, wave, random);
+  spawnPack(run, wave, random);
   moveParty(run);
   moveEnemies(run);
   actParty(run, random);

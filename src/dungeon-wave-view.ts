@@ -1,8 +1,10 @@
 import { enemyArtUrl } from './dungeon-arena';
 import { paintDungeonEffects } from './dungeon-field-effects';
-import { statusLabels, type ExpeditionRun, type ExpeditionEnemy } from './game/dungeon/expedition-state';
+import { statusLabels, type CombatEvent, type ExpeditionRun, type ExpeditionEnemy } from './game/dungeon/expedition-state';
 import { floorSpriteScale, type DungeonScene } from './dungeon-scenes';
-import { dungeonPointStyle, type DungeonProjection } from './dungeon-projection';
+import type { DungeonVfxSettings } from './dungeon-vfx-settings';
+import type { createVfxParticles } from './dungeon-vfx';
+import { dungeonPointStyle, projectDungeonPoint, type DungeonProjection } from './dungeon-projection';
 import { chapterClip, drawChapterSprite, frameAt, warmChapterActor } from './dungeon-chapter-sprites';
 import { harborCaptainPhase } from './game/dungeon/expedition-combat';
 import { expeditionBalance } from './game/dungeon/expedition-balance';
@@ -82,7 +84,7 @@ export function createWaveView() {
     pooled.push(view);
   }
 
-  function renderEnemies(container: HTMLElement, run: ExpeditionRun, scene: DungeonScene, camera: number) {
+  function renderEnemies(container: HTMLElement, run: ExpeditionRun, scene: DungeonScene, camera: number, actorScale: number, events: readonly CombatEvent[]) {
     cameraNow = camera;
     if (container !== host) {
       for (const [id, view] of active) release(id, view);
@@ -91,7 +93,7 @@ export function createWaveView() {
     const visible = new Set(run.enemies.map(({ slot }) => slot));
     for (const [id, view] of active) {
       if (visible.has(id)) continue;
-      const event = run.events.find(entry => entry.side === 'enemy' && entry.slot === id && entry.defeated);
+      const event = events.find(entry => entry.side === 'enemy' && entry.slot === id && entry.defeated);
       const point = event?.point ?? view.position;
       if (point && (run.phase === 'fighting' || run.phase === 'between-waves' || run.phase === 'won-room')
         && guard(view.kind) && drawGuard(view, 'death', 0)) {
@@ -111,6 +113,8 @@ export function createWaveView() {
         view.attack = view.lastHit = 0;
         view.attackAt = view.hitAt = -Infinity;
         delete view.node.dataset.dead;
+        delete view.node.dataset.hitStopUntil;
+        delete view.node.dataset.vfxPhase;
       }
       const notable = enemy.stats.behavior === 'boss' || enemy.stats.behavior === 'elite';
       if (view.kind !== enemy.kind) {
@@ -121,7 +125,7 @@ export function createWaveView() {
         view.meter.setAttribute('aria-label', `${enemy.stats.name} 체력`);
         view.meter.max = enemy.maxHp;
       }
-      const scale = scene.enemySize * floorSpriteScale(enemy.y) * (enemy.stats.behavior === 'boss' ? 1.58 : notable ? 1.17 : 1);
+      const scale = scene.enemySize * actorScale * floorSpriteScale(enemy.y) * (enemy.stats.behavior === 'boss' ? 1.58 : notable ? 1.17 : 1);
       view.position = { x: enemy.x, y: enemy.y };
       view.node.style.cssText = `${dungeonPointStyle({ x: enemy.x - camera, y: enemy.y })};--depth:${Math.round(enemy.y * 1000)};--scale:${scale}`;
       view.node.dataset.slot = String(enemy.slot);
@@ -134,8 +138,9 @@ export function createWaveView() {
       const attacking = now - view.attackAt < .60;
       const hit = now - view.hitAt < .37;
       const walking = view.node.dataset.walking === 'true';
-      const animated = guard(enemy.kind) && drawGuard(view, hit ? 'hurt' : attacking ? 'slash' : walking ? 'walk' : 'idle',
-        hit ? now - view.hitAt : attacking ? now - view.attackAt : now);
+      const held = Number(view.node.dataset.hitStopUntil) > performance.now();
+      const animated = guard(enemy.kind) && (held && !view.sprite.hidden || drawGuard(view, hit ? 'hurt' : attacking ? 'slash' : walking ? 'walk' : 'idle',
+        hit ? now - view.hitAt : attacking ? now - view.attackAt : now));
       if (!animated) {
         view.sprite.hidden = true;
         view.image.hidden = false;
@@ -149,7 +154,7 @@ export function createWaveView() {
     }
   }
 
-  function paintEffects(canvas: HTMLCanvasElement, run: ExpeditionRun, projection: DungeonProjection, quality: number, camera: number) {
+  function paintEffects(canvas: HTMLCanvasElement, run: ExpeditionRun, projection: DungeonProjection, quality: number, camera: number, settings: DungeonVfxSettings, particles: ReturnType<typeof createVfxParticles>, fraction = 0) {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
@@ -164,15 +169,20 @@ export function createWaveView() {
     ctx.setTransform(density, 0, 0, density, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
-    if (run.phase === 'fighting') paintDungeonEffects(ctx, run, projection, quality / 100, camera);
+    if (run.phase === 'fighting') {
+      paintDungeonEffects(ctx, run, projection, quality / 100, camera, settings, fraction);
+      if (quality > 0) particles.paint(ctx, performance.now(),
+        (point) => projectDungeonPoint({ x: point.x - camera, y: point.y }, projection),
+        Math.min(1.45, projection.spriteWidth / 710) * settings.effectScale);
+    }
 
   }
 
   return {
     paintEffects,
-    update(container: HTMLElement, canvas: HTMLCanvasElement, run: ExpeditionRun, scene: DungeonScene, projection: DungeonProjection, effects: number, camera: number) {
-      renderEnemies(container, run, scene, camera);
-      paintEffects(canvas, run, projection, effects, camera);
+    update(container: HTMLElement, canvas: HTMLCanvasElement, run: ExpeditionRun, scene: DungeonScene, projection: DungeonProjection, effects: number, camera: number, settings: DungeonVfxSettings, particles: ReturnType<typeof createVfxParticles>, events = run.events) {
+      renderEnemies(container, run, scene, camera, settings.actorScale, events);
+      paintEffects(canvas, run, projection, effects, camera, settings, particles);
     },
     clear() {
       cancelAnimationFrame(bodyFrame);

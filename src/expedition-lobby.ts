@@ -20,6 +20,8 @@ interface HubActions {
   classic(destination: Destination): void;
   sound(): boolean;
   setSound(enabled: boolean): void;
+  bgmEnabled(): boolean;
+  setBgmEnabled(enabled: boolean): void;
   volume(): number;
   previewVolume(value: number): void;
   saveVolume(): void;
@@ -84,8 +86,9 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
   function settingsView() {
     const labels = { ui: 'UI 효과음', combat: '전투 효과음', ambient: '환경음', effects: '전투 이펙트' };
     return `<section class="voy-settings voy-scroll"><h2>원정 설정</h2>
-      <label>음악과 효과음<input data-voy-setting="sound" type="checkbox" ${actions.sound() ? 'checked' : ''}></label>
-      <label>BGM<input data-voy-setting="bgm" type="range" min="0" max="100" value="${actions.volume()}"></label>
+      <label>효과음<input data-voy-setting="sound" type="checkbox" ${actions.sound() ? 'checked' : ''}></label>
+      <label>배경음악 재생<input data-voy-setting="bgmEnabled" type="checkbox" ${actions.bgmEnabled() ? 'checked' : ''}></label>
+      <label>배경음악 음량<input data-voy-setting="bgm" type="range" min="0" max="100" value="${actions.volume()}"></label>
       ${(['ui', 'combat', 'ambient', 'effects'] as const).map((id) => `<label>${labels[id]}<input data-voy-setting="${id}" type="range" min="0" max="100" value="${feel[id]}"></label>`).join('')}
       <label>화면 흔들림<input data-voy-setting="shake" type="checkbox" ${feel.shake ? 'checked' : ''}></label></section>`;
   }
@@ -272,6 +275,7 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
     }
     const key = input.dataset.voySetting;
     if (key === 'bgm') actions.previewVolume(input.valueAsNumber);
+    else if (key === 'bgmEnabled') actions.setBgmEnabled(input.checked);
     else if (key === 'sound') actions.setSound(input.checked);
     else if (key === 'shake' || key === 'ui' || key === 'combat' || key === 'ambient' || key === 'effects') {
       if (key === 'shake') feel.shake = input.checked;

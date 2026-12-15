@@ -1,3 +1,4 @@
+import { spriteSheetFrame } from './dungeon-vfx';
 import type { SceneHero } from './dungeon-arena';
 import { heroAnimation, heroBodyPixels, heroFrame, paintHero, warmHeroArt, type HeroMotion } from './dungeon-hero-art';
 import type { CrewId } from './game/dungeon/chapter';
@@ -18,7 +19,7 @@ const swordMotion: Record<HeroMotion, string> = {
   idle: 'idle', attack: 'slash1', cast: 'dash', defend: 'combat', hit: 'hurt', down: 'down', victory: 'combat',
 };
 
-export function heroMotions(fighter: ExpeditionHero, phase: ExpeditionRun['phase'], combatRoom: boolean, events: CombatEvent[]): HeroMotion[] {
+export function heroMotions(fighter: ExpeditionHero, phase: ExpeditionRun['phase'], combatRoom: boolean, events: readonly CombatEvent[]): HeroMotion[] {
   if (!fighter.hp) return ['down'];
   const victorious = combatRoom && (phase === 'between-waves' || phase === 'won-room' || phase === 'cleared');
   if (phase !== 'fighting' && !victorious) return ['idle'];
@@ -87,7 +88,7 @@ export function createHeroAnimator() {
     const animation = heroAnimation(actor.crew, motion);
     const fallbackHit = motion === 'hit' && animation.substitutesIdle;
     const frame = reducedMotion.matches && (motion === 'idle' || fallbackHit) ? 0
-      : Math.min(animation.frames - 1, Math.floor(time / duration * animation.frames));
+      : spriteSheetFrame(time, duration, animation.frames);
     const flash = fallbackHit && showEffects && time / duration < .52;
     if (actor.crew === 'captain') {
       const walking = actor.node.dataset.walking === 'true';
@@ -122,14 +123,14 @@ export function createHeroAnimator() {
     const elapsed = paused ? 0 : last ? Math.min(64, time - last) : 0;
     last = time;
     for (const actor of actors.values()) {
-      actor.elapsed += elapsed;
+      if (time >= Number(actor.node.dataset.hitStopUntil ?? 0)) actor.elapsed += elapsed;
       renderActor(actor);
     }
     request = actors.size && !paused ? requestAnimationFrame(frame) : 0;
   }
 
   return {
-    update(container: HTMLElement, run: ExpeditionRun, heroes: SceneHero[], budget: number, freeze: boolean, effects: boolean) {
+    update(container: HTMLElement, run: ExpeditionRun, heroes: SceneHero[], budget: number, freeze: boolean, effects: boolean, events = run.events) {
       if (arena !== container || current !== run) {
         this.clear();
         arena = container;
@@ -162,7 +163,7 @@ export function createHeroAnimator() {
         snapshot = state;
         for (const fighter of run.party) {
           const actor = actors.get(fighter.crew)!;
-          const actions = heroMotions(fighter, run.phase, run.combatTicks > 0, run.events);
+          const actions = heroMotions(fighter, run.phase, run.combatTicks > 0, events);
           const samePose = ['idle', 'down', 'victory'].includes(actions[0])
             && actions.length === 1 && actor.clips.length === 1 && actor.clips[0].motion === actions[0];
           const idleStep = run.phase === 'fighting' && actions[0] === 'idle' && actor.clips.length > 0;

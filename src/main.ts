@@ -42,10 +42,12 @@ const equipmentSets = document.querySelector<HTMLElement>('#equipment-sets')!;
 const equipmentList = document.querySelector<HTMLElement>('#equipment-list')!;
 const equipmentStatus = document.querySelector<HTMLElement>('#equipment-status')!;
 const soundSetting = document.querySelector<HTMLInputElement>('#setting-sound')!;
+const bgmSetting = document.querySelector<HTMLInputElement>('#setting-bgm-enabled')!;
 const bgmVolumeSetting = document.querySelector<HTMLInputElement>('#setting-bgm-volume')!;
 const bgmVolumeValue = document.querySelector<HTMLElement>('#bgm-volume-value')!;
 const musicPlayer = document.querySelector<HTMLAudioElement>('#game-bgm')!;
 const music = createBackgroundMusic(musicPlayer);
+let bgmEnabled = false;
 const titleSoundButton = document.querySelector<HTMLButtonElement>('#title-sound')!;
 const effectsSetting = document.querySelector<HTMLInputElement>('#setting-effects')!;
 const endingTitle = document.querySelector<HTMLElement>('#ending-title')!;
@@ -112,6 +114,8 @@ const dungeon = mountDungeon(document.querySelector<HTMLElement>('#dungeon')!, {
   sound: () => pendingSound?.value ?? profile.settings.sound,
   volume: () => pendingBgmVolume?.value ?? profile.settings.bgmVolume,
   setSound,
+  bgmEnabled: () => bgmEnabled,
+  setBgmEnabled,
   previewVolume: previewBgmVolume,
   saveVolume: saveBgmVolume,
 });
@@ -122,6 +126,8 @@ const expeditionLobby = mountExpeditionLobby(document.querySelector<HTMLElement>
   sound: () => pendingSound?.value ?? profile.settings.sound,
   volume: () => pendingBgmVolume?.value ?? profile.settings.bgmVolume,
   setSound,
+  bgmEnabled: () => bgmEnabled,
+  setBgmEnabled,
   previewVolume: previewBgmVolume,
   saveVolume: saveBgmVolume,
 });
@@ -170,7 +176,7 @@ function showPage(next: string, returning = false) {
   if (next === 'dungeon') dungeon.show(expeditionLaunch);
   if (next === 'shop') shopStatus.textContent = '';
   if (next === 'equipment') equipmentStatus.textContent = '';
-  if (previous === 'title' && next === 'home' && profile.settings.sound) music.connect(enableSound());
+  if (previous === 'title' && next === 'home' && profile.settings.sound) enableSound();
   refreshProfile();
   window.scrollTo(0, 0);
   if (next === 'home') {
@@ -297,8 +303,8 @@ function refreshProfile() {
 
 const battleMusicPhases = new Set<Run['phase']>(['loading', 'playing', 'level-up', 'treasure', 'map']);
 
-function syncMusic(sound = profile.settings.sound) {
-  const audible = sound && !document.hidden;
+function syncMusic() {
+  const audible = bgmEnabled && !document.hidden;
   if (page === 'game') {
     const combat = run;
     const changedRun = musicRun !== combat;
@@ -457,7 +463,7 @@ async function startRun() {
     showPage('lobby');
     return;
   }
-  if (profile.settings.sound) music.connect(enableSound());
+  if (profile.settings.sound) enableSound();
   const active = createRun(selected, selectedStage, startingLoadout(selected, profile), Math.random, profile.ownedEquipment, practiceMode);
   active.phase = 'loading';
   run = active;
@@ -733,16 +739,20 @@ function setSound(sound: boolean) {
     };
     void updateProfile((current) => ({ ...current, settings: { ...current.settings, sound } })).then(settle, settle);
   }
-  if (sound) music.connect(enableSound());
-  syncMusic(sound);
+  if (sound) enableSound();
 }
 
-for (const event of ['play', 'pause']) {
-  musicPlayer.addEventListener(event, () => {
-    titleSoundButton.textContent = musicPlayer.paused ? '음악 재생' : '소리 끄기';
-  });
+function setBgmEnabled(enabled: boolean) {
+  bgmEnabled = enabled;
+  bgmSetting.checked = enabled;
+  titleSoundButton.textContent = enabled ? '음악 끄기' : '음악 재생';
+  titleSoundButton.setAttribute('aria-pressed', String(enabled));
+  if (enabled) music.connect(enableSound());
+  syncMusic();
 }
-titleSoundButton.addEventListener('click', () => setSound(musicPlayer.paused));
+
+titleSoundButton.addEventListener('click', () => setBgmEnabled(!bgmEnabled));
+bgmSetting.addEventListener('change', () => setBgmEnabled(bgmSetting.checked));
 soundSetting.addEventListener('change', () => {
   setSound(soundSetting.checked);
 });

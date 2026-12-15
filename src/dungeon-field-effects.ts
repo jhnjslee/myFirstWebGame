@@ -1,4 +1,5 @@
-import { elements } from './game/dungeon/elements';
+import { drawVfxGlyph, skillVfxElement, vfxStyle } from './dungeon-vfx';
+import type { DungeonVfxSettings } from './dungeon-vfx-settings';
 import type { ExpeditionRun, FieldPoint } from './game/dungeon/expedition-state';
 import { projectDungeonPoint, type DungeonProjection } from './dungeon-projection';
 
@@ -9,16 +10,18 @@ const aqua = '#66e0ff';
 const white = '#fff6d7';
 const tau = Math.PI * 2;
 
-export function paintDungeonEffects(ctx: CanvasRenderingContext2D, run: ExpeditionRun, projection: DungeonProjection, strength: number, camera: number) {
-  const size = Math.max(.66, Math.min(1.5, projection.spriteWidth / 760));
+export function paintDungeonEffects(ctx: CanvasRenderingContext2D, run: ExpeditionRun, projection: DungeonProjection, strength: number, camera: number, settings: DungeonVfxSettings, fraction: number) {
+  const visualTick = run.tick + fraction;
+  const scale = Math.max(.66, Math.min(1.5, projection.spriteWidth / 760));
+  const size = scale * settings.effectScale;
   const pixels = Math.max(1, Math.round(size * 2));
   const project = (point: FieldPoint) => projectDungeonPoint({ x: point.x - camera, y: point.y }, projection);
   const body = (point: FieldPoint, height = 25) => {
     const position = project(point);
-    return { x: position.x, y: position.y - height * size };
+    return { x: position.x, y: position.y - height * scale * settings.actorScale };
   };
   const visible = (point: FieldPoint, margin = 110) =>
-    point.x >= -margin && point.x <= projection.left + projection.width + margin;
+    point.x >= -margin && point.x <= ctx.canvas.clientWidth + margin;
   const pixel = (x: number, y: number, length: number, color: string) => {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x - length / 2), Math.round(y - length / 2), length, length);
@@ -55,18 +58,38 @@ export function paintDungeonEffects(ctx: CanvasRenderingContext2D, run: Expediti
     const angle = Math.atan2(shot.dy * projection.height, shot.dx * projection.width);
     const cannon = shot.skill.weapon === 'cannon';
     const powder = cannon || shot.skill.weapon === 'gun';
-    const color = powder ? gold : elements[shot.element].color;
+    const element = skillVfxElement(shot.skill, shot.element) ?? 'earth';
+    const color = powder ? gold : vfxStyle(element).color;
     const length = (cannon ? 32 : powder ? 25 : 21) * size;
     const tail = { x: position.x - Math.cos(angle) * length, y: position.y - Math.sin(angle) * length };
-    ctx.globalAlpha = .5 + .3 * strength;
-    trace(tail, position, cannon ? 5 : 3, color);
-    ctx.globalAlpha = 1;
-    trace({ x: (tail.x + position.x) / 2, y: (tail.y + position.y) / 2 }, position, 1.4, white);
-    pixel(position.x, position.y, (cannon ? 3 : powder ? 2 : 4) * pixels, cannon ? '#704a39' : color);
-    pixel(position.x + pixels, position.y - pixels, pixels * (powder ? 1 : 2), white);
-    if (strength >= .4) {
-      ctx.globalAlpha = .5;
-      pixel(tail.x, tail.y + pixels, cannon ? 3 * pixels : pixels, cannon ? '#b6a096' : color);
+    if (powder) {
+      ctx.globalAlpha = .56 + .3 * strength;
+      trace(tail, position, cannon ? 5 : 3, color);
+      ctx.globalAlpha = 1;
+      trace({ x: (tail.x + position.x) / 2, y: (tail.y + position.y) / 2 }, position, 1.4, white);
+      pixel(position.x, position.y, (cannon ? 3 : 2) * pixels, cannon ? '#704a39' : color);
+      pixel(position.x + pixels, position.y - pixels, pixels, white);
+      if (shot.skill.traits.length && strength >= .25) {
+        ctx.globalAlpha = .85;
+        drawVfxGlyph(ctx, element, tail.x, tail.y, (cannon ? 9 : 6) * size, angle, true);
+        drawVfxGlyph(ctx, element, position.x, position.y, (cannon ? 5 : 3.5) * size, angle);
+      }
+      if (cannon && strength >= .35) {
+        ctx.globalAlpha = .47;
+        pixel(tail.x, tail.y + pixels, 3 * pixels, '#c4aaa0');
+      }
+    } else {
+      for (let index = strength >= .5 ? 3 : 1; index > 0; index--) {
+        const ratio = index / 3;
+        const point = {
+          x: position.x + (tail.x - position.x) * ratio,
+          y: position.y + (tail.y - position.y) * ratio + Math.sin(visualTick * .28 + index) * 4 * size * ratio,
+        };
+        ctx.globalAlpha = (1 - ratio * .71) * (.31 + strength * .57);
+        drawVfxGlyph(ctx, element, point.x, point.y, (6 - index * .9) * size, angle, true);
+      }
+      ctx.globalAlpha = .97;
+      drawVfxGlyph(ctx, element, position.x, position.y, 7 * size, angle);
     }
   }
 
@@ -75,30 +98,31 @@ export function paintDungeonEffects(ctx: CanvasRenderingContext2D, run: Expediti
   for (const zone of run.zones.slice(-8)) {
     const floor = project(zone);
     if (!visible(floor)) continue;
-    const floating = body(zone, 31 + Math.sin(run.tick * .28 + zone.id) * 7);
-    const tone = elements[zone.element].color;
+    const floating = body(zone, 31 + Math.sin(visualTick * .28 + zone.id) * 7);
+    const element = skillVfxElement(zone.skill, zone.element) ?? 'water';
+    const tone = vfxStyle(element).color;
     const radius = Math.min(zone.radius * projection.width, 76 * size);
     ctx.globalAlpha = strength * .48;
     ring(floor, radius, .27, tone);
     ctx.globalAlpha = strength * .77;
     for (let index = 0; index < 6; index++) {
-      const angle = run.tick * .19 + index * tau / 6;
+      const angle = visualTick * .19 + index * tau / 6;
       pixel(floating.x + Math.cos(angle) * radius * .42, floating.y + Math.sin(angle) * 13 * size,
         pixels * (index % 2 ? 2 : 1), tone);
     }
-    pixel(floating.x, floating.y, 7 * pixels, tone);
-    pixel(floating.x + pixels, floating.y - pixels, 4 * pixels, white);
+    drawVfxGlyph(ctx, element, floating.x, floating.y, 11 * size, Math.sin(visualTick * .18) * .33);
   }
 
   for (const fx of run.effects.slice(-40)) {
-    const elapsed = (run.tick - fx.started) / Math.max(1, fx.until - fx.started);
+    const elapsed = (visualTick - fx.started) / Math.max(1, fx.until - fx.started);
     const from = body(fx.from);
     const impact = body(fx.to);
     const floor = project(fx.to);
     if (!visible(from) && !visible(impact)) continue;
     const angle = Math.atan2(impact.y - from.y, impact.x - from.x);
     const power = (1 - elapsed) * (.44 + .56 * strength);
-    const tone = fx.element ? elements[fx.element].color : fx.weapon === 'blade' ? steel : gold;
+    const element = fx.poison ? 'poison' : fx.element;
+    const tone = element ? vfxStyle(element).color : fx.weapon === 'blade' ? steel : gold;
     const radius = Math.max(14 * size, Math.min(88 * size, projection.width * fx.radius));
     ctx.globalAlpha = power;
     switch (fx.kind) {
@@ -181,6 +205,7 @@ export function paintDungeonEffects(ctx: CanvasRenderingContext2D, run: Expediti
           if (dramatic) ring(floor, radius * (.15 + elapsed * .53), .29, white);
         }
         if (elapsed < .32) pixel(impact.x, impact.y, (dramatic ? 7 : 4) * pixels, white);
+        if (element) drawVfxGlyph(ctx, element, impact.x, impact.y - elapsed * 6 * size, (4 + elapsed * (dramatic ? 18 : 12)) * size, angle);
         sparks(impact, elapsed, fx.id, flash, radius * (dramatic ? 1.29 : 1), dramatic ? 27 * size : 17 * size);
         break;
       }

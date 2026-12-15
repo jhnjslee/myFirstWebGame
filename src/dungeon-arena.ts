@@ -71,13 +71,24 @@ export function enemyArtUrl(id: EnemyId) {
   return url;
 }
 
+export function dungeonFieldMarkup(scene: DungeonScene) {
+  return `<div class="raid-stage"><div id="dungeon-arena" class="dungeon-arena" role="region" aria-label="던전 전장"
+    style="--shadow-width:${scene.shadow.width};--shadow-height:${scene.shadow.height}">
+    <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"></div>
+    <div id="dungeon-shadows" class="dungeon-layer" aria-hidden="true"></div>
+    <div id="dungeon-units" class="dungeon-layer" aria-hidden="true"><div id="dungeon-enemies" class="dungeon-enemy-actors"></div></div>
+    <canvas id="dungeon-spells" class="dungeon-layer" aria-hidden="true"></canvas>
+    <div id="dungeon-feedback" class="dungeon-layer" aria-hidden="true"></div>
+    <div id="dungeon-impacts" class="dungeon-layer" aria-hidden="true"></div>
+  </div></div>`;
+}
 export interface SceneHero { crew: CrewId; slot: number; position: string; walking: boolean; facing: 'left' | 'right' }
 
-export function battleLayers(run: ExpeditionRun, scene: DungeonScene, camera: number, passing = false) {
+export function battleLayers(run: ExpeditionRun, scene: DungeonScene, camera: number, actorScale: number, passing = false) {
   const layers = { shadows: '', feedback: '' };
   const heroes: SceneHero[] = [];
   for (const unit of run.party) {
-    const size = scene.heroSize * floorSpriteScale(unit.y) * (unit.crew === 'captain' ? 1.09 : 1);
+    const size = scene.heroSize * actorScale * floorSpriteScale(unit.y) * (unit.crew === 'captain' ? 1.09 : 1);
     const position = `${dungeonPointStyle({ x: unit.x - camera, y: unit.y })};--depth:${Math.round(unit.y * 1000)};--scale:${size}`;
     const placement = `class="dungeon-unit" data-side="party" data-crew="${unit.crew}" data-defeated="${!unit.hp}" style="${position}"`;
     heroes.push({ crew: unit.crew, slot: unit.slot, position, walking: unit.walking || passing && !!unit.hp,

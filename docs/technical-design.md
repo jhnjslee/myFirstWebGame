@@ -63,7 +63,7 @@ src/
 
 `landscape-hint.ts`는 터치 기기가 세로 화면에 들어올 때 입력을 받지 않는 회전 안내를 2.8초간 표시한다. 화면 회전은 생존·던전의 전투 상태와 BGM을 유지한다.
 
-던전은 `expedition.ts`에서 출전, 웨이브, 상점과 보상을 처리한다. `expedition-build.ts`의 결과 스킬을 편성 패널과 `expedition-combat.ts`가 공용으로 사용한다. 전투는 50ms 고정 단계와 월드 좌표로 진행하고, `dungeon-projection.ts`가 화면 크기와 전장 바닥에 맞춰 투영한다. 성장 기록은 별도 저장 키를 사용한다. [던전 설계](expedition-design.md)
+던전은 `expedition.ts`에서 출전, 웨이브, 상점과 보상을 처리한다. `expedition-build.ts`의 결과 스킬을 편성 패널과 `expedition-combat.ts`가 공용으로 사용한다. 전투는 50ms 고정 단계와 월드 좌표로 진행하고, `dungeon-projection.ts`가 화면 크기와 전장 바닥에 맞춰 투영한다. 성장 기록은 별도 저장 키를 사용한다. [던전 설계](expedition-design.md) · [전투 연출 및 VFX Studio](dungeon-vfx.md)
 
 `expedition-profile.ts`는 영구 카드·프리셋·교역 인장·도감·진행 중 원정을 저장한다. `expedition.ts`가 정비 단계의 진행 정보를 캡처하며 기록 번호로 이전 판의 중복 정산을 방지한다. 시설 경로를 분기하는 코드는 `main.ts`에 있고 갑판 좌표와 생존 프로필은 기존 모듈이 처리한다. [원정 메뉴와 저장 정책](expedition-lobby.md)
 

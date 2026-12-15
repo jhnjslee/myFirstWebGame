@@ -36,7 +36,7 @@
           </span>
           <span class="title-touch touch-hint" aria-hidden="true">화면을 탭해 시작</span>
         </button>
-        <button type="button" id="title-sound" class="secondary title-sound">음악 재생</button>
+        <button type="button" id="title-sound" class="secondary title-sound" aria-pressed="false">음악 재생</button>
       </section>
 
       <section id="home" class="ship-home" aria-label="붉은장미해적단 갑판" data-screen="home" hidden>
@@ -80,7 +80,8 @@
       <section id="settings" class="menu-page" aria-labelledby="settings-title" data-screen="settings" hidden>
         <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
         <div class="settings-list" data-menu-entry>
-          <label class="setting" data-menu-row><span><strong>전체 소리</strong><small>배경음악과 전투 효과음을 켜거나 끕니다.</small></span><input id="setting-sound" type="checkbox" /></label>
+          <label class="setting" data-menu-row><strong>배경음악 재생</strong><input id="setting-bgm-enabled" type="checkbox" autocomplete="off" /></label>
+          <label class="setting" data-menu-row><span><strong>효과음</strong><small>조작과 전투 효과음을 켜거나 끕니다.</small></span><input id="setting-sound" type="checkbox" /></label>
           <div class="setting" data-menu-row>
             <span><label for="setting-bgm-volume"><strong>배경음악 음량</strong></label></span>
             <span class="volume-control">
