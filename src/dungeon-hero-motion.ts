@@ -114,7 +114,7 @@ export function createHeroAnimator() {
         actor.node.remove();
         actors.delete(crew);
       }
-      for (const { crew, slot, position, walking } of heroes) {
+      for (const { crew, slot, position, walking, facing } of heroes) {
         let actor = actors.get(crew);
         if (!actor) {
           warmHeroArt(crew);
@@ -128,6 +128,7 @@ export function createHeroAnimator() {
         actor.node.style.cssText = position;
         actor.node.dataset.slot = String(slot);
         actor.node.dataset.walking = String(walking);
+        actor.node.dataset.facing = facing;
       }
       const state = `${run.phase}:${run.tick}`;
       if (state !== snapshot) {

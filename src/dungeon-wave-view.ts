@@ -77,6 +77,7 @@ export function createWaveView() {
       view.node.style.cssText = `${dungeonPointStyle({ x: enemy.x - camera, y: enemy.y })};--depth:${Math.round(enemy.y * 1000)};--scale:${scale}`;
       view.node.dataset.slot = String(enemy.slot);
       view.node.dataset.facing = enemy.facing;
+      view.node.dataset.walking = String(Math.hypot(enemy.velocity.x, enemy.velocity.y) > .027);
       view.node.dataset.hurt = String(enemy.hitUntil > run.tick);
       view.meter.value = enemy.hp;
       view.meter.hidden = !notable && (enemy.hp === enemy.maxHp || enemy.hitUntil <= run.tick);

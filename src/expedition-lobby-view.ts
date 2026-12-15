@@ -43,7 +43,7 @@ export interface VoyageSelection {
 const traitKind = (value: LoadoutSlot['kind']) => cardKind[value];
 const crewMark = (id: CrewId) => `${jobMark(id)} ${expeditionJobs[id].name}`;
 const crewName = (value: CrewId) => sailorFor(value).name;
-const stageEnemies = [...new Set(rooms.flatMap((_, index) => roomWaves(index).flatMap(({ groups }) => groups.map(({ kind }) => kind))))];
+const stageEnemies = [...new Set(rooms.flatMap((_, index) => roomWaves(index).flatMap(({ patrols }) => patrols.flatMap(({ groups }) => groups.map(({ kind }) => kind)))))];
 const behaviors = { melee: '가까운 대상을 추격', ranged: '거리를 두고 사격', charger: '빠르게 돌진', support: '무리에 섞여 전진',
   elite: '체력과 방어가 높은 정예', boss: '주기적으로 범위 강타' } as const;
 const weapons: Record<Weapon, string> = { blade: '검술', gun: '총술', anchor: '닻', cannon: '대포', element: '원소', summon: '소환', medicine: '약제' };

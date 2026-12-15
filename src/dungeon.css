@@ -258,7 +258,13 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
 .expedition-shell :is([data-job="link"], [data-job="trait"]) { --job-dark: #4a3942; --job-accent: #c3a2c3; }
 .expedition-shell [data-job="trait"] { --job-dark: #253e3b; --job-accent: #85c4af; }
 .expedition-shell .dungeon-arena { --shadow-width: .71; --shadow-height: .14; }
-.expedition-shell #dungeon-backdrop img { transform: translateX(var(--pan, 0%)) scale(1.16); }
+.exp-backdrop-strip { display: flex; width: 100%; height: 100%; transform: translateX(var(--pan, 0%)); }
+.exp-backdrop-tile { flex: 0 0 100%; min-width: 0; overflow: hidden; }
+.exp-backdrop-tile img { transform: scaleX(1.32); }
+.exp-backdrop-tile[data-reflected="true"] img { transform: scaleX(-1.32); }
+#dungeon[data-phase="fighting"] #dungeon-units .dungeon-unit { transition: left var(--stride-time, 50ms) linear, top var(--stride-time, 50ms) linear; }
+.dungeon-unit[data-side="party"][data-facing="left"] .dungeon-hero-canvas { transform: translateX(-50%) scaleX(-1); }
+.dungeon-wave-enemy[data-walking="true"] .dungeon-wave-sprite { animation: exp-stride .27s ease-in-out infinite alternate; }
 .expedition-shell #dungeon-backdrop::after {
   background: linear-gradient(90deg, #0a0c16b5, transparent 32%), radial-gradient(ellipse at 66% 63%, transparent 36%, #0a0c17ae 100%);
 }

@@ -17,13 +17,13 @@ interface Room {
 }
 
 export const rooms: readonly Room[] = [
-  { destination: 'stages', label: '항해실', action: '항로 선택', station: { x: 836, y: 383 } },
-  { destination: 'practice', label: '훈련실', action: '연습 모드', station: { x: 1264, y: 394 } },
-  { destination: 'equipment', label: '무기고', action: '장비 보관함', station: { x: 416, y: 404 } },
-  { destination: 'shop', label: '보급실', action: '상점', station: { x: 473, y: 681 } },
-  { destination: 'settings', label: '선장실', action: '설정', station: { x: 974, y: 516 } },
-  { destination: 'credits', label: '항해 일지', action: '제작자', station: { x: 1234, y: 649 } },
-  { destination: 'dungeon', label: '던전 입구', action: '지하 감옥 탐험', station: { x: 836, y: 850 } },
+  { destination: 'stages', label: '항해실', action: '원정 선택과 생존 항해', station: { x: 836, y: 383 } },
+  { destination: 'practice', label: '훈련실', action: '선원 성장과 생존 연습', station: { x: 1264, y: 394 } },
+  { destination: 'equipment', label: '무기고', action: '선원실과 카드 보물창고', station: { x: 416, y: 404 } },
+  { destination: 'shop', label: '보급실', action: '원정 교역소와 생존 상점', station: { x: 473, y: 681 } },
+  { destination: 'settings', label: '선장실', action: '원정과 공통 설정', station: { x: 974, y: 516 } },
+  { destination: 'credits', label: '항해 일지', action: '도감과 항해 기록', station: { x: 1234, y: 649 } },
+  { destination: 'dungeon', label: '던전 입구', action: '원정 출항과 이어하기', station: { x: 836, y: 850 } },
 ];
 
 export const shipFloors: readonly Area[] = [

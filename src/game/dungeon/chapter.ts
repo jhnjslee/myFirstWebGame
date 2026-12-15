@@ -29,7 +29,7 @@ export const enemies = {
   recruit: { name: '신참 해군 훈련병', art: 'recruit', hp: 22, damage: 6, armor: 1, speed: .088, range: .046, attackSeconds: 1.42, behavior: 'melee' },
   navy: { name: '해군 검병', art: 'armored', hp: 31, damage: 8, armor: 2, speed: .081, range: .054, attackSeconds: 1.35, behavior: 'melee' },
   shield: { name: '해군 방패병', art: 'armored', hp: 45, damage: 8, armor: 5, speed: .058, range: .053, attackSeconds: 1.5, behavior: 'melee' },
-  rifle: { name: '경비 소총병', art: 'gunner', hp: 25, damage: 8, armor: 0, speed: .069, range: .255, attackSeconds: 2.2, behavior: 'ranged' },
+  rifle: { name: '경비 소총병', art: 'gunner', hp: 25, damage: 10, armor: 0, speed: .069, range: .36, attackSeconds: 1.85, behavior: 'ranged' },
   heavy: { name: '중갑 경비병', art: 'armored', hp: 66, damage: 11, armor: 6, speed: .052, range: .06, attackSeconds: 1.75, behavior: 'melee' },
   support: { name: '해군 기수', art: 'recruit', hp: 33, damage: 5, armor: 1, speed: .065, range: .17, attackSeconds: 2.2, behavior: 'support' },
   elite: { name: '정예 간수', art: 'boss', hp: 110, damage: 15, armor: 4, speed: .081, range: .075, attackSeconds: 1.8, behavior: 'elite' },

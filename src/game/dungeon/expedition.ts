@@ -17,7 +17,7 @@ export function createExpedition(growth: ExpeditionGrowth = freshGrowth(), loado
   const run: ExpeditionRun = { phase: 'launch', roster: ['captain', null, null, null], builds: loadout ? structuredClone(loadout.builds) : newBuilds(),
     inventory: loadout ? structuredClone(loadout.inventory) : newInventory(), growth,
     veterans: {}, party: [], enemies: [], projectiles: [], zones: [], effects: [], events: [], room: 0, wave: 0, tick: 0, combatTicks: 0,
-    gold: 0, stats: { seen: [], kills: {}, casts: {} }, serial: 4, defeated: 0, queue: [], spawned: 0, spawnAt: 0, waveStartX: rallyPoint.x, reward: [], offers: [] };
+    gold: 0, stats: { seen: [], kills: {}, casts: {} }, serial: 4, defeated: 0, queue: [], spawned: 0, spawnAt: 0, waveStarted: 0, patrolX: 0, waveStartX: rallyPoint.x, reward: [], offers: [] };
   syncParty(run);
   return run;
 }
@@ -64,7 +64,7 @@ function syncParty(run: ExpeditionRun, reposition = false) {
     const offset = rallyOffsets[slot];
     const location = { x: run.waveStartX + offset.x, y: rallyPoint.y + offset.y };
     const fighter: ExpeditionHero = run.veterans[crew] ?? { ...location, ...stats, slot, crew, hp: stats.maxHp,
-      shield: 0, statuses: {}, hitUntil: 0, ready: [0, 0, 0], skills: [], nextAttack: 0, walking: false };
+      shield: 0, statuses: {}, hitUntil: 0, ready: [0, 0, 0], skills: [], nextAttack: 0, walking: false, velocity: { x: 0, y: 0 }, facing: 'right' };
     if (reposition) Object.assign(fighter, location);
     fighter.hp = fighter.hp ? Math.min(stats.maxHp, Math.max(1, fighter.hp + stats.maxHp - fighter.maxHp)) : 0;
     Object.assign(fighter, stats, { slot });
@@ -126,10 +126,10 @@ const waveLead = .57;
 
 function startWave(run: ExpeditionRun, wave: Wave) {
   syncParty(run);
-  const population = run.party.filter(({ hp }) => hp > 0).length === 1 ? tuning.enemy.soloPopulation : tuning.enemy.population;
-  run.queue = spawnOrder({ ...wave, groups: wave.groups.map((entry) => ({ ...entry,
-    count: entry.kind === 'jailer' ? 1 : Math.max(1, Math.round(entry.count * population)) })) });
-  run.spawnAt = run.tick + Math.round(waveLead / tuning.step);
+  const crewCount = run.party.filter(({ hp }) => hp > 0).length;
+  run.queue = spawnOrder(wave, tuning.enemy.population[crewCount]);
+  run.waveStarted = run.tick + Math.round(waveLead / tuning.step);
+  run.spawnAt = run.waveStarted;
   run.spawned = 0;
   run.defeated = 0;
   run.events = [];
@@ -143,6 +143,9 @@ function startWave(run: ExpeditionRun, wave: Wave) {
     hero.nextAttack = run.tick;
     hero.statuses = {};
     hero.walking = false;
+    hero.targetSlot = undefined;
+    hero.velocity = { x: 0, y: 0 };
+    hero.facing = 'right';
   }
   run.phase = 'fighting';
 }

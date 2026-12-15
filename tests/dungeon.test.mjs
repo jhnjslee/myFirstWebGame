@@ -10,7 +10,7 @@ const vite = await createServer({
 after(() => vite.close());
 const path = '/src/game/dungeon/';
 const { createExpedition, setCrew, equipExpeditionCard, reinforceExpeditionCard, readyExpedition,
-  enterExpeditionRoom, nextExpeditionWave, tickExpedition, claimExpeditionCard, buyExpeditionCard,
+  enterExpeditionRoom, nextExpeditionWave, tickExpedition, expeditionStep, claimExpeditionCard, buyExpeditionCard,
   drawExpeditionCard, advanceExpedition, growCrew } = await vite.ssrLoadModule(path + 'expedition.ts');
 const { resolveSkill, buildWithCard, cardOptions, spareCards } = await vite.ssrLoadModule(path + 'expedition-build.ts');
 const { freshGrowth, normalizeGrowth, freePoints } = await vite.ssrLoadModule(path + 'expedition-growth.ts');
@@ -153,12 +153,37 @@ test('parties advance and enemies approach through different depths before attac
     assert.equal(next.skill.repeats, 2);
     if (lastCast >= 0) {
       second = true;
-      assert.ok(state.tick - lastCast >= Math.round(next.skill.cooldown / .05));
+      assert.ok(state.tick - lastCast >= Math.round(next.skill.cooldown / expeditionStep));
     }
     lastCast = state.tick;
   });
   assert.ok(second);
   assert.equal(run.phase, 'won-room');
+});
+
+test('entrance reinforcements sustain a minute of combat and spread attacks through the field', () => {
+  for (const run of [createExpedition(), fullCrew()]) {
+    const random = seed(157);
+    readyExpedition(run);
+    enterExpeditionRoom(run, random);
+    const contacts = [];
+    let pressure = 0;
+    fight(run, random, (state) => {
+      for (const event of state.events) {
+        if (event.kind !== 'damage') continue;
+        if (event.side === 'enemy' && event.point) contacts.push(event.point);
+        if (event.side === 'party') pressure += (event.amount ?? 0) + (event.blocked ?? 0);
+      }
+    });
+    assert.equal(run.phase, 'won-room');
+    assert.ok(run.combatTicks * expeditionStep >= 60);
+    assert.ok(run.combatTicks * expeditionStep < 90);
+    assert.ok(run.defeated >= 20);
+    assert.ok(run.stats.seen.includes('rifle') && run.stats.seen.includes('heavy'));
+    assert.ok(pressure >= 10, 'the defending party takes damage or consumes protection');
+    assert.ok(Math.max(...contacts.map(({ x }) => x)) - Math.min(...contacts.map(({ x }) => x)) >= 5);
+    assert.ok(Math.max(...contacts.map(({ y }) => y)) - Math.min(...contacts.map(({ y }) => y)) >= .19);
+  }
 });
 
 test('viewport scaling cannot change logical movement, combat, or reward rolls', () => {
@@ -213,12 +238,14 @@ test('campaign can clear all seven rooms, reset wave cooldowns, and persist earn
   let waves = 0;
   for (let stage = 0; stage < 7; stage++) {
     assert.equal(enterExpeditionRoom(run, random), true);
+    const started = run.combatTicks;
     while (run.phase === 'fighting') {
       fight(run, random);
       waves++;
       assert.notEqual(run.phase, 'defeat', `defeat in room ${run.room + 1} wave ${run.wave + 1}`);
       if (run.phase === 'between-waves') assert.equal(nextExpeditionWave(run), true);
     }
+    if ([0, 1, 5, 6].includes(stage)) assert.ok((run.combatTicks - started) * expeditionStep >= 60, `room ${stage + 1} supplies a minute of action`);
     if (run.reward.length) assert.equal(claimExpeditionCard(run, run.reward[0]), true);
     assert.equal(advanceExpedition(run), true);
   }

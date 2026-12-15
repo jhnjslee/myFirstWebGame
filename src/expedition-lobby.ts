@@ -27,8 +27,15 @@ interface HubActions {
 
 const sectionFor: Record<Destination, HubTab> = { stages: 'route', practice: 'growth', equipment: 'crew',
   shop: 'trade', settings: 'settings', credits: 'journal', dungeon: 'route' };
-const classicLabel: Partial<Record<Destination, string>> = { stages: '생존 항해', practice: '생존 연습', equipment: '생존 장비',
-  shop: '생존 상점', settings: '공통 설정', credits: '제작자' };
+const classicFor: Record<HubTab, { station: Destination; label: string }> = {
+  route: { station: 'stages', label: '생존 항해' },
+  crew: { station: 'equipment', label: '생존 장비' },
+  growth: { station: 'practice', label: '생존 연습' },
+  vault: { station: 'equipment', label: '생존 장비' },
+  trade: { station: 'shop', label: '생존 상점' },
+  journal: { station: 'credits', label: '제작자' },
+  settings: { station: 'settings', label: '공통 설정' },
+};
 const initialSelection = (): VoyageSelection => ({ crew: 'captain', favorite: false, query: '', journal: 'skills', preset: 0 });
 
 export function hubNotices(profile = readExpeditionProfile(), growth = readExpeditionGrowth()) {
@@ -57,7 +64,6 @@ function parseSlot(value: string): LoadoutSlot | undefined {
 }
 
 export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
-  let source: Destination = 'dungeon';
   let tab: HubTab = 'route';
   let selection = initialSelection();
   let profile = readExpeditionProfile();
@@ -88,7 +94,7 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
     const focused = document.activeElement instanceof HTMLElement && root.contains(document.activeElement) ? document.activeElement.dataset.raid : undefined;
     const scrollers = [...root.querySelectorAll('.voy-scroll, .raid-deck')].map((node) => ({ top: node.scrollTop, left: node.scrollLeft }));
     const notices = hubNotices(profile, growth);
-    const label = classicLabel[source];
+    const classic = classicFor[tab];
     const body = tab === 'route' ? routeView(profile) : tab === 'crew' ? crewView(profile, growth, selection) :
       tab === 'growth' ? growthView(profile, growth, selection) : tab === 'vault' ? vaultView(profile, growth, selection) :
       tab === 'trade' ? tradeView(profile, selection) : tab === 'journal' ? journalView(profile, growth, selection) : settingsView();
@@ -98,7 +104,7 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
         <h1 id="voy-title" tabindex="-1">${hubTabs[tab].title}</h1>
         <nav data-menu-entry aria-label="원정 메뉴">${Object.entries(hubTabs).map(([id, item]) => raidButton(`tab-${id}`,
           `${pixelIcon(item.icon)} <span>${item.title}</span>`, `aria-pressed="${tab === id}" ${notices[id as HubTab] ? 'data-notify="true"' : ''}`)).join('')}</nav>
-        ${label ? raidButton('classic', label, 'class="voy-classic"') : ''}</header>
+        ${raidButton('classic', classic.label, 'class="voy-classic"')}</header>
       <div class="voy-body">${body}</div>
       <p id="voy-status" class="voy-status" role="status">${notification}</p>
       ${reveal ? `<div class="voy-draw-reveal" aria-live="polite">${gameCard('close-reveal', reveal, { selected: true, note: '카드 획득' })}</div>` : ''}
@@ -173,7 +179,7 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
     const action = target.dataset.raid!;
     const { crew, card, slot, node, preset } = selection;
     if (action.startsWith('tab-') && Object.hasOwn(hubTabs, action.slice(4))) navigate(action.slice(4) as HubTab);
-    else if (action === 'classic') actions.classic(source);
+    else if (action === 'classic') actions.classic(classicFor[tab].station);
     else if (action === 'launch') {
       if (profile.active) root.querySelector('dialog')?.showModal();
       else { cue('ready'); actions.launch('new'); }
@@ -296,7 +302,6 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
 
   return {
     open(destination: Destination) {
-      source = destination;
       refreshProfile();
       feel = readDungeonFeel();
       sound.update(feel);

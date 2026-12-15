@@ -70,7 +70,7 @@ export function enemyArtUrl(id: EnemyId) {
   return url;
 }
 
-export interface SceneHero { crew: CrewId; slot: number; position: string; walking: boolean }
+export interface SceneHero { crew: CrewId; slot: number; position: string; walking: boolean; facing: 'left' | 'right' }
 
 export function battleLayers(run: ExpeditionRun, scene: DungeonScene, camera: number) {
   const layers = { shadows: '', feedback: '' };
@@ -79,7 +79,7 @@ export function battleLayers(run: ExpeditionRun, scene: DungeonScene, camera: nu
     const size = scene.heroSize * floorSpriteScale(unit.y);
     const position = `${dungeonPointStyle({ x: unit.x - camera, y: unit.y })};--depth:${Math.round(unit.y * 1000)};--scale:${size}`;
     const placement = `class="dungeon-unit" data-side="party" data-crew="${unit.crew}" data-defeated="${!unit.hp}" style="${position}"`;
-    heroes.push({ crew: unit.crew, slot: unit.slot, position, walking: unit.walking });
+    heroes.push({ crew: unit.crew, slot: unit.slot, position, walking: unit.walking, facing: unit.facing });
     layers.shadows += `<div ${placement}><span class="dungeon-foot-shadow"></span></div>`;
     const labels = statusLabels(unit);
     if (labels.length) layers.feedback += `<div ${placement}><span class="dungeon-field-status">${labels.join(' · ')}</span></div>`;

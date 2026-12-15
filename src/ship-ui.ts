@@ -6,7 +6,7 @@ import { captainFrameSize, captainWalkPose, captainWalkSheets } from './game/cap
 import { moveOnShip, nearbyStation, rooms, routeToRoom, shipFloors, shipSize, shipStart, stepOnShipRoute, type Destination } from './game/ship';
 import { clamp, type Point } from './game/stages';
 
-const roomMarks: Record<Destination, string> = { stages: '항', practice: '훈', equipment: '무', shop: '보', settings: '선', credits: '일', dungeon: '원' };
+const roomMarks: Record<Destination, string> = { stages: '항', practice: '훈', equipment: '무', shop: '보', settings: '선', credits: '일', dungeon: '던' };
 const deckCaptainFoot = { x: 836, y: 510 };
 const deckCarpetOrigin = { x: 758, y: 399 };
 const stationLabelLift = 12;
@@ -313,6 +313,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
         moveOnShip(player, input, dt);
       } else if (route.length && stepOnShipRoute(player, route[0], dt)) {
         route.shift();
+        if (target && !route.length && target === nearbyStation(player)) interact();
       }
     }
     const moving = player.x !== before.x || player.y !== before.y;

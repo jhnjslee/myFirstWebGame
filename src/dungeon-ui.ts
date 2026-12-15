@@ -12,6 +12,7 @@ import { dungeonSceneFor } from './dungeon-scenes';
 import { createDungeonSound, type DungeonCue } from './dungeon-sound';
 import { createWaveView } from './dungeon-wave-view';
 import { crewIds, dungeonName, rooms, type CrewId } from './game/dungeon/chapter';
+import { expeditionBalance } from './game/dungeon/expedition-balance';
 import { equippedCard, equipIssue, type LoadoutSlot } from './game/dungeon/expedition-build';
 import { cardFor, isExpeditionCard, type CardId } from './game/dungeon/expedition-cards';
 import { readExpeditionGrowth, writeExpeditionGrowth } from './game/dungeon/expedition-growth';
@@ -95,7 +96,9 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   function shell() {
     root.innerHTML = `<div class="raid-shell expedition-shell">
       <div class="raid-stage"><div id="dungeon-arena" class="dungeon-arena" role="region" aria-label="던전 전장">
-        <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"><img src="${scene().backdrop.url}" alt=""></div>
+        <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"><div class="exp-backdrop-strip">
+          ${[0, 1, 2].map((frame) => `<div class="exp-backdrop-tile" data-reflected="${frame === 1}"><img src="${scene().backdrop.url}" alt=""></div>`).join('')}
+        </div></div>
         <div id="dungeon-shadows" class="dungeon-layer" aria-hidden="true"></div>
         <div id="dungeon-units" class="dungeon-layer" aria-hidden="true"><div id="dungeon-enemies" class="dungeon-enemy-actors"></div></div>
         <canvas id="dungeon-spells" class="dungeon-layer" aria-hidden="true"></canvas>
@@ -138,7 +141,14 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   const lastLivingX = () => Math.max(rallyPoint.x, ...run.party.filter(({ hp }) => hp > 0).map(({ x }) => x));
 
   function cameraTarget() {
-    if (combat()) return Math.max(-.05, lastLivingX() - .57);
+    if (combat()) {
+      const frame = expeditionBalance.camera;
+      const engaged = run.enemies.length > 0 && run.enemies.some((enemy) => run.party.some((hero) => hero.hp && Math.abs(hero.x - enemy.x) < frame.contactDistance));
+      const front = lastLivingX();
+      const rear = Math.min(front, ...run.party.filter(({ hp }) => hp > 0).map(({ x }) => x));
+      return Math.max(front - (engaged ? frame.fightRight : frame.walkRight),
+        Math.min(camera, rear - (engaged ? frame.fightLeft : frame.walkLeft)));
+    }
     const context = member('context');
     const dock = context.hidden ? member('roster') : context;
     const dockEnd = (dock.offsetLeft + dock.offsetWidth - projection.left) / Math.max(1, projection.width);
@@ -150,9 +160,12 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
 
   function paintField(smooth = false) {
     const target = cameraTarget();
-    camera = smooth ? camera + (target - camera) * .19 : target;
+    const ease = 1 - Math.exp(-expeditionStep / expeditionBalance.camera.easeSeconds);
+    camera = smooth ? camera + (target - camera) * ease : target;
     const arena = member('arena');
-    arena.style.setProperty('--pan', `${Math.min(7, Math.max(-7, -camera * 5))}%`);
+    const travel = ((camera * expeditionBalance.camera.backdropPace % 2) + 2) % 2;
+    arena.style.setProperty('--pan', `${-100 * travel}%`);
+    arena.style.setProperty('--stride-time', `${stepMs / speed}ms`);
     arena.dataset.selected = selection.crew ?? '';
     const visual = battleLayers(run, scene(), camera);
     animator.update(member('units'), run, visual.heroes, 260 / speed, paused, feel.effects > 0);
@@ -168,7 +181,10 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     text('room', room.name);
     text('time', timeLabel(run.combatTicks));
     text('gold', String(run.gold));
-    text('wave', combat() ? `남은 적 ${run.queue.length - run.defeated}` : waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : `${run.room + 1} / ${rooms.length}`);
+    const next = run.queue[run.spawned];
+    const secondsUntilArrival = next ? Math.ceil((run.waveStarted - run.tick) * expeditionStep + next.afterSeconds) : 0;
+    const waveStatus = run.spawned > 0 && !run.enemies.length && secondsUntilArrival > 0 ? `증원 ${secondsUntilArrival}초` : `남은 적 ${run.queue.length - run.defeated}`;
+    text('wave', combat() ? waveStatus : waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : `${run.room + 1} / ${rooms.length}`);
     member('wave-chip').title = waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : room.name;
     const pause = member<HTMLButtonElement>('pause');
     pause.hidden = member('speed').hidden = !combat();
@@ -309,6 +325,11 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     selection = { utility: run.reward.length ? 'reward' : undefined };
     paused = false;
     feedback.reset();
+    if (combat()) {
+      const lead = lastLivingX();
+      const rear = Math.min(lead, ...run.party.filter(({ hp }) => hp > 0).map(({ x }) => x));
+      camera = rear - expeditionBalance.camera.walkLeft;
+    }
     paint();
     if (combat()) {
       cue('wave');
@@ -550,6 +571,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     music,
     show(mode: 'new' | 'resume' = 'resume') {
       active = true;
+      Object.assign(feel, readDungeonFeel());
+      sound.update(feel);
       shell();
       reset(mode);
       sound.environment(audio.sound());

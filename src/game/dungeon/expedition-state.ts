@@ -10,6 +10,9 @@ export type ExpeditionPhase = 'launch' | 'prepare' | 'fighting' | 'between-waves
 export type Condition = 'burn' | 'poison' | 'slow' | 'stun' | 'weak' | 'inspired';
 export interface Status { until: number; power: number; next: number; stacks: number }
 export interface ExpeditionUnit extends FieldPoint {
+  velocity: FieldPoint;
+  facing: 'left' | 'right';
+  targetSlot?: number;
   slot: number;
   hp: number;
   maxHp: number;
@@ -30,7 +33,6 @@ export interface ExpeditionHero extends ExpeditionUnit {
 export interface ExpeditionEnemy extends ExpeditionUnit {
   kind: EnemyId;
   stats: EnemyStats;
-  facing: 'left' | 'right';
   nextAttack: number;
   attackCount: number;
 }
@@ -112,6 +114,8 @@ export interface ExpeditionRun {
   queue: Spawn[];
   spawned: number;
   spawnAt: number;
+  waveStarted: number;
+  patrolX: number;
   waveStartX: number;
   reward: CardId[];
   offers: CardId[];
