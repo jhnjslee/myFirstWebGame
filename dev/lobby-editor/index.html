@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>해적선 로비 편집기</title>
+  <script type="module" src="/src/lobby/editor.ts"></script>
+</head>
+<body>
+  <header class="editor-header">
+    <div><h1>해적선 로비 편집기</h1><a href="/">게임 열기</a></div>
+    <div class="actions">
+      <button id="save">임시 저장</button><button id="restore">적용본 불러오기</button>
+      <button id="test">플레이 테스트</button><button id="apply" class="primary" disabled>게임 적용</button>
+    </div>
+  </header>
+  <main class="editor-layout">
+    <div class="preview">
+      <div class="preview-controls">
+        <label><input id="compare" type="checkbox"> 원본 배경 비교</label>
+        <label><input id="show-all" type="checkbox" checked> 편집 화면에 4명 표시</label>
+        <label><input id="hide-controlled" type="checkbox"> 게임에서 조작 캐릭터 중복 숨김</label>
+      </div>
+      <div class="preview-stage">
+        <img id="ship-backdrop" src="/src/assets/godot/backgrounds/lobby/pirate_ship_lobby.png" width="1671" height="941" alt="">
+        <canvas id="ship-deck" width="1280" height="720" tabindex="0" aria-label="로비 플레이 테스트"></canvas>
+        <div id="ship-stations" class="ship-stations" aria-label="시설"></div>
+        <p id="ship-interaction" class="ship-interaction" hidden></p>
+        <canvas id="editor-overlay" width="1280" height="720" aria-label="마우스로 시설, 캐릭터, 경로, 다각형 편집"></canvas>
+      </div>
+      <canvas id="ship-minimap" width="196" height="110" hidden></canvas>
+      <p id="status" role="status">수정 내용은 게임 적용을 누를 때까지 편집기에서만 사용됩니다.</p>
+    </div>
+    <aside class="inspector">
+      <label for="section">편집 항목</label><select id="section"></select>
+      <label for="item">선택</label><select id="item"></select>
+      <div class="actions"><button id="add" hidden>추가</button><button id="remove" hidden>삭제</button></div>
+      <p id="help"></p>
+      <div class="actions geometry-actions"><button id="draw-points" hidden>새 점 그리기</button>
+        <button id="finish-points" hidden>점 확정</button><button id="cancel-points" hidden>취소</button></div>
+      <div id="fields"></div>
+    </aside>
+  </main>
+</body>
+</html>

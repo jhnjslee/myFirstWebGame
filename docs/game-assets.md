@@ -2,6 +2,14 @@
 
 [프로젝트 README](../README.md) · [게임 기획](game-design.md)
 
+## 해적선 로비
+
+[기존 해적선 로비 PNG](../src/assets/godot/backgrounds/lobby/pirate_ship_lobby.png), [배경 레이어 6장](../public/assets/backgrounds/lobby/layers)과 [캐릭터 활동 PNG 4장](../public/assets/characters/lobby)은 사용자가 제공했다. 별도 라이선스 정보는 전달받지 않았다. 원본은 비교용으로 유지한다. 실제 로비는 1280×720을 기준으로 별도 레이어를 그리고, 시설 이름표는 화면 위에 올린다. [로비 편집기 사용법](lobby-editor.md)을 참고한다.
+
+[고양이 조작 캐릭터](../public/assets/characters/lobby/cat)는 사용자가 제공한 PNG를 사용한다. 대기와 좌우 걷기는 투명도가 같은 무손실 WebP로 변환했다. 각 시트는 1248×96이며 96×96 셀 13개를 갖는다. 좌우 시트의 첫 셀은 정면 대기와 같으므로 걷기에는 0 기준 1~12번을 쓴다. 대기와 수면은 0~12번을 쓴다. 네 시트의 발·몸 접지선은 셀의 위에서 91px 지점이다.
+
+[창문 밖 비행 고래](../public/assets/backgrounds/lobby/environment/ancient_dragon_whale.webp)는 사용자가 제공한 PNG의 무손실 WebP 사본이다. 4032×96 시트에는 192×96 셀이 21개 있다. 정지 포즈인 첫 셀을 빼고 0 기준 1~20번을 8 FPS로 반복한다. 창 밖 이동은 약 20초이며 왼쪽 큰 창문 마스크 안에서만 표시된다.
+
 ## 배경 음악
 
 [Into the Uncharted Dark](../src/assets/audio/into-the-uncharted-dark.mp3)는 사용자가 게임에 적용하도록 제공한 48kHz 스테레오 PCM WAV를 변환한 곡이다. 웹 빌드에는 메뉴 재생 음량에 맞춰 6dB 낮춘 128kbps 스테레오 MP3를 사용한다. 타이틀과 갑판에서 들어가는 시설 메뉴에서 반복 재생된다. 타이틀의 음악 버튼과 설정의 전체 소리 항목이 재생을 제어한다. 별도 라이선스 정보는 전달받지 않았다.
