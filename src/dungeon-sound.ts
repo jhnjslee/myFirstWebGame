@@ -4,6 +4,7 @@ import { defaultDungeonFeel, type DungeonFeelSettings } from './dungeon-feel';
 type Bus = 'ui' | 'combat' | 'ambient';
 type Voice = readonly [bus: Bus, frequency: number, length: number, timbre: OscillatorType | 'noise', volume: number, gap: number];
 const voices = {
+  land: ['ui', 138, .11, 'noise', .075, .08],
   tap: ['ui', 350, .06, 'triangle', .08, .045], deck: ['ui', 880, .22, 'noise', .07, .18],
   grab: ['ui', 650, .11, 'noise', .075, .08], equip: ['ui', 570, .13, 'triangle', .13, .08],
   undo: ['ui', 530, .15, 'noise', .085, .1], fail: ['ui', 135, .16, 'triangle', .12, .14],

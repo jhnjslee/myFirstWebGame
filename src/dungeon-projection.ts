@@ -1,4 +1,4 @@
-import type { FieldPoint } from './game/dungeon/formation';
+import type { FieldPoint } from './game/dungeon/expedition-state';
 
 const farFloor = .505;
 const nearFloor = .865;

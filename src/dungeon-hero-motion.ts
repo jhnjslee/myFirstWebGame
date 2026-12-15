@@ -1,7 +1,7 @@
 import type { SceneHero } from './dungeon-arena';
 import { heroAnimation, heroBodyPixels, heroFrame, paintHero, warmHeroArt, type HeroMotion } from './dungeon-hero-art';
 import type { CrewId } from './game/dungeon/chapter';
-import type { CombatEvent, DungeonRun, Fighter } from './game/dungeon/run';
+import type { CombatEvent, ExpeditionRun, ExpeditionHero } from './game/dungeon/expedition-state';
 
 interface Clip { motion: HeroMotion; duration: number }
 interface Actor {
@@ -13,7 +13,7 @@ interface Actor {
   painted: string;
 }
 
-export function heroMotions(fighter: Fighter, phase: DungeonRun['phase'], combatRoom: boolean, events: CombatEvent[]): HeroMotion[] {
+export function heroMotions(fighter: ExpeditionHero, phase: ExpeditionRun['phase'], combatRoom: boolean, events: CombatEvent[]): HeroMotion[] {
   if (!fighter.hp) return ['down'];
   const victorious = combatRoom && (phase === 'between-waves' || phase === 'won-room' || phase === 'cleared');
   if (phase !== 'fighting' && !victorious) return ['idle'];
@@ -48,8 +48,7 @@ export function createHeroAnimator() {
   let request = 0;
   let last = 0;
   let arena: HTMLElement | undefined;
-  let current: DungeonRun | undefined;
-  let layout = '';
+  let current: ExpeditionRun | undefined;
   let snapshot = '';
   let paused = false;
   let showEffects = true;
@@ -104,23 +103,31 @@ export function createHeroAnimator() {
   }
 
   return {
-    update(container: HTMLElement, run: DungeonRun, heroes: SceneHero[], budget: number, freeze: boolean, effects: boolean) {
-      const nextLayout = run.party.map(({ slot, x, y }) => [slot, x, y].join(':')).join(',');
-      if (arena !== container || current !== run || layout !== nextLayout) {
-        for (const actor of actors.values()) actor.node.remove();
-        actors.clear();
-        stopFrames();
+    update(container: HTMLElement, run: ExpeditionRun, heroes: SceneHero[], budget: number, freeze: boolean, effects: boolean) {
+      if (arena !== container || current !== run) {
+        this.clear();
         arena = container;
         current = run;
-        layout = nextLayout;
-        snapshot = '';
-        for (const { crew, placement } of heroes) {
+      }
+      for (const [crew, actor] of actors) {
+        if (heroes.some((hero) => hero.crew === crew)) continue;
+        actor.node.remove();
+        actors.delete(crew);
+      }
+      for (const { crew, slot, position, walking } of heroes) {
+        let actor = actors.get(crew);
+        if (!actor) {
           warmHeroArt(crew);
-          container.insertAdjacentHTML('beforeend', `<div ${placement}><canvas class="dungeon-hero-canvas" style="${frameStyle}"
+          container.insertAdjacentHTML('beforeend', `<div class="dungeon-unit" data-side="party" data-crew="${crew}"><canvas class="dungeon-hero-canvas" style="${frameStyle}"
             width="${heroFrame.width * 2}" height="${heroFrame.height * 2}"></canvas></div>`);
           const node = container.lastElementChild as HTMLElement;
-          actors.set(crew, { crew, node, canvas: node.querySelector('canvas')!, clips: [], elapsed: 0, painted: '' });
+          actor = { crew, node, canvas: node.querySelector('canvas')!, clips: timeline(crew, ['idle'], budget), elapsed: 0, painted: '' };
+          actors.set(crew, actor);
+          snapshot = '';
         }
+        actor.node.style.cssText = position;
+        actor.node.dataset.slot = String(slot);
+        actor.node.dataset.walking = String(walking);
       }
       const state = `${run.phase}:${run.tick}`;
       if (state !== snapshot) {
@@ -143,6 +150,18 @@ export function createHeroAnimator() {
       if (paused) stopFrames();
       for (const actor of actors.values()) renderActor(actor);
       if (!paused && !request && actors.size) request = requestAnimationFrame(frame);
+    },
+    land(crew: CrewId, from: { x: number; y: number }, to: { x: number; y: number }, landed: () => void) {
+      const actor = actors.get(crew);
+      if (!actor || reducedMotion.matches) { landed(); return; }
+      const dx = from.x - to.x, dy = from.y - to.y;
+      const animation = actor.canvas.animate([
+        { translate: `${dx}px ${dy - Math.max(120, innerHeight * .52)}px`, opacity: 0 },
+        { translate: `${dx}px ${dy}px`, opacity: 1, offset: .64, scale: '1 .94' },
+        { translate: `${dx * .52}px ${dy * .52 - 7}px`, scale: '1.03 1', offset: .78 },
+        { translate: '0 0', scale: '1' },
+      ], { duration: 410, easing: 'cubic-bezier(.44,.09,.72,1)' });
+      void animation.finished.then(() => { if (actor.node.isConnected) landed(); }, () => {});
     },
     clear() {
       stopFrames();

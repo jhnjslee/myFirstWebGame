@@ -3,7 +3,7 @@ import { sailors } from './game/characters';
 import { createEnemySheet, enemyFrame } from './game/pixel-art';
 import { navySidePortrait } from './game/navy-art';
 import { enemyFor, type CrewId, type EnemyId } from './game/dungeon/chapter';
-import { rowAt, statusLabels, type DungeonRun } from './game/dungeon/run';
+import { statusLabels, type ExpeditionRun } from './game/dungeon/expedition-state';
 import { floorSpriteScale, type DungeonScene } from './dungeon-scenes';
 import { dungeonPointStyle } from './dungeon-projection';
 
@@ -70,16 +70,16 @@ export function enemyArtUrl(id: EnemyId) {
   return url;
 }
 
-export interface SceneHero { crew: CrewId; placement: string }
+export interface SceneHero { crew: CrewId; slot: number; position: string; walking: boolean }
 
-export function battleLayers(run: DungeonRun, scene: DungeonScene) {
+export function battleLayers(run: ExpeditionRun, scene: DungeonScene, camera: number) {
   const layers = { shadows: '', feedback: '' };
   const heroes: SceneHero[] = [];
   for (const unit of run.party) {
     const size = scene.heroSize * floorSpriteScale(unit.y);
-    const placement = `class="dungeon-unit" data-side="party" data-crew="${unit.crew}" data-row="${rowAt(unit.slot)}" data-slot="${unit.slot}" data-defeated="${!unit.hp}"
-      style="${dungeonPointStyle(unit)};--depth:${Math.round(unit.y * 1000)};--scale:${size}"`;
-    heroes.push({ crew: unit.crew, placement });
+    const position = `${dungeonPointStyle({ x: unit.x - camera, y: unit.y })};--depth:${Math.round(unit.y * 1000)};--scale:${size}`;
+    const placement = `class="dungeon-unit" data-side="party" data-crew="${unit.crew}" data-defeated="${!unit.hp}" style="${position}"`;
+    heroes.push({ crew: unit.crew, slot: unit.slot, position, walking: unit.walking });
     layers.shadows += `<div ${placement}><span class="dungeon-foot-shadow"></span></div>`;
     const labels = statusLabels(unit);
     if (labels.length) layers.feedback += `<div ${placement}><span class="dungeon-field-status">${labels.join(' · ')}</span></div>`;

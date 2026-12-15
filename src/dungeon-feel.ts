@@ -1,5 +1,5 @@
 export const dungeonFeel = {
-  deckOpenMs: 260, cardMs: 180, returnMs: 220, fusionMs: 500, discoveryMs: 1150,
+  deckOpenMs: 260, cardMs: 180, returnMs: 220, resultMs: 380,
   flashMs: 56, stopMs: 42, recoilMs: 150, damageMs: 490, shakeMs: 145, shakePixels: 3, maxPops: 10,
 };
 
