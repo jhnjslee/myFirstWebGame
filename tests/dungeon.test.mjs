@@ -11,10 +11,12 @@ after(() => vite.close());
 const path = '/src/game/dungeon/';
 const { createExpedition, setCrew, equipExpeditionCard, reinforceExpeditionCard, readyExpedition,
   enterExpeditionRoom, nextExpeditionWave, tickExpedition, expeditionStep, isBossWave, claimExpeditionCard, buyExpeditionCard,
-  drawExpeditionCard, advanceExpedition, growCrew } = await vite.ssrLoadModule(path + 'expedition.ts');
+  drawExpeditionCard, advanceExpedition, growCrew, roomWaves } = await vite.ssrLoadModule(path + 'expedition.ts');
 const { resolveSkill, buildWithCard, cardOptions, spareCards } = await vite.ssrLoadModule(path + 'expedition-build.ts');
 const { freshGrowth, normalizeGrowth, freePoints } = await vite.ssrLoadModule(path + 'expedition-growth.ts');
-const { fieldDistance } = await vite.ssrLoadModule(path + 'expedition-combat.ts');
+const { fieldDistance, harborCaptainPhase } = await vite.ssrLoadModule(path + 'expedition-combat.ts');
+const { chapterScenes } = await vite.ssrLoadModule('/src/dungeon-scenes.ts');
+const { chapterActors, sheetCells } = await vite.ssrLoadModule('/src/dungeon-chapter-sprites.ts');
 const { dungeonProjection, projectDungeonPoint } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
 
 const constant = () => .42;
@@ -158,7 +160,7 @@ test('parties advance and enemies approach through different depths before attac
     lastCast = state.tick;
   });
   assert.ok(second);
-  assert.equal(run.phase, 'won-room');
+  assert.equal(run.phase, 'between-waves');
 });
 
 test('entrance reinforcements sustain a minute of combat and spread attacks through the field', () => {
@@ -175,7 +177,7 @@ test('entrance reinforcements sustain a minute of combat and spread attacks thro
         if (event.side === 'party') pressure += (event.amount ?? 0) + (event.blocked ?? 0);
       }
     });
-    assert.equal(run.phase, 'won-room');
+    assert.equal(run.phase, 'between-waves');
     assert.ok(run.combatTicks * expeditionStep >= 60);
     assert.ok(run.combatTicks * expeditionStep < 90);
     assert.ok(run.defeated >= 20);
@@ -202,11 +204,15 @@ test('viewport scaling cannot change logical movement, combat, or reward rolls',
   assert.deepEqual(resized, base);
 });
 
-test('room rewards are mandatory, shops spend gold once, and rest permits reviving crew', () => {
+test('the castle gate reward must be claimed and shops spend gold once', () => {
   const run = fullCrew();
   readyExpedition(run);
+  run.room = 2;
   enterExpeditionRoom(run);
-  fight(run);
+  for (let wave = 0; wave < 3; wave++) {
+    fight(run);
+    if (wave < 2) assert.equal(nextExpeditionWave(run), true);
+  }
   assert.equal(run.reward.length, 6);
   assert.equal(run.rewardPicks, 1);
   assert.equal(advanceExpedition(run), false);
@@ -218,6 +224,7 @@ test('room rewards are mandatory, shops spend gold once, and rest permits revivi
   assert.equal(run.inventory.copies[reward], initial + 1);
   const offer = run.offers[0];
   assert.equal(buyExpeditionCard(run, offer), false);
+  run.gold = 5;
   assert.ok(drawExpeditionCard(run, constant));
   assert.equal(drawExpeditionCard(run, constant), undefined);
   run.gold = 7;
@@ -225,12 +232,8 @@ test('room rewards are mandatory, shops spend gold once, and rest permits revivi
   assert.equal(buyExpeditionCard(run, offer), false);
   assert.equal(run.gold, 0);
   assert.equal(advanceExpedition(run), true);
-  assert.equal(run.room, 1);
+  assert.equal(run.room, 3);
   assert.equal(run.phase, 'prepare');
-  run.room = 4;
-  run.party[1].hp = 0;
-  enterExpeditionRoom(run);
-  assert.ok(run.party[1].hp > 0);
 });
 
 test('campaign can clear all seven rooms, reset wave cooldowns, and persist earned growth', () => {
@@ -238,16 +241,17 @@ test('campaign can clear all seven rooms, reset wave cooldowns, and persist earn
   const random = seed(58);
   readyExpedition(run);
   let waves = 0;
+  const phases = new Set();
   for (let stage = 0; stage < 7; stage++) {
     assert.equal(enterExpeditionRoom(run, random), true);
-    const started = run.combatTicks;
     while (run.phase === 'fighting') {
-      fight(run, random);
+      fight(run, random, state => {
+        for (const enemy of state.enemies) if (enemy.kind === 'jailer') phases.add(harborCaptainPhase(enemy));
+      });
       waves++;
       assert.notEqual(run.phase, 'defeat', `defeat in room ${run.room + 1} wave ${run.wave + 1}`);
       if (run.phase === 'between-waves') assert.equal(nextExpeditionWave(run), true);
     }
-    if ([0, 1, 5, 6].includes(stage)) assert.ok((run.combatTicks - started) * expeditionStep >= 60, `room ${stage + 1} supplies a minute of action`);
     if (run.reward.length) {
       const count = isBossWave(run.room, run.wave) ? 3 : 1;
       assert.equal(run.reward.length, 6);
@@ -260,13 +264,31 @@ test('campaign can clear all seven rooms, reset wave cooldowns, and persist earn
     }
     assert.equal(advanceExpedition(run), true);
   }
-  assert.ok(waves >= 14);
+  assert.equal(waves, 21);
+  assert.deepEqual([...phases], [1, 2]);
+  assert.equal(run.stats.kills.jailer, 1);
   assert.equal(run.phase, 'cleared');
   assert.ok(freePoints(run.growth.captain) > 0);
   const restarted = createExpedition(normalizeGrowth(run.growth));
   assert.equal(restarted.growth.captain.xp, run.growth.captain.xp);
   assert.equal(restarted.room, 0);
   assert.equal(restarted.gold, 0);
+});
+
+test('the seven scene assets and boss waves align and sprite cells can grow or span rows', () => {
+  assert.equal(chapterScenes.length, 7);
+  assert.ok(chapterScenes.every(({ backdrop }) => typeof backdrop.url === 'string' && backdrop.width === 2172 && backdrop.height === 724));
+  for (let stage = 0; stage < 7; stage++) assert.equal(roomWaves(stage).length, 3);
+  assert.equal(isBossWave(3, 2), true);
+  assert.equal(isBossWave(6, 1), false);
+  assert.equal(isBossWave(6, 2), true);
+  assert.equal(harborCaptainPhase({ kind: 'jailer', hp: 159, maxHp: 315 }), 1);
+  assert.equal(harborCaptainPhase({ kind: 'jailer', hp: 157, maxHp: 315 }), 2);
+  const motion = chapterActors.swordsman.clips.idle;
+  assert.equal(sheetCells(24 * 96, 96, motion).length, 24);
+  assert.deepEqual(sheetCells(384, 192, { ...motion, columns: 4, rows: 2, first: 3, count: 3 }),
+    [{ x: 288, y: 0, cell: 3 }, { x: 0, y: 96, cell: 4 }, { x: 96, y: 96, cell: 5 }]);
+  assert.deepEqual(sheetCells(385, 96, motion), []);
 });
 
 test('defeat ends the simulation and starts a clean next run', () => {

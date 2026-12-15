@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>자유항구 개발 미리보기</title>
+<script type="module" src="/src/dungeon-chapter-preview.ts"></script>
+<style>
+:root{color-scheme:dark;background:#141821;color:#ece6db;font:15px system-ui}
+body{margin:1rem auto;padding:0 1rem;max-width:1400px}h1{font-size:1.3rem;margin:.4rem 0}a{color:#ffd896}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:.65rem;margin:.8rem 0}
+button,input,select{font:inherit}input[type=number]{width:4.2rem}button,select,input:not([type=checkbox]){background:#28313f;color:inherit;border:1px solid #596575;border-radius:.25rem;padding:.25rem .4rem}
+#field{position:relative;aspect-ratio:16/9;overflow:hidden;background:#110d16;border:1px solid #596575}
+#backdrop,#actors{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.exp-chapter-tile{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#backdrop::after{content:'';position:absolute;inset:0;background:#100d13;opacity:var(--passage-shade,0)}
+#info{min-height:1.5rem;color:#f7dba5}
+</style></head>
+<body>
+<header><h1>자유항구 개발 미리보기</h1><a href="/">게임으로 돌아가기</a></header>
+<div class="controls">
+  <label>스테이지 <select id="stage"></select></label>
+  <button id="tour">7개 구역 연속 이동</button>
+  <label>카메라 <input id="pan" type="range" min="0" max="100" value="50"></label>
+  <label><input id="floor" type="checkbox" checked> 전투 바닥과 발 기준점</label>
+  <label>밀도 <select id="density"><option>1 + 5</option><option>3 + 10</option><option>4 + 15</option></select></label>
+</div>
+<div class="controls">
+  <label>캐릭터 <select id="actor"><option value="swordsman">해적 검사</option><option value="harborGuard">항구 경비병</option></select></label>
+  <label>모션 <select id="motion"></select></label>
+  <label>FPS <input id="fps" type="number" min="1" max="60" value="8"></label>
+  <label>표시 배율 <input id="scale" type="number" min=".25" max="3" step=".05" value="1"></label>
+  <label><input id="flip" type="checkbox"> 방향 반전</label><label><input id="loop" type="checkbox" checked> 반복</label>
+  <button id="replay">다시 재생</button><button id="reload">에셋 다시 불러오기</button>
+</div>
+<div id="field"><div id="backdrop"></div><canvas id="actors"></canvas></div>
+<p id="info" role="status"></p>
+</body></html>

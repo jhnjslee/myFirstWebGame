@@ -110,7 +110,7 @@ function cleanCheckpoint(value: unknown): ActiveVoyage | undefined {
   const phase = saved.phase;
   if (typeof active.id !== 'string' || !active.id || !(phase === 'launch' || phase === 'prepare' || phase === 'between-waves' || phase === 'won-room')) return;
   const room = count(saved.room, rooms.length - 1);
-  const wave = count(saved.wave, Math.max(0, roomWaves(room).length - 1));
+  const wave = count(saved.wave, Math.max(0, roomWaves(room).length - (phase === 'between-waves' ? 2 : 1)));
   const inventory = cleanInventory(saved.inventory);
   const builds = cleanBuilds(saved.builds, inventory);
   const unique = new Set<CrewId>();
@@ -133,7 +133,9 @@ function cleanCheckpoint(value: unknown): ActiveVoyage | undefined {
   const paid = Array.isArray(active.paidRooms) ? [...new Set(active.paidRooms.filter((id): id is number =>
     Number.isInteger(id) && id >= 0 && id < rooms.length))] : [];
   const reward = cardList(saved.reward).slice(0, expeditionBalance.reward.choices);
-  const pickLimit = isBossWave(room, wave) ? expeditionBalance.reward.bossPicks : expeditionBalance.reward.ordinaryPicks;
+  // The previous chapter ended on the second harbor wave. Preserve its pending boss reward.
+  const savedFinalBoss = phase === 'won-room' && room === rooms.length - 1 && saved.wave === 1;
+  const pickLimit = isBossWave(room, wave) || savedFinalBoss ? expeditionBalance.reward.bossPicks : expeditionBalance.reward.ordinaryPicks;
   const revealed = Array.isArray(saved.rewardRevealed) ? [...new Set(saved.rewardRevealed.filter((index): index is number =>
     Number.isInteger(index) && index >= 0 && index < reward.length))].slice(0, pickLimit) : [];
   if (phase === 'won-room' && reward.length && typeof saved.rewardPicks !== 'number') {
@@ -297,7 +299,7 @@ export function recordVoyage(profile: ExpeditionProfile, id: string, revision: n
     if (!journal.seen.includes(enemy)) { journal.seen.push(enemy); journal.unread = true; }
     const kills = Math.max(0, (run.stats.kills[enemy] ?? 0) - (old?.stats.kills[enemy] ?? 0));
     if (kills) journal.kills[enemy] = (journal.kills[enemy] ?? 0) + kills;
-    if (enemy === 'jailer') journal.bossDefeats += kills;
+    if (enemy === 'jailer' || enemy === 'chapterMidboss') journal.bossDefeats += kills;
   }
   for (const crew of crewIds) {
     const casts = Math.max(0, (run.stats.casts[crew] ?? 0) - (old?.stats.casts[crew] ?? 0));

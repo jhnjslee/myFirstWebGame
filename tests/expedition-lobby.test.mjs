@@ -9,7 +9,7 @@ const load = (name) => vite.ssrLoadModule(`/src/game/dungeon/${name}.ts`);
 const { freshExpeditionProfile, normalizeExpeditionProfile, equipPermanentCard, savePreset, loadPreset,
   buyTradeCard, drawTradeCard, exchangeTraining, recordVoyage, expeditionLedgerBalance } = await load('expedition-profile');
 const { createExpedition, readyExpedition, enterExpeditionRoom, tickExpedition, claimExpeditionCard, advanceExpedition,
-  restoreExpedition, equipExpeditionCard } = await load('expedition');
+  restoreExpedition, equipExpeditionCard, nextExpeditionWave } = await load('expedition');
 const { freshGrowth, freePoints } = await load('expedition-growth');
 const { resolveSkill, upgradeCard } = await load('expedition-build');
 
@@ -94,7 +94,10 @@ test('finished waves settle once and stale tabs cannot award the same expedition
   readyExpedition(run);
   record(profile, 'voyage', run);
   enterExpeditionRoom(run, rng);
-  for (let step = 0; step < 1400 && run.phase === 'fighting'; step++) tickExpedition(run, rng);
+  for (let wave = 0; wave < 3; wave++) {
+    for (let step = 0; step < 1800 && run.phase === 'fighting'; step++) tickExpedition(run, rng);
+    if (wave < 2) assert.equal(nextExpeditionWave(run), true);
+  }
   assert.equal(run.phase, 'won-room');
   assert.equal(record(profile, 'voyage', run), true);
   const seals = profile.seals;

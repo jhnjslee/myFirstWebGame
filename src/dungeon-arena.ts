@@ -60,7 +60,8 @@ export function loadDungeonArt() {
 }
 
 export function enemyArtUrl(id: EnemyId) {
-  const source = id === 'jailer' || id === 'elite' ? 'jailer' : id === 'rifle' || id === 'conscript' ? 'conscript' : 'recruit';
+  const source = id === 'jailer' || id === 'elite' || id === 'chapterMidboss' ? 'jailer'
+    : id === 'rifle' || id === 'bounty' || id === 'conscript' ? 'conscript' : 'recruit';
   let url = art.get(source);
   if (!url) {
     const sheet = createEnemySheet(enemyFor(source).art);
@@ -72,14 +73,15 @@ export function enemyArtUrl(id: EnemyId) {
 
 export interface SceneHero { crew: CrewId; slot: number; position: string; walking: boolean; facing: 'left' | 'right' }
 
-export function battleLayers(run: ExpeditionRun, scene: DungeonScene, camera: number) {
+export function battleLayers(run: ExpeditionRun, scene: DungeonScene, camera: number, passing = false) {
   const layers = { shadows: '', feedback: '' };
   const heroes: SceneHero[] = [];
   for (const unit of run.party) {
-    const size = scene.heroSize * floorSpriteScale(unit.y);
+    const size = scene.heroSize * floorSpriteScale(unit.y) * (unit.crew === 'captain' ? 1.09 : 1);
     const position = `${dungeonPointStyle({ x: unit.x - camera, y: unit.y })};--depth:${Math.round(unit.y * 1000)};--scale:${size}`;
     const placement = `class="dungeon-unit" data-side="party" data-crew="${unit.crew}" data-defeated="${!unit.hp}" style="${position}"`;
-    heroes.push({ crew: unit.crew, slot: unit.slot, position, walking: unit.walking, facing: unit.facing });
+    heroes.push({ crew: unit.crew, slot: unit.slot, position, walking: unit.walking || passing && !!unit.hp,
+      facing: passing ? 'right' : unit.facing });
     layers.shadows += `<div ${placement}><span class="dungeon-foot-shadow"></span></div>`;
     const labels = Object.keys(unit.statuses).map((key) => conditionNames[key as Condition]);
     if (labels.length) layers.feedback += `<div ${placement}><span class="dungeon-field-status">${labels.join(' · ')}</span></div>`;

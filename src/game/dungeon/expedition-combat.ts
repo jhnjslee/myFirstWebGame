@@ -29,12 +29,20 @@ function effect(run: ExpeditionRun, kind: SceneEffect['kind'], from: FieldPoint,
 
 function harm(run: ExpeditionRun, side: 'party' | 'enemy', target: ExpeditionUnit, incoming: number, element?: Element, critical = false, periodic = false) {
   if (target.hp <= 0) return 0;
+  const boss = side === 'enemy' && (target as ExpeditionEnemy).kind === 'jailer' ? target as ExpeditionEnemy : undefined;
+  if (boss && (boss.phaseGuardUntil ?? 0) > run.tick) return 0;
   const harm = Math.max(1, Math.round(incoming - (periodic ? 0 : target.armor)));
   const blocked = Math.min(harm, target.shield);
-  const amount = Math.min(target.hp, harm - blocked);
+  const threshold = boss && harborCaptainPhase(boss) === 1 ? Math.floor(boss.maxHp * .5) : 0;
+  const amount = Math.min(target.hp - threshold, harm - blocked);
   target.shield -= blocked;
   if (blocked && side === 'party') effect(run, 'guard', target, target, .046, .23, 'water');
   target.hp -= amount;
+  if (boss && threshold && boss.hp === threshold) {
+    boss.phaseGuardUntil = run.tick + ticks(.7);
+    boss.nextAttack = Math.max(boss.nextAttack, boss.phaseGuardUntil);
+    effect(run, 'boss', boss, boss, .16, .7, 'earth');
+  }
   target.hitUntil = run.tick + ticks(.42);
   if (side === 'enemy' && target.hp === 0) {
     run.defeated++;
@@ -266,9 +274,13 @@ function moveParty(run: ExpeditionRun) {
   }
 }
 
+export const harborCaptainPhase = (enemy: Pick<ExpeditionEnemy, 'kind' | 'hp' | 'maxHp'>) =>
+  enemy.kind === 'jailer' && enemy.hp <= enemy.maxHp * .5 ? 2 : 1;
+
 function moveEnemies(run: ExpeditionRun) {
   for (const enemy of run.enemies) {
     if (!enemy.hp) continue;
+    if ((enemy.phaseGuardUntil ?? 0) > run.tick) { enemy.velocity = { x: 0, y: 0 }; continue; }
     if (enemy.statuses.stun) { enemy.velocity = { x: 0, y: 0 }; continue; }
     const target = chooseTarget(enemy, run.party);
     if (!target) return;
@@ -276,11 +288,12 @@ function moveEnemies(run: ExpeditionRun) {
     const standoff = enemy.stats.range * .87;
     const depthOffset = ((enemy.slot % 5) - 2) * Math.min(.042, standoff * .41);
     const destination = approach(enemy, target, standoff, depthOffset);
-    const pace = enemy.pace * (1 - (enemy.statuses.slow?.power ?? 0));
+    const enraged = harborCaptainPhase(enemy) === 2;
+    const pace = enemy.pace * (enraged ? 1.18 : 1) * (1 - (enemy.statuses.slow?.power ?? 0));
     travel(enemy, destination, run.enemies, tuning.enemy.separation, pace);
     if (fieldDistance(enemy, target) > enemy.stats.range || run.tick < enemy.nextAttack) continue;
     enemy.attackCount++;
-    const heavy = enemy.stats.behavior === 'boss' && enemy.attackCount % 3 === 0;
+    const heavy = enemy.stats.behavior === 'boss' && enemy.attackCount % (enraged ? 2 : 3) === 0;
     const damage = enemy.stats.damage * tuning.enemy.damageScale[run.party.length] * (1 - (enemy.statuses.weak?.power ?? 0));
     if (heavy) {
       effect(run, 'boss', enemy, target, .13, .48, 'earth');
@@ -289,7 +302,7 @@ function moveEnemies(run: ExpeditionRun) {
       harm(run, 'party', target, damage);
       effect(run, enemy.stats.behavior === 'ranged' ? 'round' : 'slash', enemy, target, .035, .22, 'earth');
     }
-    enemy.nextAttack = run.tick + ticks(enemy.stats.attackSeconds);
+    enemy.nextAttack = run.tick + ticks(enemy.stats.attackSeconds * (enraged ? .82 : 1));
   }
 }
 

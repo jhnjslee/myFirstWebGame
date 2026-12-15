@@ -13,11 +13,12 @@ export interface DungeonProjection {
   spriteWidth: number;
 }
 
-export function dungeonProjection(width: number, height: number, artWidth: number, artHeight: number): DungeonProjection {
+export function dungeonProjection(width: number, height: number, artWidth: number, artHeight: number,
+  floor?: { far: number; near: number }): DungeonProjection {
   const backdropHeight = Math.max(height, width * artHeight / artWidth);
   const backdropTop = (height - backdropHeight) * backdropAnchorY;
-  const far = clamp(backdropTop + farFloor * backdropHeight, height * .4, height * .57);
-  const near = clamp(backdropTop + nearFloor * backdropHeight, far + height * .2, height * .81);
+  const far = clamp(backdropTop + (floor?.far ?? farFloor) * backdropHeight, height * .4, height * (floor ? .80 : .57));
+  const near = clamp(backdropTop + (floor?.near ?? nearFloor) * backdropHeight, far + height * (floor ? .085 : .20), height * (floor ? .94 : .81));
   const floorHeight = (near - far) / (nearFloor - farFloor);
   const inset = Math.min(24, width * .025);
   return {

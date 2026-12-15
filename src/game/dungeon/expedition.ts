@@ -4,7 +4,7 @@ import { buildWithCard, characterStats, equipIssue, newBuilds, newInventory, res
 import { cardFor, cardIds, type CardId } from './expedition-cards';
 import { freshGrowth, unlockNode, type ExpeditionGrowth } from './expedition-growth';
 import type { ExpeditionHero, ExpeditionRun, FieldPoint } from './expedition-state';
-import { encounters, spawnOrder, type Wave } from './waves';
+import { encounters, isStageBoss, spawnOrder, type Wave } from './waves';
 import { simulateExpeditionStep } from './expedition-combat';
 
 export const expeditionStep = tuning.step;
@@ -123,7 +123,7 @@ export const roomWaves = (room: number) => {
   return name ? encounters[name] : [];
 };
 export const isBossWave = (room: number, wave: number) =>
-  roomWaves(room)[wave]?.patrols.some(({ groups }) => groups.some(({ kind }) => kind === 'jailer')) ?? false;
+  roomWaves(room)[wave]?.patrols.some(({ groups }) => groups.some(({ kind }) => isStageBoss(kind))) ?? false;
 const waveLead = .48;
 
 function startWave(run: ExpeditionRun, wave: Wave) {

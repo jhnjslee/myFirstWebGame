@@ -9,6 +9,7 @@ import { pixelIcon } from './dungeon-icons';
 import { dungeonPointStyle, dungeonProjection, projectDungeonPoint, setDungeonProjection } from './dungeon-projection';
 import { raidButton } from './dungeon-raid-view';
 import { dungeonSceneFor } from './dungeon-scenes';
+import { createChapterField, easePassage, passageMs } from './dungeon-chapter-field';
 import { createDungeonSound, type DungeonCue } from './dungeon-sound';
 import { createWaveView } from './dungeon-wave-view';
 import { crewIds, dungeonName, rooms, type CrewId } from './game/dungeon/chapter';
@@ -69,6 +70,9 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   let musicState = '';
   let dragCard: CardId | undefined;
   let projection = dungeonProjection(1, 1, 16, 9);
+  let backdrop: ReturnType<typeof createChapterField>;
+  let passage: { progress: number; boarding: boolean; started?: number } | undefined;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   const music = () => {
     if (!active || done(run)) return { track: 'menu' as const, paused: false };
@@ -81,13 +85,13 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     if (musicState !== next) { musicState = next; audio.sync(); }
   }
 
-  const scene = () => dungeonSceneFor(rooms[run.room].scene);
+  const scene = () => dungeonSceneFor(run.room);
 
   function resizeField() {
     const arena = member('arena');
     if (!arena.clientWidth || !arena.clientHeight) return;
     const { width, height } = scene().backdrop;
-    projection = dungeonProjection(arena.clientWidth, arena.clientHeight, width, height);
+    projection = dungeonProjection(arena.clientWidth, arena.clientHeight, width, height, scene().floor);
     setDungeonProjection(arena, projection);
   }
 
@@ -96,9 +100,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   function shell() {
     root.innerHTML = `<div class="raid-shell expedition-shell">
       <div class="raid-stage"><div id="dungeon-arena" class="dungeon-arena" role="region" aria-label="던전 전장">
-        <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"><div class="exp-backdrop-strip">
-          ${[0, 1, 2].map((frame) => `<div class="exp-backdrop-tile" data-reflected="${frame === 1}"><img src="${scene().backdrop.url}" alt=""></div>`).join('')}
-        </div></div>
+        <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"></div>
         <div id="dungeon-shadows" class="dungeon-layer" aria-hidden="true"></div>
         <div id="dungeon-units" class="dungeon-layer" aria-hidden="true"><div id="dungeon-enemies" class="dungeon-enemy-actors"></div></div>
         <canvas id="dungeon-spells" class="dungeon-layer" aria-hidden="true"></canvas>
@@ -125,6 +127,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       <dialog id="dungeon-dialog" class="exp-dialog" aria-label="던전 메뉴"></dialog>
     </div>`;
     dialog().addEventListener('close', () => { if (active && dialog().dataset.mode === 'settings') audio.saveVolume(); });
+    backdrop = createChapterField(member('backdrop'));
     resize.observe(member('arena'));
     resizeField();
   }
@@ -160,13 +163,15 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   function paintField(smooth = false) {
     const target = cameraTarget();
     const ease = 1 - Math.exp(-expeditionStep / expeditionBalance.camera.easeSeconds);
-    camera = smooth ? camera + (target - camera) * ease : target;
+    if (!passage) camera = smooth ? camera + (target - camera) * ease : target;
     const arena = member('arena');
-    const travel = ((camera * expeditionBalance.camera.backdropPace % 2) + 2) % 2;
-    arena.style.setProperty('--pan', `${-100 * travel}%`);
+    const pan = Math.max(0, Math.min(100, (camera + .04) * 17));
+    const progress = passage ? easePassage(passage.progress) : 0;
+    backdrop.paint(run.room, passage ? pan + (100 - pan) * progress : pan, passage);
     arena.style.setProperty('--stride-time', `${stepMs / speed}ms`);
     arena.dataset.selected = selection.crew ?? '';
-    const visual = battleLayers(run, scene(), camera);
+    const trail = passage ? passage.boarding ? progress * .85 : Math.sin(Math.PI * progress) * .23 : 0;
+    const visual = battleLayers(run, scene(), camera - trail, Boolean(passage));
     animator.update(member('units'), run, visual.heroes, 260 / speed, paused, feel.effects > 0);
     member('shadows').innerHTML = visual.layers.shadows;
     member('feedback').innerHTML = visual.layers.feedback;
@@ -176,7 +181,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   function hud() {
     const room = rooms[run.room];
     const waves = roomWaves(run.room);
-    text('mode', phaseNames[run.phase]);
+    text('mode', passage ? passage.boarding ? '해적선 탑승' : '다음 구역 이동' : phaseNames[run.phase]);
     text('room', room.name);
     text('time', timeLabel(run.combatTicks));
     text('gold', String(run.gold));
@@ -197,6 +202,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   }
 
   function actions() {
+    if (passage) { member('actions').replaceChildren(); return; }
     const disabled = available() ? '' : 'disabled';
     const progress = (id: string, label: string, attrs = '') =>
       raidButton(id, `${pixelIcon('arrow')} ${label}`, `class="raid-primary" ${attrs}`);
@@ -209,7 +215,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     } else if (run.phase === 'between-waves') controls = progress('next-wave', '다음 웨이브', disabled);
     else if (run.phase === 'won-room') {
       controls = run.rewardPicks ? progress('view-reward', '보상 선택') :
-        iconButton('shop', '보급 상점', 'bag') + progress('advance', run.room === rooms.length - 1 ? '항해 완료' : '다음 방');
+        iconButton('shop', '보급 상점', 'bag') + progress('advance', run.room === rooms.length - 1 ? '해적선 탑승' : '다음 구역');
     } else if (done(run)) {
       controls = raidButton('exit', '갑판으로') + progress('restart', '다시 출항');
     } else if (paused) controls = progress('pause', '전투 계속');
@@ -343,8 +349,36 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     }
   }
 
+  function advanceChapter() {
+    if (passage || run.phase !== 'won-room' || run.rewardPicks) return;
+    selection = {};
+    feedback.reset();
+    const boarding = run.room === rooms.length - 1;
+    passage = { progress: 0, boarding };
+    panel();
+    hud();
+    actions();
+    const move = (time: number) => {
+      if (!active || !passage) return;
+      passage.started ??= time;
+      passage.progress = reduceMotion.matches ? 1 : Math.min(1, (time - passage.started) / passageMs);
+      paintField();
+      if (passage.progress < 1) { frame = requestAnimationFrame(move); return; }
+      passage = undefined;
+      frame = 0;
+      if (!advanceExpedition(run)) { paint(); return; }
+      resizeField();
+      if (boarding) {
+        paint();
+        notice('자유항구를 떠나 해적선에 올랐습니다.');
+      } else begin('start');
+    };
+    frame = requestAnimationFrame(move);
+  }
+
   function reset(mode: 'new' | 'resume' = 'new') {
     stop();
+    passage = undefined;
     animator.clear();
     field.clear();
     feedback.reset();
@@ -437,6 +471,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-raid]');
     if (!button || !active || button.disabled) return;
     const action = button.dataset.raid!;
+    if (passage && action !== 'exit') return;
     const { crew, slot, offer } = selection;
     if (action === 'pause') pause();
     else if (action === 'speed') { speed = speed % 3 + 1; hud(); }
@@ -454,12 +489,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     else if (action === 'view-reward') { selection.utility = 'reward'; panel(); }
     else if (action === 'ready' && readyExpedition(run)) { cue('ready'); paint(); }
     else if (action === 'start' || action === 'skip-event' || action === 'next-wave') begin(action);
-    else if (action === 'advance' && advanceExpedition(run)) {
-      selection = {};
-      feedback.reset();
-      resizeField();
-      paint();
-    } else if (action.startsWith('crew-')) {
+    else if (action === 'advance') advanceChapter();
+    else if (action.startsWith('crew-')) {
       const index = Number(action.slice(5));
       const selected = run.roster[index];
       if (selected && crew === selected && selection.recruit === undefined) closeContext();
@@ -592,6 +623,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     },
     hide() {
       active = false;
+      passage = undefined;
       if (dialog()?.open) { audio.saveVolume(); dialog().close(); }
       stop();
       window.clearTimeout(announcement);

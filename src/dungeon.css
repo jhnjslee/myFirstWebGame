@@ -42,6 +42,13 @@
   object-position: center bottom;
 }
 .dungeon-wave-enemy[data-facing="left"] .dungeon-wave-sprite { transform: translateX(-50%) scaleX(-1); }
+.dungeon-wave-enemy .exp-guard-sprite {
+  position: absolute; left: 0; bottom: -2%;
+  width: calc(var(--sprite-size) * 1.24); height: calc(var(--sprite-size) * 1.15);
+  transform: translateX(-50%);
+}
+.dungeon-wave-enemy :is(img, canvas)[hidden],
+.dungeon-wave-enemy[data-dead="true"] .dungeon-enemy-vitals { display: none; }
 .dungeon-wave-enemy::before {
   content: '';
   position: absolute;
@@ -258,10 +265,12 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
 .expedition-shell :is([data-job="link"], [data-job="trait"]) { --job-dark: #4a3942; --job-accent: #c3a2c3; }
 .expedition-shell [data-job="trait"] { --job-dark: #253e3b; --job-accent: #85c4af; }
 .expedition-shell .dungeon-arena { --shadow-width: .71; --shadow-height: .14; }
-.exp-backdrop-strip { display: flex; width: 100%; height: 100%; transform: translateX(var(--pan, 0%)); }
-.exp-backdrop-tile { flex: 0 0 100%; min-width: 0; overflow: hidden; }
-.exp-backdrop-tile img { transform: scaleX(1.32); }
-.exp-backdrop-tile[data-reflected="true"] img { transform: scaleX(-1.32); }
+.exp-chapter-tile { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.exp-chapter-tile[hidden] { display: none; }
+#dungeon-backdrop::before {
+  content: ''; position: absolute; z-index: 1; inset: 0;
+  background: #100d13; opacity: var(--passage-shade, 0); pointer-events: none;
+}
 #dungeon[data-phase="fighting"] #dungeon-units .dungeon-unit { transition: left var(--stride-time, 50ms) linear, top var(--stride-time, 50ms) linear; }
 .dungeon-unit[data-side="party"][data-facing="left"] .dungeon-hero-canvas { transform: translateX(-50%) scaleX(-1); }
 .dungeon-wave-enemy[data-walking="true"] .dungeon-wave-sprite { animation: exp-stride .31s ease-in-out infinite alternate; }

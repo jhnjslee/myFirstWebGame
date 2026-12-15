@@ -35,6 +35,7 @@ export interface ExpeditionEnemy extends ExpeditionUnit {
   stats: EnemyStats;
   nextAttack: number;
   attackCount: number;
+  phaseGuardUntil?: number;
 }
 export interface Projectile extends FieldPoint {
   id: number;
