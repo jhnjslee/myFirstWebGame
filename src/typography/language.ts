@@ -1,7 +1,14 @@
 import type { GameLanguage } from '../game/profile';
 import { setTypographyLanguage } from '../typography';
 
-const labels = new Map(`붉은장미해적단|Crimson Rose Pirates
+const labels = new Map(`자유항구 — 해적단의 탄생|Free Harbor
+성 지하 감옥|Castle Prison
+성 지하 감옥을 탈출해 자유항구까지 진격하고 항구 경비대장을 격파하세요.|Escape the prison and defeat the captain of the harbor guard.
+새로 출항하면 현재 원정 기록이 사라집니다.|Setting sail will replace your current expedition.
+기본|Base
+연계|Link
+결과|Result
+붉은장미해적단|Crimson Rose Pirates
 붉은장미해적단 갑판|Crimson Rose Deck
 기기를 가로로 돌리면 더 넓게 볼 수 있어요.|Rotate your device for a wider view.
 게임 시작|Start Game

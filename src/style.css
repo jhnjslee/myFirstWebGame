@@ -29,6 +29,7 @@
   --choice-frame-lit: url('./assets/choice-ui/choice-frame-lit.webp');
   --slot-frame: url('./assets/choice-ui/slot-frame.webp');
   --slot-frame-lit: url('./assets/choice-ui/slot-frame-lit.webp');
+  --display-font: var(--font);
   --font: "Galmuri11", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   font-synthesis: none;
 }
@@ -144,6 +145,7 @@ body[data-page="title"] .title-touch { animation: title-touch-breathe 3.8s ease-
 }
 .title-start:focus-visible { outline-offset: -5px; }
 .title-start .title-touch { display: none; }
+.title-touch, .title-sound { font-family: var(--display-font); }
 
 body[data-page="home"] { overflow: hidden; min-width: 0; min-height: 0; }
 .ship-home {
@@ -162,59 +164,55 @@ body[data-page="home"] .masthead { pointer-events: none; filter: drop-shadow(0 1
 .ship-stations { position: absolute; inset: 0; pointer-events: none; transition: opacity .16s; }
 .ship-stations[data-entering="true"] { opacity: 0; }
 .ship-stations[data-entering="true"] .facility-guide { pointer-events: none; }
+.ship-stage {
+  position: absolute; inset: 0; margin: auto;
+  width: min(100vw, 177.7778dvh); height: min(56.25vw, 100dvh);
+  container-type: inline-size;
+}
+#ship-backdrop {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  pointer-events: none; visibility: hidden;
+}
 .facility-guide {
-  position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%);
-  pointer-events: auto; display: grid; place-items: center;
-  min-height: 44px; min-width: 44px; padding: 0 .3rem; border: 0; background: transparent;
-  color: #ffe3ab; font-size: clamp(.71rem, 1.14vw, .92rem); font-weight: 850; white-space: nowrap;
-  text-shadow: 0 1px 2px #100808, 0 0 4px #140907, 0 0 9px #260d06;
-  opacity: .86;
-  transition: opacity .18s ease, scale .18s ease, color .18s ease;
+  position: absolute; transform: translate(-50%, -50%);
+  pointer-events: auto; display: inline-flex; align-items: center; gap: .3em;
+  min-height: clamp(28px, 4cqw, 44px); padding: 0 clamp(3px, .7cqw, 9px);
+  border: 1px solid #d6b88655; border-radius: 4px; background: #211a18db;
+  color: #f1e0c3; font-size: clamp(.58rem, 1.38cqw, .98rem); font-weight: 800; white-space: nowrap;
 }
-.facility-guide[data-edge] {
-  --sign-flip: 1;
-  --name-offset: 6%;
-  width: var(--edge-guide-width); height: var(--edge-guide-height);
-  padding: 0; font-size: .75rem;
+.facility-guide-icon { flex: none; color: #d8bb83; }
+.facility-guide span:last-child {
+  min-width: 0;
+  font-family: var(--display-font);
+  line-height: 1.12;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.facility-guide[data-edge="left"] { --sign-flip: -1; --name-offset: -6%; }
-.facility-guide-sign, .facility-guide-name {
-  grid-area: 1 / 1;
-  pointer-events: none;
+@media (max-width: 640px) {
+  .facility-guide { min-height: 32px; gap: .15em; padding-inline: 2px; }
+  .facility-guide-icon { font-size: .85em; }
 }
-.facility-guide-sign { display: none; }
-.facility-guide[data-edge] .facility-guide-sign {
-  display: block; width: 100%; height: auto; image-rendering: pixelated;
-  transform: scaleX(var(--sign-flip));
+.facility-guide[data-nearby="true"] {
+  border-color: #ffd774; box-shadow: 0 0 12px #efb24d85;
 }
-.facility-guide[data-edge] .facility-guide-name { position: relative; left: var(--name-offset); top: -1px; }
-.facility-guide:is([data-edge="top"], [data-edge="bottom"]) .facility-guide-sign {
-  clip-path: inset(0 21% 0 0);
+.ship-interaction {
+  position: absolute; bottom: 7%; left: 50%; transform: translateX(-50%);
+  margin: 0; padding: .27rem .65rem; border-radius: 4px; background: #211a18e8;
+  color: #ffdf9a; pointer-events: none; white-space: nowrap;
+  font-size: clamp(.65rem, 1.4cqw, .875rem);
 }
-.facility-guide:is([data-edge="top"], [data-edge="bottom"])::before {
-  content: ''; position: absolute; left: 78%; top: 17%; height: 60%; width: 4px;
-  background: linear-gradient(90deg, #b05b2f, #efac59 53%, #5c2a1d 76%);
-}
-.facility-guide:is([data-edge="top"], [data-edge="bottom"])::after {
-  content: ''; position: absolute; left: calc(55% - 3px); width: 7px; height: 7px;
-  border-right: 2px solid #ffe0a0; border-bottom: 2px solid #ffe0a0;
-  filter: drop-shadow(0 1px 1px #25130e);
-}
-.facility-guide[data-edge="top"]::after { top: 0; transform: rotate(-135deg); }
-.facility-guide[data-edge="bottom"]::after { bottom: 1px; transform: rotate(45deg); }
 #ship-minimap {
   position: absolute; right: max(.65rem, env(safe-area-inset-right)); bottom: max(.65rem, env(safe-area-inset-bottom));
   width: clamp(112px, 18vw, 155px); height: auto;
   border: 1px solid #cfa974; background: #121c24; pointer-events: none;
 }
-.facility-guide:is(:focus-visible, [data-nearby="true"], [data-target="true"]) {
+.facility-guide:is(:focus-visible, [data-nearby="true"]) {
   opacity: 1;
   color: #fff2cd; text-shadow: 0 0 8px #f2aa53, 0 1px 3px #160b0a;
 }
 .facility-guide:is(:focus-visible, [data-nearby="true"]) { z-index: 1; }
-.facility-guide[data-nearby="true"] { scale: 1.07; }
 @media (hover: hover) {
-  .facility-guide:hover { opacity: 1; color: #fff2cd; }
+  .facility-guide:hover { opacity: 1; }
 }
 .deck-back {
   position: absolute; z-index: 2; top: max(.45rem, env(safe-area-inset-top)); left: max(.45rem, env(safe-area-inset-left));
@@ -455,7 +453,6 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 .pause-button { justify-self: end; padding-inline: .55rem; }
 .pause-mark { display: block; width: 12px; height: 14px; border-inline: 4px solid currentColor; }
 .stage-region { position: absolute; top: calc(var(--hud-top) + 3.1rem); left: 50%; transform: translateX(-50%); margin: 0; width: max-content; max-width: 75%; padding: .25rem .55rem; background: #15201ad9; color: #f7e5b7; font-size: clamp(.66rem, 2.8vw, .84rem); text-align: center; word-break: keep-all; }
-.facility-guide.fort-guide { pointer-events: none; opacity: 1; }
 .fort-guide:not([data-edge])::after {
   content: '◆'; position: absolute; top: calc(50% + .7rem); color: #ffca72; font-size: .55rem;
 }
@@ -608,3 +605,46 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 @media (max-width: 620px) and (orientation: portrait) {
   .route-chart { min-height: 148px; }
 }
+
+html[data-galmuri-status="loading"] body { visibility: hidden; }
+
+.fort-guide {
+  position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%);
+  pointer-events: none; display: grid; place-items: center;
+  min-height: 44px; min-width: 44px; padding: 0 .3rem; border: 0; background: transparent;
+  color: #ffe3ab; font-size: clamp(.71rem, 1.14vw, .92rem); font-weight: 700; white-space: nowrap;
+  text-shadow: 0 1px 2px #100808, 0 0 4px #140907, 0 0 9px #260d06;
+  opacity: 1;
+  transition: opacity .18s ease, scale .18s ease, color .18s ease;
+}
+.fort-guide[data-edge] {
+  --sign-flip: 1;
+  --name-offset: 6%;
+  width: var(--edge-guide-width); height: var(--edge-guide-height);
+  padding: 0; font-size: .75rem;
+}
+.fort-guide[data-edge="left"] { --sign-flip: -1; --name-offset: -6%; }
+.fort-guide :is(.facility-guide-sign, .facility-guide-name) {
+  grid-area: 1 / 1;
+  pointer-events: none;
+}
+.fort-guide .facility-guide-sign { display: none; }
+.fort-guide[data-edge] .facility-guide-sign {
+  display: block; width: 100%; height: auto; image-rendering: pixelated;
+  transform: scaleX(var(--sign-flip));
+}
+.fort-guide[data-edge] .facility-guide-name { position: relative; left: var(--name-offset); top: -1px; }
+.fort-guide:is([data-edge="top"], [data-edge="bottom"]) .facility-guide-sign {
+  clip-path: inset(0 21% 0 0);
+}
+.fort-guide:is([data-edge="top"], [data-edge="bottom"])::before {
+  content: ''; position: absolute; left: 78%; top: 17%; height: 60%; width: 4px;
+  background: linear-gradient(90deg, #b05b2f, #efac59 53%, #5c2a1d 76%);
+}
+.fort-guide:is([data-edge="top"], [data-edge="bottom"])::after {
+  content: ''; position: absolute; left: calc(55% - 3px); width: 7px; height: 7px;
+  border-right: 2px solid #ffe0a0; border-bottom: 2px solid #ffe0a0;
+  filter: drop-shadow(0 1px 1px #25130e);
+}
+.fort-guide[data-edge="top"]::after { top: 0; transform: rotate(-135deg); }
+.fort-guide[data-edge="bottom"]::after { bottom: 1px; transform: rotate(45deg); }

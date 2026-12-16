@@ -1,0 +1,27 @@
+:root { font-family: system-ui, sans-serif; color-scheme: dark; background: #141218; color: #f0dfbf; accent-color: #d7a965; }
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; }
+#vfx-studio { height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.studio-header { display: flex; justify-content: space-between; align-items: center; padding: .34rem .85rem; border-bottom: 1px solid #72593e; background: #1f1921; }
+.studio-header h1 { font: 600 1.25rem Georgia, serif; margin: 0; }
+.studio-header a { color: #e0bb84; padding: .25rem .1rem; }
+.studio-layout { min-height: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(13rem, 28vw, 20rem); }
+.studio-preview { background: #1b161e; }
+.studio-caption { position: absolute; z-index: 2; display: flex; gap: .25rem 1rem; flex-wrap: wrap; inset: .6rem auto auto .6rem; padding: .42rem .65rem; background: #100d15c9; border-left: 2px solid #aa7e51; font-size: .85rem; pointer-events: none; }
+.studio-caption span { color: #d0bdab; }
+.studio-controls { overflow-y: auto; min-height: 0; scrollbar-color: #97734c #221922; padding: .65rem .8rem; border-left: 1px solid #72593e; background: #251d25; font-size: .84rem; }
+.studio-entries { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .32rem .55rem; margin-bottom: .72rem; }
+.studio-entries select { min-width: 0; min-height: 2rem; }
+.studio-range { display: grid; grid-template-columns: 1fr auto; gap: 0 .4rem; align-items: center; padding: .12rem 0; }
+.studio-range output { color: #ecc583; font-variant-numeric: tabular-nums; }
+.studio-range input { grid-column: 1 / -1; height: 1.45rem; width: 100%; margin: 0; }
+.studio-actions { grid-column: 1 / -1; display: flex; gap: .35rem .85rem; flex-wrap: wrap; align-items: center; padding: .35rem .8rem; border-top: 1px solid #72593e; background: #1f1921; font-size: .86rem; }
+.studio-actions label { display: inline-flex; align-items: center; gap: .2rem; min-height: 2rem; }
+.studio-actions button, .studio-entries select { color: inherit; font: inherit; border-radius: .2rem; border: 1px solid #826447; background: #2f242b; padding: .32rem .52rem; }
+.studio-actions button { min-height: 2.1rem; cursor: pointer; }
+#studio-play { background: #612e37; border-color: #bf8b54; }
+#studio-status { color: #dbc397; }
+@media (max-height: 430px) {
+  .studio-header { padding-block: .12rem; }
+  .studio-controls { padding-block: .35rem; }
+}

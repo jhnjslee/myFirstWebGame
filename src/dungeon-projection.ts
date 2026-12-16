@@ -1,4 +1,5 @@
-import type { FieldPoint } from './game/dungeon/expedition-state';
+import { vfxPartyScreenX } from './dungeon-vfx-settings';
+import type { ExpeditionRun, FieldPoint } from './game/dungeon/expedition-state';
 
 const farFloor = .505;
 const nearFloor = .865;
@@ -13,11 +14,12 @@ export interface DungeonProjection {
   spriteWidth: number;
 }
 
-export function dungeonProjection(width: number, height: number, artWidth: number, artHeight: number): DungeonProjection {
+export function dungeonProjection(width: number, height: number, artWidth: number, artHeight: number,
+  floor?: { far: number; near: number }): DungeonProjection {
   const backdropHeight = Math.max(height, width * artHeight / artWidth);
   const backdropTop = (height - backdropHeight) * backdropAnchorY;
-  const far = clamp(backdropTop + farFloor * backdropHeight, height * .4, height * .57);
-  const near = clamp(backdropTop + nearFloor * backdropHeight, far + height * .2, height * .81);
+  const far = clamp(backdropTop + (floor?.far ?? farFloor) * backdropHeight, height * .4, height * (floor ? .80 : .57));
+  const near = clamp(backdropTop + (floor?.near ?? nearFloor) * backdropHeight, far + height * (floor ? .085 : .20), height * (floor ? .94 : .81));
   const floorHeight = (near - far) / (nearFloor - farFloor);
   const inset = Math.min(24, width * .025);
   return {
@@ -27,6 +29,23 @@ export function dungeonProjection(width: number, height: number, artWidth: numbe
     height: floorHeight,
     spriteWidth: Math.min(width, height * 16 / 9),
   };
+}
+
+export function zoomDungeonProjection(projection: DungeonProjection, scale: number): DungeonProjection {
+  return {
+    left: projection.left + projection.width * vfxPartyScreenX * (1 - scale),
+    top: projection.top + projection.height * nearFloor * (1 - scale),
+    width: projection.width * scale,
+    height: projection.height * scale,
+    spriteWidth: projection.spriteWidth * scale,
+  };
+}
+
+export function followDungeonParty(points: readonly FieldPoint[], camera: number, projection: DungeonProjection, viewportWidth: number) {
+  if (!points.length) return camera;
+  const center = points.reduce((sum, point) => sum + point.x, 0) / points.length;
+  const worldXAt = (screenRatio: number) => (viewportWidth * screenRatio - projection.left) / projection.width;
+  return clamp(camera, center - worldXAt(.35), center - worldXAt(.30));
 }
 
 export function projectDungeonPoint(point: FieldPoint, projection: DungeonProjection): FieldPoint {
@@ -42,5 +61,14 @@ export function setDungeonProjection(arena: HTMLElement, projection: DungeonProj
     'world-left': projection.left, 'world-top': projection.top, 'world-width': projection.width,
     'world-height': projection.height, 'sprite-width': projection.spriteWidth,
   })) arena.style.setProperty(`--${key}`, `${value}px`);
+  arena.style.setProperty('--map-zoom-origin', `${projection.top + projection.height * nearFloor}px`);
   arena.style.setProperty('--backdrop-anchor-y', `${backdropAnchorY * 100}%`);
+}
+
+// Spread only the preparation preview, retaining the simulated left-to-right order.
+export function stagingX(run: ExpeditionRun, unit: ExpeditionRun['party'][number]) {
+  if (run.phase !== 'launch' && run.phase !== 'prepare') return unit.x;
+  const start = Math.min(...run.party.map(other => other.x));
+  const rank = run.party.filter(other => other.x < unit.x || other.x === unit.x && other.slot < unit.slot).length;
+  return start + rank * .085;
 }

@@ -10,6 +10,9 @@ export type ExpeditionPhase = 'launch' | 'prepare' | 'fighting' | 'between-waves
 export type Condition = 'burn' | 'poison' | 'slow' | 'stun' | 'weak' | 'inspired';
 export interface Status { until: number; power: number; next: number; stacks: number }
 export interface ExpeditionUnit extends FieldPoint {
+  velocity: FieldPoint;
+  facing: 'left' | 'right';
+  targetSlot?: number;
   slot: number;
   hp: number;
   maxHp: number;
@@ -30,9 +33,9 @@ export interface ExpeditionHero extends ExpeditionUnit {
 export interface ExpeditionEnemy extends ExpeditionUnit {
   kind: EnemyId;
   stats: EnemyStats;
-  facing: 'left' | 'right';
   nextAttack: number;
   attackCount: number;
+  phaseGuardUntil?: number;
 }
 export interface Projectile extends FieldPoint {
   id: number;
@@ -59,13 +62,15 @@ export interface Summon extends FieldPoint {
 }
 export interface SceneEffect {
   id: number;
-  kind: 'slash' | 'projectile' | 'field' | 'chain' | 'boss' | 'drop';
+  kind: 'slash' | 'muzzle' | 'round' | 'impact' | 'blast' | 'burst' | 'chain' | 'guard' | 'restore' | 'rally' | 'boss';
   from: FieldPoint;
   to: FieldPoint;
   radius: number;
+  started: number;
   until: number;
   element?: Element;
-  crew?: CrewId;
+  poison?: boolean;
+  weapon?: ResolvedSkill['weapon'];
 }
 export interface CombatEvent {
   side: 'party' | 'enemy';
@@ -76,12 +81,21 @@ export interface CombatEvent {
   blocked?: number;
   defeated?: boolean;
   periodic?: boolean;
+  poison?: boolean;
+  heavy?: boolean;
+  from?: FieldPoint;
   critical?: boolean;
   skill?: ResolvedSkill;
   skillSlot?: number;
   motion?: 'attack' | 'cast';
   element?: Element;
 }
+export interface VoyageStats {
+  seen: EnemyId[];
+  kills: Partial<Record<EnemyId, number>>;
+  casts: Partial<Record<CrewId, number>>;
+}
+
 export interface ExpeditionRun {
   phase: ExpeditionPhase;
   roster: (CrewId | null)[];
@@ -96,17 +110,24 @@ export interface ExpeditionRun {
   effects: SceneEffect[];
   events: CombatEvent[];
   room: number;
+  stats: VoyageStats;
   wave: number;
   tick: number;
   combatTicks: number;
   gold: number;
   serial: number;
+  visualSerial: number;
   defeated: number;
   queue: Spawn[];
   spawned: number;
   spawnAt: number;
+  quietSince: number;
+  waveStarted: number;
+  patrolX: number;
   waveStartX: number;
   reward: CardId[];
+  rewardPicks: number;
+  rewardRevealed: number[];
   offers: CardId[];
 }
 

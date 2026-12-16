@@ -1,0 +1,141 @@
+{
+  "hideControlled": true,
+  "actors": [
+    {
+      "id": "swordsman",
+      "crew": "captain",
+      "label": "해적 검사",
+      "activity": "허수아비 검술 훈련",
+      "floor": 1,
+      "position": {
+        "x": 533,
+        "y": 566
+      },
+      "height": 100,
+      "depth": 30,
+      "flip": false,
+      "visible": true,
+      "opacity": 1,
+      "contact": "feet",
+      "feet": {
+        "x": 0.43,
+        "y": 0.99
+      },
+      "seat": {
+        "x": 0.5,
+        "y": 0.76
+      },
+      "shadow": {
+        "x": 0,
+        "y": 0
+      },
+      "radius": 32,
+      "image": "/assets/characters/lobby/swordsman_activity.png",
+      "frames": 1,
+      "fps": 0,
+      "loop": true
+    },
+    {
+      "id": "druid",
+      "crew": "wanderer",
+      "label": "소환 드루이드",
+      "activity": "지도 및 항해 경로 연구",
+      "floor": 3,
+      "position": {
+        "x": 363,
+        "y": 286
+      },
+      "height": 84,
+      "depth": 30,
+      "flip": false,
+      "visible": true,
+      "opacity": 1,
+      "contact": "feet",
+      "feet": {
+        "x": 0.53,
+        "y": 0.97
+      },
+      "seat": {
+        "x": 0.5,
+        "y": 0.76
+      },
+      "shadow": {
+        "x": 0,
+        "y": 0
+      },
+      "radius": 32,
+      "image": "/assets/characters/lobby/druid_activity.png",
+      "frames": 1,
+      "fps": 0,
+      "loop": true
+    },
+    {
+      "id": "captain",
+      "crew": "giant",
+      "label": "거인 선장",
+      "activity": "앉아서 휴식",
+      "floor": 3,
+      "position": {
+        "x": 755,
+        "y": 287
+      },
+      "height": 83,
+      "depth": 30,
+      "flip": false,
+      "visible": true,
+      "opacity": 1,
+      "contact": "feet",
+      "feet": {
+        "x": 0.46,
+        "y": 0.98
+      },
+      "seat": {
+        "x": 0.5,
+        "y": 0.76
+      },
+      "shadow": {
+        "x": 0,
+        "y": 0
+      },
+      "radius": 32,
+      "image": "/assets/characters/lobby/captain_activity.png",
+      "frames": 1,
+      "fps": 0,
+      "loop": true
+    },
+    {
+      "id": "bard",
+      "crew": "diva",
+      "label": "음유시인",
+      "activity": "앉아서 악기 연주",
+      "floor": 1,
+      "position": {
+        "x": 1104,
+        "y": 574
+      },
+      "height": 85,
+      "depth": 30,
+      "flip": false,
+      "visible": true,
+      "opacity": 1,
+      "contact": "feet",
+      "feet": {
+        "x": 0.49,
+        "y": 0.98
+      },
+      "seat": {
+        "x": 0.5,
+        "y": 0.76
+      },
+      "shadow": {
+        "x": 0,
+        "y": 0
+      },
+      "radius": 32,
+      "image": "/assets/characters/lobby/bard_activity.png",
+      "frames": 1,
+      "fps": 0,
+      "loop": true
+    }
+  ]
+}

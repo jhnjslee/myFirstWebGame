@@ -1,0 +1,62 @@
+[
+  {
+    "id": "01_ocean",
+    "image": "/assets/backgrounds/lobby/layers/01_ocean.png",
+    "enabled": true,
+    "depth": 0,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "opacity": 1
+  },
+  {
+    "id": "02_ship_interior",
+    "image": "/assets/backgrounds/lobby/layers/02_ship_interior.png",
+    "enabled": true,
+    "depth": 20,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "opacity": 1
+  },
+  {
+    "id": "03_balcony",
+    "image": "/assets/backgrounds/lobby/layers/03_balcony.png",
+    "enabled": false,
+    "depth": 25,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "opacity": 1
+  },
+  {
+    "id": "04_stairs_left",
+    "image": "/assets/backgrounds/lobby/layers/04_stairs_left.png",
+    "enabled": true,
+    "depth": 25,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "opacity": 1
+  },
+  {
+    "id": "05_stairs_upper",
+    "image": "/assets/backgrounds/lobby/layers/05_stairs_upper.png",
+    "enabled": true,
+    "depth": 25,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "opacity": 1
+  },
+  {
+    "id": "06_foreground",
+    "image": "/assets/backgrounds/lobby/layers/06_foreground.png",
+    "enabled": true,
+    "depth": 60,
+    "x": 0,
+    "y": 0,
+    "scale": 1,
+    "opacity": 1
+  }
+]

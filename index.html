@@ -36,13 +36,18 @@
           </span>
           <span class="title-touch touch-hint" aria-hidden="true">화면을 탭해 시작</span>
         </button>
-        <button type="button" id="title-sound" class="secondary title-sound">음악 재생</button>
+        <button type="button" id="title-sound" class="secondary title-sound" aria-pressed="false">음악 재생</button>
       </section>
 
       <section id="home" class="ship-home" aria-label="붉은장미해적단 갑판" data-screen="home" hidden>
-        <canvas id="ship-deck" width="1672" height="941" tabindex="0" aria-describedby="ship-guide" aria-label="갑판에서 선장 이동"></canvas>
-        <p id="ship-guide" class="visually-hidden">방향키, WASD 또는 끌기로 이동합니다. 시설 표식을 선택하면 그곳까지 걸어갑니다. 도착하면 표식을 다시 선택하거나 E 또는 스페이스바로 들어갑니다.</p>
-        <div id="ship-stations" class="ship-stations" role="group" aria-label="갑판의 시설"></div>
+
+        <div class="ship-stage">
+          <img id="ship-backdrop" src="/src/assets/godot/backgrounds/lobby/pirate_ship_lobby.png" width="1671" height="941" alt="" draggable="false" />
+          <canvas id="ship-deck" width="1280" height="720" tabindex="0" aria-describedby="ship-guide" aria-label="갑판에서 고양이 이동"></canvas>
+          <div id="ship-stations" class="ship-stations" role="group" aria-label="갑판의 시설"></div>
+          <p id="ship-interaction" class="ship-interaction" hidden></p>
+        </div>
+        <p id="ship-guide" class="visually-hidden">방향키, WASD, 바닥을 누르거나 끌어서 이동합니다. 시설 이름표를 선택하면 그곳까지 걸어가 메뉴를 엽니다. 직접 이동했다면 가까운 곳에서 E 또는 스페이스바로 들어갑니다.</p>
         <canvas id="ship-minimap" width="196" height="112" role="img" aria-label="갑판 미니맵. 흰 점은 선장, 금색 표식은 시설을 나타냅니다."></canvas>
         <button type="button" class="deck-back" data-page="title" aria-label="타이틀로" aria-keyshortcuts="Escape">‹</button>
       </section>
@@ -75,11 +80,9 @@
       <section id="settings" class="menu-page" aria-labelledby="settings-title" data-screen="settings" hidden>
         <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
         <div class="settings-list" data-menu-entry>
-          <label class="setting" data-menu-row>
-            <span><strong>언어</strong></span>
-            <select id="setting-language"><option value="ko" lang="ko">한국어</option><option value="en" lang="en">English</option></select>
-          </label>
-          <label class="setting" data-menu-row><span><strong>전체 소리</strong><small>배경음악과 전투 효과음을 켜거나 끕니다.</small></span><input id="setting-sound" type="checkbox" /></label>
+          <label class="setting" data-menu-row><strong>언어</strong><select id="setting-language"><option value="ko">한국어</option><option value="en">English</option></select></label>
+          <label class="setting" data-menu-row><strong>배경음악 재생</strong><input id="setting-bgm-enabled" type="checkbox" autocomplete="off" /></label>
+          <label class="setting" data-menu-row><span><strong>효과음</strong><small>조작과 전투 효과음을 켜거나 끕니다.</small></span><input id="setting-sound" type="checkbox" /></label>
           <div class="setting" data-menu-row>
             <span><label for="setting-bgm-volume"><strong>배경음악 음량</strong></label></span>
             <span class="volume-control">
@@ -133,6 +136,7 @@
         </div>
       </section>
 
+      <section id="expedition-hub" class="expedition-hub" aria-labelledby="voy-title" data-screen="expedition-hub" hidden></section>
       <section id="dungeon" class="dungeon-screen" aria-labelledby="dungeon-title" data-screen="dungeon" hidden></section>
 
       <section id="game" class="game" aria-label="생존 전투" data-screen="game" hidden>

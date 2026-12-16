@@ -29,7 +29,7 @@ const rules = order.map((id) => {
     letter-spacing: var(${prefix}-spacing) !important;
     line-height: var(${prefix}-leading) !important;
     color: var(--pirate-type-color-${roles[id].color}, var(${prefix}-color)) !important;
-    text-shadow: var(--${prefix}-shadow) !important;
+    text-shadow: var(${prefix}-shadow) !important;
     -webkit-text-stroke: var(${prefix}-outline) #150e0d !important;
     paint-order: stroke fill;
     font-synthesis: none;
@@ -84,8 +84,8 @@ export function createTypographyPreview() {
       const spec = roles[id];
       const weight = nearestGalmuriWeight(settings.weights[spec.group] || spec.weight);
       return { weight, scale: settings.scale * settings.roles[id].size / spec.size, spacing: settings.roles[id].spacing,
-        color: settings.colors[spec.color], shadow: settings.shadow ? settings.shadowStrength : 0,
-        outline: settings.outline ? settings.outlineWidth : 0 };
+        color: settings.colors[spec.color], shadow: settings.shadow && spec.group === 'title' ? settings.shadowStrength : 0,
+        outline: 0 };
     };
     setTypographyPreview(settings.enabled ? { caption: canvas('caption'), stage: canvas('stage') } : undefined);
   }

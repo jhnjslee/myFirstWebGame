@@ -35,7 +35,7 @@ export async function initializeTypography() {
   try {
     const loaded = await Promise.race([fontLoads, timeout]);
     publishFontStatus(loaded);
-    if (!loaded) void fontLoads.then((lateLoad) => { if (lateLoad) publishFontStatus(true); });
+    if (!loaded) void fontLoads.then((lateLoad) => { if (lateLoad) publishFontStatus(true); }).catch(() => publishFontStatus(false));
     return loaded;
   } catch {
     publishFontStatus(false);

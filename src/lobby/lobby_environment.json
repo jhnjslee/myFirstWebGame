@@ -1,0 +1,88 @@
+{
+  "windows": [
+    {
+      "id": "navigation-windows",
+      "points": [
+        {
+          "x": 102,
+          "y": 70
+        },
+        {
+          "x": 506,
+          "y": 70
+        },
+        {
+          "x": 506,
+          "y": 243
+        },
+        {
+          "x": 102,
+          "y": 243
+        }
+      ]
+    },
+    {
+      "id": "training-window",
+      "points": [
+        {
+          "x": 515,
+          "y": 418
+        },
+        {
+          "x": 595,
+          "y": 418
+        },
+        {
+          "x": 595,
+          "y": 488
+        },
+        {
+          "x": 515,
+          "y": 488
+        }
+      ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "window-test",
+      "label": "창문 가림 테스트",
+      "enabled": false,
+      "image": "",
+      "points": [
+        {
+          "x": 73,
+          "y": 162
+        },
+        {
+          "x": 534,
+          "y": 175
+        }
+      ],
+      "height": 22,
+      "speed": 80,
+      "interval": 2,
+      "frames": 1,
+      "firstFrame": 0,
+      "fps": 0,
+      "depth": 10
+    },
+    {
+      "id": "ancient-dragon-whale",
+      "label": "비행 고래",
+      "enabled": true,
+      "image": "/assets/backgrounds/lobby/environment/ancient_dragon_whale.webp",
+      "points": [
+        { "x": 23, "y": 221 },
+        { "x": 589, "y": 105 }
+      ],
+      "height": 65,
+      "speed": 28.8882,
+      "interval": 5,
+      "frames": 21,
+      "firstFrame": 1,
+      "fps": 8,
+      "depth": 10
+    }
+  ]
+}

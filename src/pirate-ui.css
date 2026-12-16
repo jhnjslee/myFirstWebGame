@@ -43,7 +43,7 @@
 #pages :is(.exp-context, .exp-utility, .exp-dialog) > header { background: none; border: 0; }
 #pages .exp-utility-footer { background: #411e14b0; }
 #pages .voy-confirm { padding: clamp(.35rem, 1vw, .75rem); }
-#pages .voy-chamber { background: #422719 url('./assets/arrival/chart-room.webp') center / cover; }
+#pages .voy-chamber { background: var(--deck-shade), var(--deck-wood) center / cover; }
 #pages .voy-trade { background: none; }
 #pages .voy-route { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 #pages .voy-route > .voy-side { display: contents; }
@@ -325,3 +325,101 @@ input.pirate-toggle:checked,
   #pages input[type='checkbox'] { transform: none; filter: none; }
   .pirate-slider::before, .pirate-slider::after { display: none; }
 }
+
+#pages .voy-confirm {
+  width: min(92vw, 25rem); height: fit-content; max-height: 92dvh;
+  margin: auto; text-align: center; overflow: auto;
+}
+#pages .voy-confirm > h2 { margin-inline: auto; }
+#pages .voy-confirm .voy-inline-actions { display: grid; grid-template-columns: 1fr 1fr; }
+#pages .voy-hud nav { min-width: 0; overflow-x: auto; scrollbar-width: thin; padding: 3px; }
+#pages .voy-hud button { flex: none; min-height: 36px; white-space: nowrap; }
+#pages .voy-hud nav [aria-pressed=true] { filter: brightness(1.3); }
+#pages .voy-monster img { filter: none; image-rendering: pixelated; width: 100%; height: 42px; }
+#pages .voy-monster { grid-template-columns: 36px minmax(0,1fr) auto; }
+#pages .voy-monsters { grid-template-columns: repeat(auto-fit,minmax(min(100%, 12rem),1fr)); }
+#pages .voy-route-detail .voy-monster { background: #773b1510; }
+#pages .voy-route-detail .voy-monster strong { color: var(--type-color-paperTitle); }
+#pages .exp-combination-labels { display: grid; grid-template-columns: repeat(3,1fr); text-align: center; margin-bottom: 5px; }
+#pages .exp-combination-labels strong { color: var(--type-color-active); }
+#pages .exp-build-columns, #pages .exp-recruits { background: #190d09a6; }
+#pages :is(.exp-slot,.voy-slot) { min-width: 0; padding: 4px; border: 1px solid #a57a50; border-radius: 4px; background: #241916; }
+#pages :is(.exp-slot[data-build-slot^=link],.voy-slot[data-raid^=slot-link]) { background: #192630; border-color: #627885; }
+#pages :is(.exp-result,.voy-combo):enabled { border-color: #f4ce73; background: #562719; }
+#pages :is(.exp-slot,.voy-slot,.exp-recruits button,.raid-game-card)[aria-pressed=true] { outline: 2px solid #f4ce73; outline-offset: -2px; }
+#pages .exp-slot span, #pages .exp-card-gallery strong { overflow-wrap: anywhere; max-width: 100%; }
+#pages .exp-card-gallery { grid-template-columns: repeat(auto-fit,minmax(min(100%,88px),1fr)); }
+#pages .exp-card-gallery .raid-game-card { height: auto; min-width: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  #pages .exp-card-gallery button:is(:hover,:focus-visible,:active) { translate: 0 -3px; filter: brightness(1.23); }
+  #pages :is(.exp-context,.voy-body,.voy-confirm[open]) { animation: show-pirate-panel .14s ease-out; }
+  @keyframes show-pirate-panel { from { opacity: .45; translate: 0 4px; } }
+}
+@media (max-width: 1000px), (max-height: 480px) {
+  #pages .voy-hud nav .raid-pixel, #pages .exp-progress #dungeon-route { display: none; }
+  #pages .voy-hud nav button { padding-inline: 10px; }
+  #pages .exp-hud { grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto auto; gap: 0 6px; }
+  #pages .exp-title { grid-area: 1/1; }
+  #pages .exp-title small { display: none; }
+  #pages .exp-progress { grid-area: 2/1; justify-content: start; }
+  #pages .exp-hud-tools { grid-area: 1/2/3/3; flex-wrap: wrap; max-width: 48vw; }
+  #pages .expedition-shell { --hud: 64px; }
+  #pages .exp-context[data-layout=build] { right: var(--right); width: auto; }
+  #pages .exp-crew-header { flex-wrap: wrap; }
+  #pages .exp-crew-header .exp-stats { display: none; }
+}
+
+#pages .exp-roster { grid-template-columns: minmax(0,1fr); max-height: calc(100% - var(--hud) - var(--top) - var(--bottom) - var(--gutter)); overflow: auto; }
+#pages .exp-hp-text { white-space: nowrap; }
+#pages .exp-roster-copy meter { min-width: 0; }
+#pages .exp-card-gallery { grid-template-columns: repeat(auto-fill,minmax(min(100%,92px),1fr)); }
+@media (max-height: 480px), (max-width: 800px) {
+  #pages .expedition-shell { --rail: clamp(110px,18vw,152px); }
+  #pages .exp-sailor { min-width: 0; position: relative; }
+  #pages .exp-roster .exp-roster-face { min-height: 0; gap: 3px; padding: 1px 3px; }
+  #pages .exp-roster-face img { width: 25px; }
+  #pages .exp-sailor .exp-roster-copy { gap: 0; }
+  #pages .exp-roster-copy :is(small,strong,.exp-hp-text) { font-size: var(--type-caption-compact) !important; line-height: 1.2 !important; }
+  #pages .exp-unit-status { max-width: 100%; line-height: 1.25 !important; }
+  #pages .exp-cooldowns { padding: 0; height: 16px; }
+  #pages .exp-sailor:has(.exp-roster-face) { display: grid; grid-template-columns: auto 1fr; gap: 2px; }
+  #pages .exp-roster-face { grid-column: 1/-1; }
+  #pages .exp-cooldowns { grid-row: 2; grid-column: 1; }
+  #pages .exp-unit-status:not(:empty) { grid-row: 2; grid-column: 2; }
+  #pages .exp-crew-edit button { padding-inline: 5px; }
+  #pages .exp-hud-tools { gap: 3px; }
+  #pages .exp-hud-tools .exp-chip { flex: none; }
+  #pages .exp-hud-tools .exp-icon { min-width: 32px; min-height: 32px; }
+}
+@media (max-width: 700px) {
+  #pages .exp-hud-tools { display: grid; grid-template-columns: auto auto auto; }
+  #pages .exp-hud-tools .exp-icon { justify-self: end; }
+  #pages .exp-hud-tools .exp-chip .raid-pixel { display: none; }
+  #pages .exp-title .raid-pixel { display: none; }
+  #pages .exp-hud .exp-title h1 { font-size: var(--type-section-compact) !important; }
+}
+
+#pages .voy-confirm p { word-break: keep-all; text-wrap: balance; }
+#pages :is(.exp-settings,.voy-settings) > a { color: var(--type-color-paperEmphasis); }
+#pages :is(.exp-settings,.voy-settings,.voy-route-detail,.voy-vault-detail,.voy-trade-detail) :is(button,.raid-game-card) {
+  --pirate-type-color-active: var(--type-color-active);
+  --pirate-type-color-heading: var(--type-color-heading);
+  --pirate-type-color-caption: var(--type-color-caption);
+}
+#pages .facility-guide { min-width: max-content; justify-content: center; }
+#pages .facility-guide span:last-child { white-space: nowrap; }
+@media (max-height: 380px) {
+  #pages .exp-roster { gap: 2px; }
+  #pages .exp-roster .exp-roster-face { padding-block: 0; min-height: 0; }
+  #pages .exp-roster .exp-roster-face meter { height: 3px; }
+  #pages .exp-roster .exp-cooldowns .raid-skill-icon { height: 15px; width: 15px; }
+  #pages .exp-unit-status { max-height: 16px; overflow: auto; }
+  #pages .exp-hud-tools .exp-chip { padding-inline: 4px; }
+}
+
+#pages .exp-utility[data-panel=reward] {
+  height: fit-content; bottom: auto;
+  max-height: calc(100% - var(--hud) - var(--top) - var(--gutter) - var(--bottom) - 3.25rem);
+}
+#pages .exp-pick-title h3 { word-break: keep-all; overflow-wrap: anywhere; }
+#pages .exp-pick-title button { flex: none; }

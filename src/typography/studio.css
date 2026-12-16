@@ -1,3 +1,4 @@
+body:is([data-page=dungeon],[data-page=expedition-hub]) #typography-studio .type-launch { display: none; }
 #typography-studio {
   position: fixed;
   z-index: 1000;

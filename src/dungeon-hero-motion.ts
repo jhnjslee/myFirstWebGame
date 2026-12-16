@@ -1,7 +1,9 @@
+import { spriteSheetFrame } from './dungeon-vfx';
 import type { SceneHero } from './dungeon-arena';
 import { heroAnimation, heroBodyPixels, heroFrame, paintHero, warmHeroArt, type HeroMotion } from './dungeon-hero-art';
 import type { CrewId } from './game/dungeon/chapter';
 import type { CombatEvent, ExpeditionRun, ExpeditionHero } from './game/dungeon/expedition-state';
+import { chapterClip, drawChapterSprite, frameAt, warmChapterActor } from './dungeon-chapter-sprites';
 
 interface Clip { motion: HeroMotion; duration: number }
 interface Actor {
@@ -10,10 +12,17 @@ interface Actor {
   canvas: HTMLCanvasElement;
   clips: Clip[];
   elapsed: number;
+  stride: number;
+  lastX?: number;
+  lastY?: number;
   painted: string;
 }
 
-export function heroMotions(fighter: ExpeditionHero, phase: ExpeditionRun['phase'], combatRoom: boolean, events: CombatEvent[]): HeroMotion[] {
+const swordMotion: Record<HeroMotion, string> = {
+  idle: 'idle', attack: 'slash1', cast: 'dash', defend: 'combat', hit: 'hurt', down: 'down', victory: 'combat',
+};
+
+export function heroMotions(fighter: ExpeditionHero, phase: ExpeditionRun['phase'], combatRoom: boolean, events: readonly CombatEvent[]): HeroMotion[] {
   if (!fighter.hp) return ['down'];
   const victorious = combatRoom && (phase === 'between-waves' || phase === 'won-room' || phase === 'cleared');
   if (phase !== 'fighting' && !victorious) return ['idle'];
@@ -82,8 +91,29 @@ export function createHeroAnimator() {
     const animation = heroAnimation(actor.crew, motion);
     const fallbackHit = motion === 'hit' && animation.substitutesIdle;
     const frame = reducedMotion.matches && (motion === 'idle' || fallbackHit) ? 0
-      : Math.min(animation.frames - 1, Math.floor(time / duration * animation.frames));
+      : spriteSheetFrame(time, duration, animation.frames);
     const flash = fallbackHit && showEffects && time / duration < .52;
+    if (actor.crew === 'captain') {
+      const walking = actor.node.dataset.walking === 'true';
+      const key = walking && (motion === 'idle' || motion === 'victory') ? 'walk' : swordMotion[motion];
+      const sheet = chapterClip('swordsman', key);
+      if (sheet) {
+        const cell = frameAt(sheet, reducedMotion.matches && sheet.motion.loop ? 0
+          : walking && key === 'walk' ? actor.stride : time / duration * sheet.cells.length / sheet.motion.fps);
+        const rendered = key + ':' + cell.cell;
+        if (actor.painted !== rendered) {
+          const ctx = actor.canvas.getContext('2d')!;
+          ctx.setTransform(2, 0, 0, 2, 0, 0);
+          ctx.clearRect(0, 0, heroFrame.width, heroFrame.height);
+          drawChapterSprite(ctx, sheet, cell, heroFrame.x, heroFrame.y, .65);
+          actor.node.dataset.motion = key;
+          actor.node.dataset.frame = String(cell.cell);
+          actor.node.dataset.spriteSource = 'swordsman';
+          actor.painted = rendered;
+        }
+        return;
+      }
+    }
     const key = `${motion}:${frame}:${flash}`;
     if (actor.painted === key) return;
     actor.node.dataset.motion = motion;
@@ -96,14 +126,14 @@ export function createHeroAnimator() {
     const elapsed = paused ? 0 : last ? Math.min(64, time - last) : 0;
     last = time;
     for (const actor of actors.values()) {
-      actor.elapsed += elapsed;
+      if (time >= Number(actor.node.dataset.hitStopUntil ?? 0)) actor.elapsed += elapsed;
       renderActor(actor);
     }
     request = actors.size && !paused ? requestAnimationFrame(frame) : 0;
   }
 
   return {
-    update(container: HTMLElement, run: ExpeditionRun, heroes: SceneHero[], budget: number, freeze: boolean, effects: boolean) {
+    update(container: HTMLElement, run: ExpeditionRun, heroes: SceneHero[], budget: number, freeze: boolean, effects: boolean, events = run.events) {
       if (arena !== container || current !== run) {
         this.clear();
         arena = container;
@@ -114,27 +144,37 @@ export function createHeroAnimator() {
         actor.node.remove();
         actors.delete(crew);
       }
-      for (const { crew, slot, position, walking } of heroes) {
+      for (const { crew, slot, position, walking, facing } of heroes) {
         let actor = actors.get(crew);
         if (!actor) {
           warmHeroArt(crew);
+          if (crew === 'captain') void warmChapterActor('swordsman');
           container.insertAdjacentHTML('beforeend', `<div class="dungeon-unit" data-side="party" data-crew="${crew}"><canvas class="dungeon-hero-canvas" style="${frameStyle}"
             width="${heroFrame.width * 2}" height="${heroFrame.height * 2}"></canvas></div>`);
           const node = container.lastElementChild as HTMLElement;
-          actor = { crew, node, canvas: node.querySelector('canvas')!, clips: timeline(crew, ['idle'], budget), elapsed: 0, painted: '' };
+          actor = { crew, node, canvas: node.querySelector('canvas')!, clips: timeline(crew, ['idle'], budget), elapsed: 0, stride: 0, painted: '' };
           actors.set(crew, actor);
           snapshot = '';
         }
+        const hero = run.party.find(unit => unit.crew === crew)!;
+        if (walking && !freeze) {
+          const distance = Math.hypot(hero.x - (actor.lastX ?? hero.x), hero.y - (actor.lastY ?? hero.y));
+          actor.stride += Math.min(distance, .04) / .1;
+          if (run.phase !== 'fighting') actor.stride = actor.elapsed / 1000;
+        }
+        actor.lastX = hero.x;
+        actor.lastY = hero.y;
         actor.node.style.cssText = position;
         actor.node.dataset.slot = String(slot);
         actor.node.dataset.walking = String(walking);
+        actor.node.dataset.facing = facing;
       }
       const state = `${run.phase}:${run.tick}`;
       if (state !== snapshot) {
         snapshot = state;
         for (const fighter of run.party) {
           const actor = actors.get(fighter.crew)!;
-          const actions = heroMotions(fighter, run.phase, run.combatTicks > 0, run.events);
+          const actions = heroMotions(fighter, run.phase, run.combatTicks > 0, events);
           const samePose = ['idle', 'down', 'victory'].includes(actions[0])
             && actions.length === 1 && actor.clips.length === 1 && actor.clips[0].motion === actions[0];
           const idleStep = run.phase === 'fighting' && actions[0] === 'idle' && actor.clips.length > 0;
@@ -157,8 +197,8 @@ export function createHeroAnimator() {
       const dx = from.x - to.x, dy = from.y - to.y;
       const animation = actor.canvas.animate([
         { translate: `${dx}px ${dy - Math.max(120, innerHeight * .52)}px`, opacity: 0 },
-        { translate: `${dx}px ${dy}px`, opacity: 1, offset: .64, scale: '1 .94' },
-        { translate: `${dx * .52}px ${dy * .52 - 7}px`, scale: '1.03 1', offset: .78 },
+        { translate: `${dx * .25}px ${dy * .25 - 15}px`, opacity: 1, offset: .64 },
+        { translate: '0 0', offset: .86 },
         { translate: '0 0', scale: '1' },
       ], { duration: 410, easing: 'cubic-bezier(.44,.09,.72,1)' });
       void animation.finished.then(() => { if (actor.node.isConnected) landed(); }, () => {});

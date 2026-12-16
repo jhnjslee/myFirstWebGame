@@ -75,13 +75,13 @@ export function normalizeGrowth(value: unknown) {
   return result;
 }
 
-const growthKey = 'crimson-rose-crew.expedition-growth.v1';
+export const expeditionGrowthKey = 'crimson-rose-crew.expedition-growth.v1';
 let memory = freshGrowth();
 export function readExpeditionGrowth() {
-  try { return normalizeGrowth(JSON.parse(localStorage.getItem(growthKey) ?? 'null') ?? memory); }
+  try { return normalizeGrowth(JSON.parse(localStorage.getItem(expeditionGrowthKey) ?? 'null') ?? memory); }
   catch { return normalizeGrowth(memory); }
 }
 export function writeExpeditionGrowth(record: ExpeditionGrowth) {
   memory = normalizeGrowth(record);
-  try { localStorage.setItem(growthKey, JSON.stringify(memory)); } catch { /* The current session retains its growth. */ }
+  try { localStorage.setItem(expeditionGrowthKey, JSON.stringify(memory)); } catch { /* The current session retains its growth. */ }
 }

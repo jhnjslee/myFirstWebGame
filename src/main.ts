@@ -1,7 +1,12 @@
 import './style.css';
+import { initializeTypography } from './typography/runtime';
+void initializeTypography();
+if (import.meta.env.DEV) void import('./typography/studio').then(m => m.mountTypographyStudio());
 import { mountLandscapeHint } from './landscape-hint';
 import { showBattleMap } from './battle-map';
 import { mountDungeon } from './dungeon-ui';
+import { mountExpeditionLobby, syncHubStationNotices } from './expedition-lobby';
+import type { Destination } from './game/ship';
 import { equipmentResultMarkup, equipmentSetsMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
 import { createDirectionGuide, edgeGuideSize, projectGuide } from './facility-guide';
 import { captainFrameSize, playCaptainRoar } from './game/captain-art';
@@ -25,10 +30,6 @@ import { mountShip } from './ship-ui';
 import { mountPirateUi, syncPirateSlider } from './pirate-ui';
 import { typographyLabel } from './typography';
 import { mountGameLanguage } from './typography/language';
-import { initializeTypography } from './typography/runtime';
-
-void initializeTypography();
-if (import.meta.env.DEV) void import('./typography/studio').then(({ mountTypographyStudio }) => mountTypographyStudio());
 mountPirateUi(document.querySelector<HTMLElement>('#pages')!);
 
 const screens = [...document.querySelectorAll<HTMLElement>('[data-screen]')];
@@ -51,10 +52,12 @@ const equipmentStatus = document.querySelector<HTMLElement>('#equipment-status')
 const languageSetting = document.querySelector<HTMLSelectElement>('#setting-language')!;
 const applyGameLanguage = mountGameLanguage(document.body);
 const soundSetting = document.querySelector<HTMLInputElement>('#setting-sound')!;
+const bgmSetting = document.querySelector<HTMLInputElement>('#setting-bgm-enabled')!;
 const bgmVolumeSetting = document.querySelector<HTMLInputElement>('#setting-bgm-volume')!;
 const bgmVolumeValue = document.querySelector<HTMLElement>('#bgm-volume-value')!;
 const musicPlayer = document.querySelector<HTMLAudioElement>('#game-bgm')!;
 const music = createBackgroundMusic(musicPlayer);
+let bgmEnabled = false;
 const titleSoundButton = document.querySelector<HTMLButtonElement>('#title-sound')!;
 const effectsSetting = document.querySelector<HTMLInputElement>('#setting-effects')!;
 const endingTitle = document.querySelector<HTMLElement>('#ending-title')!;
@@ -125,14 +128,32 @@ let pointerAim: Point | undefined;
 const keys = new Set<string>();
 const dungeon = mountDungeon(document.querySelector<HTMLElement>('#dungeon')!, {
   sync: () => syncMusic(),
+  exit: () => showPage('home'),
   sound: () => pendingSound?.value ?? profile.settings.sound,
   volume: () => pendingBgmVolume?.value ?? profile.settings.bgmVolume,
   setSound,
+  bgmEnabled: () => bgmEnabled,
+  setBgmEnabled,
   previewVolume: previewBgmVolume,
   saveVolume: saveBgmVolume,
 });
-const ship = mountShip(shipCanvas, document.querySelector<HTMLElement>('#ship-stations')!, document.querySelector<HTMLCanvasElement>('#ship-minimap')!,
-  inputVector, (destination) => {
+let expeditionLaunch: 'new' | 'resume' = 'resume';
+const expeditionLobby = mountExpeditionLobby(document.querySelector<HTMLElement>('#expedition-hub')!, {
+  launch(mode) { expeditionLaunch = mode; showPage('dungeon'); },
+  classic: openShipDestination,
+  sound: () => pendingSound?.value ?? profile.settings.sound,
+  volume: () => pendingBgmVolume?.value ?? profile.settings.bgmVolume,
+  setSound,
+  bgmEnabled: () => bgmEnabled,
+  setBgmEnabled,
+  previewVolume: previewBgmVolume,
+  saveVolume: saveBgmVolume,
+});
+const shipStations = document.querySelector<HTMLElement>('#ship-stations')!;
+const ship = mountShip(shipCanvas, shipStations, document.querySelector<HTMLCanvasElement>('#ship-minimap')!, inputVector,
+  (destination) => { expeditionLobby.open(destination); showPage('expedition-hub'); });
+
+function openShipDestination(destination: Destination) {
   if (destination === 'practice' || destination === 'stages') {
     practiceMode = destination === 'practice';
     if (!practiceMode && !stageUnlocked(selectedStage, readProfile().clearedStages)) selectedStage = survivalStages[0];
@@ -140,7 +161,7 @@ const ship = mountShip(shipCanvas, document.querySelector<HTMLElement>('#ship-st
   } else {
     showPage(destination);
   }
-});
+}
 
 equipmentSlot.innerHTML = equipmentSlots.map((slot) => `<option value="${slot.id}">${slot.label}</option>`).join('');
 
@@ -156,6 +177,7 @@ function showPage(next: string, returning = false) {
   const previous = page;
   if (previous === 'home' && next !== 'home') ship.hide();
   if (previous === 'dungeon' && next !== 'dungeon') dungeon.hide();
+  if (previous === 'expedition-hub' && next !== 'expedition-hub') expeditionLobby.hide();
   const keyboard = document.activeElement?.matches(':focus-visible');
   page = next;
   document.body.dataset.page = next;
@@ -169,15 +191,16 @@ function showPage(next: string, returning = false) {
     clearInput();
   }
   if (next === 'lobby') startError.hidden = true;
-  if (next === 'dungeon') dungeon.show();
+  if (next === 'dungeon') dungeon.show(expeditionLaunch);
   if (next === 'shop') shopStatus.textContent = '';
   if (next === 'equipment') equipmentStatus.textContent = '';
-  if (previous === 'title' && next === 'home' && profile.settings.sound) music.connect(enableSound());
+  if (previous === 'title' && next === 'home' && profile.settings.sound) enableSound();
   refreshProfile();
   window.scrollTo(0, 0);
   if (next === 'home') {
     practiceMode = false;
     ship.show();
+    syncHubStationNotices(shipStations);
     shipCanvas.focus({ preventScroll: true });
     return;
   }
@@ -301,8 +324,8 @@ function refreshProfile() {
 
 const battleMusicPhases = new Set<Run['phase']>(['loading', 'playing', 'level-up', 'treasure', 'map']);
 
-function syncMusic(sound = profile.settings.sound) {
-  const audible = sound && !document.hidden;
+function syncMusic() {
+  const audible = bgmEnabled && !document.hidden;
   if (page === 'game') {
     const combat = run;
     const changedRun = musicRun !== combat;
@@ -317,7 +340,7 @@ function syncMusic(sound = profile.settings.sound) {
     const cue = dungeon.music();
     return music.update(cue.track, audible && !cue.paused);
   }
-  music.update(page === 'ending' ? undefined : page === 'home' ? 'deck' : 'menu', audible);
+  music.update(page === 'ending' ? undefined : (page === 'home' || page === 'expedition-hub') ? 'deck' : 'menu', audible);
 }
 
 function showEnding(stage: Stage) {
@@ -782,16 +805,20 @@ function setSound(sound: boolean) {
     };
     void updateProfile((current) => ({ ...current, settings: { ...current.settings, sound } })).then(settle, settle);
   }
-  if (sound) music.connect(enableSound());
-  syncMusic(sound);
+  if (sound) enableSound();
 }
 
-for (const event of ['play', 'pause']) {
-  musicPlayer.addEventListener(event, () => {
-    titleSoundButton.textContent = musicPlayer.paused ? '음악 재생' : '소리 끄기';
-  });
+function setBgmEnabled(enabled: boolean) {
+  bgmEnabled = enabled;
+  bgmSetting.checked = enabled;
+  titleSoundButton.textContent = enabled ? '음악 끄기' : '음악 재생';
+  titleSoundButton.setAttribute('aria-pressed', String(enabled));
+  if (enabled) music.connect(enableSound());
+  syncMusic();
 }
-titleSoundButton.addEventListener('click', () => setSound(musicPlayer.paused));
+
+titleSoundButton.addEventListener('click', () => setBgmEnabled(!bgmEnabled));
+bgmSetting.addEventListener('change', () => setBgmEnabled(bgmSetting.checked));
 soundSetting.addEventListener('change', () => {
   setSound(soundSetting.checked);
 });
@@ -894,6 +921,7 @@ window.addEventListener('keydown', (event) => {
     const screen = screens.find((entry) => entry.dataset.screen === page);
     if (!screen) return;
     if (page === 'dungeon' && dungeon.handleKey(event)) return;
+    if (page === 'expedition-hub' && expeditionLobby.key(event)) return;
     if (event.code === 'Escape' && !event.repeat) {
       const back = screen.querySelector<HTMLButtonElement>('[data-menu-back]');
       if (back) {

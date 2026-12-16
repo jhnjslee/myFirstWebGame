@@ -10,12 +10,16 @@ const vite = await createServer({
 after(() => vite.close());
 const path = '/src/game/dungeon/';
 const { createExpedition, setCrew, equipExpeditionCard, reinforceExpeditionCard, readyExpedition,
-  enterExpeditionRoom, nextExpeditionWave, tickExpedition, claimExpeditionCard, buyExpeditionCard,
-  drawExpeditionCard, advanceExpedition, growCrew } = await vite.ssrLoadModule(path + 'expedition.ts');
+  enterExpeditionRoom, nextExpeditionWave, tickExpedition, expeditionStep, isBossWave, claimExpeditionCard, buyExpeditionCard,
+  drawExpeditionCard, advanceExpedition, growCrew, roomWaves } = await vite.ssrLoadModule(path + 'expedition.ts');
 const { resolveSkill, buildWithCard, cardOptions, spareCards } = await vite.ssrLoadModule(path + 'expedition-build.ts');
 const { freshGrowth, normalizeGrowth, freePoints } = await vite.ssrLoadModule(path + 'expedition-growth.ts');
-const { fieldDistance } = await vite.ssrLoadModule(path + 'expedition-combat.ts');
-const { dungeonProjection, projectDungeonPoint } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
+const { fieldDistance, harborCaptainPhase, simulateExpeditionStep } = await vite.ssrLoadModule(path + 'expedition-combat.ts');
+const { chapterScenes } = await vite.ssrLoadModule('/src/dungeon-scenes.ts');
+const { chapterActors, sheetCells } = await vite.ssrLoadModule('/src/dungeon-chapter-sprites.ts');
+const { stagingX, dungeonProjection, followDungeonParty, projectDungeonPoint, zoomDungeonProjection } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
+
+const { spawnOrder } = await vite.ssrLoadModule(path + 'waves.ts');
 
 const constant = () => .42;
 function seed(value = 319) {
@@ -153,12 +157,37 @@ test('parties advance and enemies approach through different depths before attac
     assert.equal(next.skill.repeats, 2);
     if (lastCast >= 0) {
       second = true;
-      assert.ok(state.tick - lastCast >= Math.round(next.skill.cooldown / .05));
+      assert.ok(state.tick - lastCast >= Math.round(next.skill.cooldown / expeditionStep));
     }
     lastCast = state.tick;
   });
   assert.ok(second);
-  assert.equal(run.phase, 'won-room');
+  assert.equal(run.phase, 'between-waves');
+});
+
+test('entrance reinforcements sustain a minute of combat and spread attacks through the field', () => {
+  for (const run of [createExpedition(), fullCrew()]) {
+    const random = seed(157);
+    readyExpedition(run);
+    enterExpeditionRoom(run, random);
+    const contacts = [];
+    let pressure = 0;
+    fight(run, random, (state) => {
+      for (const event of state.events) {
+        if (event.kind !== 'damage') continue;
+        if (event.side === 'enemy' && event.point) contacts.push(event.point);
+        if (event.side === 'party') pressure += (event.amount ?? 0) + (event.blocked ?? 0);
+      }
+    });
+    assert.equal(run.phase, 'between-waves');
+    assert.ok(run.combatTicks * expeditionStep >= 60);
+    assert.ok(run.combatTicks * expeditionStep < 90);
+    assert.ok(run.defeated >= 20);
+    assert.ok(run.stats.seen.includes('rifle') && run.stats.seen.includes('heavy'));
+    assert.ok(pressure >= 10, 'the defending party takes damage or consumes protection');
+    assert.ok(Math.max(...contacts.map(({ x }) => x)) - Math.min(...contacts.map(({ x }) => x)) >= 5);
+    assert.ok(Math.max(...contacts.map(({ y }) => y)) - Math.min(...contacts.map(({ y }) => y)) >= .19);
+  }
 });
 
 test('viewport scaling cannot change logical movement, combat, or reward rolls', () => {
@@ -177,20 +206,27 @@ test('viewport scaling cannot change logical movement, combat, or reward rolls',
   assert.deepEqual(resized, base);
 });
 
-test('room rewards are mandatory, shops spend gold once, and rest permits reviving crew', () => {
+test('the castle gate reward must be claimed and shops spend gold once', () => {
   const run = fullCrew();
   readyExpedition(run);
+  run.room = 2;
   enterExpeditionRoom(run);
-  fight(run);
-  assert.equal(run.reward.length, 3);
+  for (let wave = 0; wave < 3; wave++) {
+    fight(run);
+    if (wave < 2) assert.equal(nextExpeditionWave(run), true);
+  }
+  assert.equal(run.reward.length, 6);
+  assert.equal(run.rewardPicks, 1);
   assert.equal(advanceExpedition(run), false);
   const reward = run.reward[0];
   const initial = run.inventory.copies[reward] ?? 0;
-  assert.equal(claimExpeditionCard(run, reward), true);
-  assert.equal(claimExpeditionCard(run, reward), false);
+  assert.equal(claimExpeditionCard(run, 0), reward);
+  assert.equal(claimExpeditionCard(run, 0), undefined);
+  assert.equal(claimExpeditionCard(run, 1), undefined);
   assert.equal(run.inventory.copies[reward], initial + 1);
   const offer = run.offers[0];
   assert.equal(buyExpeditionCard(run, offer), false);
+  run.gold = 5;
   assert.ok(drawExpeditionCard(run, constant));
   assert.equal(drawExpeditionCard(run, constant), undefined);
   run.gold = 7;
@@ -198,12 +234,8 @@ test('room rewards are mandatory, shops spend gold once, and rest permits revivi
   assert.equal(buyExpeditionCard(run, offer), false);
   assert.equal(run.gold, 0);
   assert.equal(advanceExpedition(run), true);
-  assert.equal(run.room, 1);
+  assert.equal(run.room, 3);
   assert.equal(run.phase, 'prepare');
-  run.room = 4;
-  run.party[1].hp = 0;
-  enterExpeditionRoom(run);
-  assert.ok(run.party[1].hp > 0);
 });
 
 test('campaign can clear all seven rooms, reset wave cooldowns, and persist earned growth', () => {
@@ -211,24 +243,54 @@ test('campaign can clear all seven rooms, reset wave cooldowns, and persist earn
   const random = seed(58);
   readyExpedition(run);
   let waves = 0;
+  const phases = new Set();
   for (let stage = 0; stage < 7; stage++) {
     assert.equal(enterExpeditionRoom(run, random), true);
     while (run.phase === 'fighting') {
-      fight(run, random);
+      fight(run, random, state => {
+        for (const enemy of state.enemies) if (enemy.kind === 'jailer') phases.add(harborCaptainPhase(enemy));
+      });
       waves++;
       assert.notEqual(run.phase, 'defeat', `defeat in room ${run.room + 1} wave ${run.wave + 1}`);
       if (run.phase === 'between-waves') assert.equal(nextExpeditionWave(run), true);
     }
-    if (run.reward.length) assert.equal(claimExpeditionCard(run, run.reward[0]), true);
+    if (run.reward.length) {
+      const count = isBossWave(run.room, run.wave) ? 3 : 1;
+      assert.equal(run.reward.length, 6);
+      assert.equal(run.rewardPicks, count);
+      for (let card = 0; card < count; card++) {
+        assert.equal(advanceExpedition(run), false);
+        assert.equal(claimExpeditionCard(run, card), run.reward[card]);
+        assert.equal(claimExpeditionCard(run, card), undefined);
+      }
+    }
     assert.equal(advanceExpedition(run), true);
   }
-  assert.ok(waves >= 14);
+  assert.equal(waves, 21);
+  assert.deepEqual([...phases], [1, 2]);
+  assert.equal(run.stats.kills.jailer, 1);
   assert.equal(run.phase, 'cleared');
   assert.ok(freePoints(run.growth.captain) > 0);
   const restarted = createExpedition(normalizeGrowth(run.growth));
   assert.equal(restarted.growth.captain.xp, run.growth.captain.xp);
   assert.equal(restarted.room, 0);
   assert.equal(restarted.gold, 0);
+});
+
+test('the seven scene assets and boss waves align and sprite cells can grow or span rows', () => {
+  assert.equal(chapterScenes.length, 7);
+  assert.ok(chapterScenes.every(({ backdrop }) => typeof backdrop.url === 'string' && backdrop.width === 2172 && backdrop.height === 724));
+  for (let stage = 0; stage < 7; stage++) assert.equal(roomWaves(stage).length, 3);
+  assert.equal(isBossWave(3, 2), true);
+  assert.equal(isBossWave(6, 1), false);
+  assert.equal(isBossWave(6, 2), true);
+  assert.equal(harborCaptainPhase({ kind: 'jailer', hp: 159, maxHp: 315 }), 1);
+  assert.equal(harborCaptainPhase({ kind: 'jailer', hp: 157, maxHp: 315 }), 2);
+  const motion = chapterActors.swordsman.clips.idle;
+  assert.equal(sheetCells(24 * 96, 96, motion).length, 24);
+  assert.deepEqual(sheetCells(384, 192, { ...motion, columns: 4, rows: 2, first: 3, count: 3 }),
+    [{ x: 288, y: 0, cell: 3 }, { x: 0, y: 96, cell: 4 }, { x: 96, y: 96, cell: 5 }]);
+  assert.deepEqual(sheetCells(385, 96, motion), []);
 });
 
 test('defeat ends the simulation and starts a clean next run', () => {
@@ -241,4 +303,46 @@ test('defeat ends the simulation and starts a clean next run', () => {
   assert.equal(tickExpedition(run, constant), 'defeat');
   assert.equal(run.tick, prior);
   assert.equal(createExpedition().phase, 'launch');
+});
+
+test('wave density schedules groups by pack, preserves bosses, and can advance a quiet wave', () => {
+  const wave = { interval: 1, cap: 3, density: { frequency: 2, population: 2, packSize: 2, maxQuietSeconds: .1 },
+    patrols: [{ seconds: 3, groups: [{ kind: 'recruit', count: 2 }, { kind: 'jailer', count: 1 }] }] };
+  const queue = spawnOrder(wave, 1);
+  assert.deepEqual(queue.map(({ pack, afterSeconds }) => [pack, afterSeconds]), [[0, 3], [0, 3], [1, 4], [1, 4], [2, 5]]);
+  assert.equal(queue.filter(({ kind }) => kind === 'jailer').length, 1);
+  const run = createExpedition();
+  run.queue = queue;
+  simulateExpeditionStep(run, wave, constant);
+  assert.equal(run.spawned, 0);
+  simulateExpeditionStep(run, wave, constant);
+  assert.equal(run.spawned, 2);
+  assert.equal(run.enemies.length, 2);
+  simulateExpeditionStep(run, wave, constant);
+  assert.equal(run.spawned, 2);
+});
+
+test('letterbox-free landscape camera anchors the party while keeping its floor point on zoom', () => {
+  const party = [{ x: 3.2, y: .702 }, { x: 3.35, y: .815 }];
+  for (const [width, height] of [[1280, 720], [844, 390], [568, 320]]) {
+    const scene = chapterScenes[0];
+    const plain = dungeonProjection(width, height, scene.backdrop.width, scene.backdrop.height, scene.floor);
+    const zoomed = zoomDungeonProjection(plain, 1.25);
+    const camera = followDungeonParty(party, 0, zoomed, width);
+    const center = projectDungeonPoint({ x: (party[0].x + party[1].x) / 2 - camera, y: .865 }, zoomed);
+    assert.ok(center.x >= width * .30 - .01 && center.x <= width * .35 + .01);
+    assert.ok(Math.abs(center.y - projectDungeonPoint({ x: 0, y: .865 }, plain).y) < .01);
+    assert.deepEqual(party, [{ x: 3.2, y: .702 }, { x: 3.35, y: .815 }]);
+  }
+});
+
+test('crew preview separates feet without changing world coordinates or attack positions', () => {
+  const run = fullCrew();
+  const before = structuredClone(run.party);
+  const feet = run.party.map(hero => stagingX(run, hero)).sort((a,b) => a-b);
+  assert.ok(feet.slice(1).every((x, i) => x - feet[i] > .08));
+  assert.deepEqual(run.party, before);
+  readyExpedition(run);
+  enterExpeditionRoom(run, constant);
+  for (const hero of run.party) assert.equal(stagingX(run, hero), hero.x);
 });

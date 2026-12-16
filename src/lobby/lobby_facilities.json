@@ -1,0 +1,121 @@
+[
+  {
+    "destination": "stages",
+    "label": "항해실",
+    "action": "원정 선택과 생존 항해",
+    "icon": "☸",
+    "station": {
+      "x": 309,
+      "y": 291
+    },
+    "click": {
+      "x": 310,
+      "y": 260
+    },
+    "width": 96,
+    "height": 40,
+    "radius": 38
+  },
+  {
+    "destination": "settings",
+    "label": "선장실",
+    "action": "원정과 공통 설정",
+    "icon": "♛",
+    "station": {
+      "x": 671,
+      "y": 298
+    },
+    "click": {
+      "x": 673,
+      "y": 258
+    },
+    "width": 96,
+    "height": 36,
+    "radius": 46
+  },
+  {
+    "destination": "credits",
+    "label": "항해일지",
+    "action": "도감과 항해 기록",
+    "icon": "▤",
+    "station": {
+      "x": 1150,
+      "y": 288
+    },
+    "click": {
+      "x": 1164,
+      "y": 257
+    },
+    "width": 96,
+    "height": 36,
+    "radius": 50
+  },
+  {
+    "destination": "equipment",
+    "label": "무기고",
+    "action": "선원실과 카드 보물창고",
+    "icon": "⚔",
+    "station": {
+      "x": 335,
+      "y": 583
+    },
+    "click": {
+      "x": 335,
+      "y": 550
+    },
+    "width": 96,
+    "height": 36,
+    "radius": 49
+  },
+  {
+    "destination": "practice",
+    "label": "훈련실",
+    "action": "선원 성장과 생존 연습",
+    "icon": "◎",
+    "station": {
+      "x": 599,
+      "y": 581
+    },
+    "click": {
+      "x": 600,
+      "y": 560
+    },
+    "width": 96,
+    "height": 36,
+    "radius": 38
+  },
+  {
+    "destination": "dungeon",
+    "label": "원소연구실",
+    "action": "원정 출항과 이어하기",
+    "icon": "◇",
+    "station": {
+      "x": 739,
+      "y": 582
+    },
+    "click": {
+      "x": 736,
+      "y": 552
+    },
+    "width": 96,
+    "height": 36,
+    "radius": 38
+  },
+  {
+    "destination": "shop",
+    "label": "선술집",
+    "action": "원정 교역소와 생존 상점",
+    "icon": "♜",
+    "station": {
+      "x": 1003,
+      "y": 583
+    },
+    "click": {
+      "x": 1005,
+      "y": 558
+    },
+    "width": 96,
+    "height": 36,
+    "radius": 38
+  }
+]

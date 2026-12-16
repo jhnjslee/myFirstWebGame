@@ -26,6 +26,7 @@ test('a saved typography profile round-trips and bounds untrusted JSON fields', 
 });
 
 test('Galmuri resolves weights to the bundled regular and bold faces', () => {
+  assert.equal(normalizeSettings({ weights: { title: 600 } }).weights.title, 0);
   assert.equal(nearestGalmuriWeight(400), 400);
   assert.equal(nearestGalmuriWeight(600), 700);
   assert.equal(nearestGalmuriWeight(900), 700);

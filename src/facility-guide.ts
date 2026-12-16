@@ -4,12 +4,21 @@ import type { Point } from './game/stages';
 export type GuideEdge = 'top' | 'right' | 'bottom' | 'left';
 export const edgeGuideSize = { width: 118, height: 48 };
 
-export function createFacilityGuide(name: string, action: string, select: () => void) {
+export function createFacilityGuide(name: string, action: string, icon: string, select: () => void) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.setAttribute('aria-label', `${name} · ${action}`);
+  button.className = 'facility-guide';
+  button.setAttribute('aria-label', name + ' · ' + action);
   button.addEventListener('click', select);
-  return { button, ...createGuide(button, name) };
+
+  const symbol = document.createElement('span');
+  symbol.className = 'facility-guide-icon';
+  symbol.setAttribute('aria-hidden', 'true');
+  symbol.textContent = icon;
+  const label = document.createElement('span');
+  label.textContent = name;
+  button.append(symbol, label);
+  return button;
 }
 
 export function createDirectionGuide(name: string) {
