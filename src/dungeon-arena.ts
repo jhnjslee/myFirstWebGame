@@ -80,6 +80,7 @@ export function enemyArtUrl(id: EnemyId) {
 export function dungeonFieldMarkup(scene: DungeonScene) {
   return `<div class="raid-stage"><div id="dungeon-arena" class="dungeon-arena" role="region" aria-label="던전 전장"
     style="--shadow-width:${scene.shadow.width};--shadow-height:${scene.shadow.height}">
+    <div id="dungeon-lights" class="dungeon-layer" aria-hidden="true"></div>
     <div id="dungeon-backdrop" class="dungeon-layer" aria-hidden="true"></div>
     <div id="dungeon-shadows" class="dungeon-layer" aria-hidden="true"></div>
     <div id="dungeon-units" class="dungeon-layer" aria-hidden="true"><div id="dungeon-enemies" class="dungeon-enemy-actors"></div></div>

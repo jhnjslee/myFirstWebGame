@@ -1,0 +1,105 @@
+.cinema-track, .cinema-section { position: absolute; left: 0; }
+.cinema-section {
+  inset: 0; width: 100%; background-size: 100% 100%; image-rendering: pixelated;
+}
+#dungeon-arena[data-follow=true] .cinema-track { transition: transform var(--stride-time) linear; }
+.cinema-section :is(i,b), #dungeon-lights i {
+  position: absolute; translate: -50% -50%; pointer-events: none;
+  background: radial-gradient(ellipse, currentColor, transparent 70%);
+}
+.cinema-section i { width: 13%; aspect-ratio: 1; color: #ff7b1938; }
+.cinema-section b { width: 8%; height: 6%; color: #ffa04b24; }
+[data-ambient=off] .cinema-section :is(i,b) { display: none; }
+[data-ambient=full] .cinema-section i { animation: prison-torch 1.87s infinite alternate; }
+[data-ambient=full] .cinema-section i::after {
+  content: ''; position: absolute; top: 47%; left: 50%; width: 2px; height: 2px; background: #ffd784;
+  box-shadow: 5px -9px #ffd58899, -4px 3px #ff955d; animation: prison-ember 2.3s infinite linear;
+  animation-delay: inherit;
+}
+@keyframes prison-torch { 0%, 68% { opacity: .56 } 32%, 100% { opacity: 1 } 48% { opacity: .81 } }
+@keyframes prison-ember { from { opacity: 0 } 28% { opacity: .86 } to { translate: 8px -45px; opacity: 0 } }
+#dungeon-lights { display: none; }
+#pages #dungeon[data-theme=prison] {
+  --ink: #101829f2;
+  --rim: #556480;
+  --ivory: #f3ebd8;
+  --brass: #e8c486;
+  & #dungeon-lights { display: block; z-index: 3; }
+  & #dungeon-lights i { aspect-ratio: 1.5; translate: -50% -69%; }
+  & #dungeon-backdrop::after {
+    background: linear-gradient(180deg,#21396438,transparent 54%,#1625481a 80%,#090f21aa);
+  }
+  & .cinema-intro {
+    position: absolute; z-index: 3; top: 21%; left: 50%; translate: -50% 0; pointer-events: none;
+    padding: .4em 2em; color: var(--ivory); font-size: clamp(18px,3vw,32px);
+    background: linear-gradient(90deg,transparent,#0b1425dc 22% 78%,transparent); letter-spacing: 1px;
+  }
+  & :is(.exp-context,.exp-dialog,.exp-utility,.exp-result-note,.exp-settings) {
+    background: var(--ink); border: 1px solid var(--rim); border-radius: 3px;
+    box-shadow: 0 5px 16px #060a1870; padding: 5px; color: var(--ivory);
+    --pirate-text-ink: var(--ivory);
+  }
+  & :is(.exp-dialog,.exp-utility) > header h2 { border: 0; background: none; padding-inline: .45rem; }
+  & :is(.exp-context,.exp-dialog,.exp-utility) > header { border-bottom: 1px solid #47536a; }
+  & :is(.exp-build-columns,.exp-recruits,.exp-utility-footer,.exp-settings) { background: #0c1424aa; }
+  & .exp-settings label { color: var(--ivory); }
+  & .exp-settings a { color: var(--brass); }
+  & .exp-growth-info .raid-primary { border: 1px solid var(--brass); }
+  & .exp-crew-edit button, & .exp-pick-title button { min-height: 32px; }
+  & .exp-hud { background: #091223de; border-color: #7488a44a; text-shadow: none; }
+  & :is(.exp-icon,.exp-roster button,.exp-recruits button,.exp-slot,.exp-crew-edit button,.exp-pick-title button,
+          .exp-actions button,.exp-utility-footer button,.exp-settings button,.exp-roster-face,.exp-reward-back) {
+    border: 1px solid #455673; border-radius: 3px; background: #152238e8; box-shadow: none;
+    color: var(--ivory); --pirate-text-ink: var(--ivory);
+  }
+  & button[data-raid^=close-] .exp-x { display: block; }
+  & .exp-slot[data-build-slot^=link] { background: #182f3c; }
+  & :is(.exp-result:enabled,.raid-primary,.exp-roster button[aria-pressed=true]) {
+    background: #3b3040; border-color: var(--brass); color: var(--brass);
+    box-shadow: inset 3px 0 var(--brass); --pirate-text-ink: var(--brass);
+  }
+  & .raid-primary { padding: .45em 1.1em; }
+  & .exp-card-gallery { display: flex; flex-wrap: wrap; gap: 8px 0; padding: 8px 4px; }
+  & .exp-card-gallery .raid-game-card { flex: 0 0 min(100%,100px); position: relative; }
+  & .exp-card-gallery .raid-game-card + .raid-game-card { margin-left: -6px; }
+  & .exp-card-gallery button:is(:hover,:focus-visible,:active) { z-index: 1; outline: 1px solid var(--brass); }
+  & button:enabled:is(:hover,:focus-visible) { border-color: var(--brass); }
+  & .exp-sailor[data-danger=true] meter::-webkit-meter-optimum-value { background: #dc635b; }
+  & .exp-sailor[data-danger=true] .exp-hp-text { color: #ff9788; }
+  & .exp-actions:empty { display: none; }
+  &[data-phase=fighting] {
+    & .exp-roster {
+      top: auto; bottom: max(2px,env(safe-area-inset-bottom)); left: 50%; translate: -50% 0;
+      display: flex; width: fit-content; max-width: calc(100% - var(--left) - var(--right));
+      overflow: visible; gap: 4px;
+    }
+    & .exp-sailor {
+      position: relative; display: grid; align-items: center; grid-template-columns: minmax(0,1fr) auto;
+      width: min(23vw,270px); padding: 2px 5px; background: #091326ed; border-top: 1px solid #596d87;
+    }
+    & .exp-roster-face { grid-area: 1/1; min-height: 0; padding: 0; border: 0; background: none; }
+    & .exp-roster-face img { width: clamp(22px,5vh,44px); }
+    & .exp-roster-copy { gap: 0; grid-template-columns: minmax(0,1fr); }
+    & .exp-roster-copy :is(strong,.exp-hp-text) { font-size: var(--type-caption-compact) !important; line-height: 1.25 !important; }
+    & .exp-hp-text { grid-column: 1/-1; }
+    & .exp-unit-status:not(:empty) { position: absolute; bottom: 100%; left: 0; padding: 1px 6px; background: #0b1629da; }
+    & .exp-cooldowns { grid-area: 1/2; padding: 0; gap: 1px; }
+    & .exp-cooldowns .raid-skill-icon { width: clamp(14px,2.6vw,27px); height: auto; aspect-ratio: 1; }
+    & .exp-actions { bottom: calc(var(--bottom) + 52px); }
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #dungeon[data-theme=prison] .exp-utility[data-panel=reward] { animation: prison-reward .36s ease-out; }
+  @keyframes prison-reward { from { opacity: 0; translate: 0 10px; } }
+}
+
+#dungeon[data-theme=prison] .dungeon-wave-enemy .exp-guard-sprite {
+  /* The guard is drawn at y=101 on a 104px canvas. */
+  bottom: calc(var(--sprite-size) * -1.15 * 3 / 104);
+}
+#dungeon[data-theme=prison] .exp-settings { --pirate-paper-ink: var(--ivory); }
+#dungeon[data-theme=prison] .cinema-section [hidden] { display: none; }
+#dungeon[data-theme=prison] .exp-context[data-layout=crew] { max-width: calc(100% - var(--left) - var(--rail) - var(--gutter) - var(--right)); }
+@media (max-width: 680px) {
+  #pages #dungeon[data-theme=prison][data-phase=fighting] .exp-sailor:has([data-skill-slot]:nth-child(3)) img { display: none; }
+}

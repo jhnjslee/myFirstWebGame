@@ -346,3 +346,29 @@ test('crew preview separates feet without changing world coordinates or attack p
   enterExpeditionRoom(run, constant);
   for (const hero of run.party) assert.equal(stagingX(run, hero), hero.x);
 });
+
+test('prison floor follows the same projected distance after multiple tile crossings', async () => {
+  const { corridorLayout } = await vite.ssrLoadModule('/src/dungeon-cinematic.ts');
+  const { dungeonProjection, zoomDungeonProjection } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
+  for (const [w,h] of [[1280,720],[1280,800],[780,360],[800,360],[568,320]]) {
+    for (const zoom of [.8,1,1.25]) {
+      const p = zoomDungeonProjection(dungeonProjection(w,h,2172,724,{far:.749,near:.883}), zoom);
+      const at = camera => corridorLayout(w,h,3,Math.max(zoom,1),p.top+p.height*.865,(camera+.36)*p.width);
+      for (const camera of [-.45,0,.8,3,10]) {
+        const a = at(camera), b = at(camera+.05);
+        assert.ok(Math.abs(b.offset-a.offset+.05*p.width)<1e-8);
+        assert.ok(a.first*a.span+a.offset<=0 && (a.first+2)*a.span+a.offset>=w);
+        assert.ok(a.top<=0 && a.top+a.height>=h);
+      }
+    }
+  }
+});
+
+test('only the prison opts into the cinematic corridor and captain clips match existing actions', async () => {
+  const { chapterScenes } = await vite.ssrLoadModule('/src/dungeon-scenes.ts');
+  const { swordStrike } = await vite.ssrLoadModule('/src/dungeon-hero-motion.ts');
+  const { chapterActors } = await vite.ssrLoadModule('/src/dungeon-chapter-sprites.ts');
+  assert.deepEqual(chapterScenes.filter(s=>s.cinema).map(s=>s.cinema.theme), ['prison']);
+  assert.equal(new Set(['slash','cleave','rise','lunge'].map(swordStrike)).size,4);
+  for (const base of ['slash','cleave','rise','lunge','shot']) assert.ok(chapterActors.swordsman.clips[swordStrike(base)]);
+});

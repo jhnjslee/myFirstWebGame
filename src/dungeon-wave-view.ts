@@ -11,6 +11,7 @@ import { expeditionBalance } from './game/dungeon/expedition-balance';
 
 interface EnemyView {
   stride?: number;
+  lastTick?: number;
   node: HTMLElement;
   image: HTMLImageElement;
   sprite: HTMLCanvasElement;
@@ -129,6 +130,7 @@ export function createWaveView() {
         container.append(view.node);
         view.kind = undefined;
         view.stride = 0;
+        view.lastTick = undefined;
         view.attack = view.lastHit = 0;
         view.attackAt = view.hitAt = -Infinity;
         delete view.node.dataset.dead;
@@ -145,14 +147,17 @@ export function createWaveView() {
         view.meter.max = enemy.maxHp;
       }
       const scale = scene.enemySize * actorScale * floorSpriteScale(enemy.y) * (enemy.stats.behavior === 'boss' ? 1.58 : notable ? 1.17 : 1);
+      const distance = view.position && view.lastTick !== undefined && run.tick > view.lastTick
+        ? Math.hypot(enemy.x - view.position.x, enemy.y - view.position.y) : 0;
+      view.lastTick = run.tick;
       view.position = { x: enemy.x, y: enemy.y };
       view.node.style.cssText = `${dungeonPointStyle({ x: enemy.x - camera, y: enemy.y })};--depth:${Math.round(enemy.y * 1000)};--scale:${scale}`;
-      view.node.dataset.slot = String(enemy.slot);
-      view.node.dataset.facing = enemy.facing;
+      if (view.node.dataset.slot !== String(enemy.slot)) view.node.dataset.slot = String(enemy.slot);
+      if (view.node.dataset.facing !== enemy.facing) view.node.dataset.facing = enemy.facing;
       const pace = Math.hypot(enemy.velocity.x, enemy.velocity.y);
-      view.node.dataset.walking = String(pace > .027);
-      if (pace > .027) view.stride = (view.stride ?? 0) + pace * expeditionBalance.step / .08;
-      view.node.dataset.hurt = String(enemy.hitUntil > run.tick);
+      if (view.node.dataset.walking !== String(pace > .027)) view.node.dataset.walking = String(pace > .027);
+      if (pace > .027) view.stride = (view.stride ?? 0) + (scene.cinema ? Math.min(.04, distance) : pace * expeditionBalance.step) / .08;
+      if (view.node.dataset.hurt !== String(enemy.hitUntil > run.tick)) view.node.dataset.hurt = String(enemy.hitUntil > run.tick);
       const now = run.tick * expeditionBalance.step;
       if (view.attack !== enemy.attackCount) { view.attack = enemy.attackCount; view.attackAt = now; }
       if (view.lastHit !== enemy.hitUntil) { view.lastHit = enemy.hitUntil; view.hitAt = now; }
@@ -170,7 +175,8 @@ export function createWaveView() {
       }
       if (enemy.kind === 'jailer') view.label.textContent = `${enemy.stats.name} · ${harborCaptainPhase(enemy)}페이즈`;
       if (view.meter.value !== enemy.hp) view.meter.value = enemy.hp;
-      view.meter.hidden = !notable && (enemy.hp === enemy.maxHp || enemy.hitUntil <= run.tick);
+      const hideMeter = !notable && (enemy.hp === enemy.maxHp || enemy.hitUntil <= run.tick);
+      if (view.meter.hidden !== hideMeter) view.meter.hidden = hideMeter;
       const status = notable ? statusLabels(enemy).join(' · ') : '';
       if (view.status.textContent !== status) view.status.textContent = status;
     }

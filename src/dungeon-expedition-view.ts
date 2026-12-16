@@ -54,7 +54,11 @@ export function updateVitals(root: HTMLElement, run: ExpeditionRun) {
   for (const hero of run.party) {
     const node = root.querySelector<HTMLElement>(`#raid-vital-${hero.crew}`);
     if (!node) continue;
-    node.dataset.down = String(!hero.hp);
+    if (node.dataset.down !== String(!hero.hp)) node.dataset.down = String(!hero.hp);
+    if (root.dataset.theme === 'prison') {
+      const danger = String(hero.hp > 0 && hero.hp <= hero.maxHp * .25);
+      if (node.dataset.danger !== danger) node.dataset.danger = danger;
+    }
     const meter = node.querySelector('meter')!;
     if (meter.value !== hero.hp) {
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches)

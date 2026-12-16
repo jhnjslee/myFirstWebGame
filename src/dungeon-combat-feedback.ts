@@ -189,9 +189,11 @@ export function createCombatFeedback(root: HTMLElement, settings: DungeonFeelSet
       if (event.defeated) sounds.add('fall');
       if (!impact && event.amount) sounds.add('hit');
     }
-    if (force >= .64 && settings.shake && !reduced.matches && vfx.shakePx > 0 && now - lastShake >= 120) {
+    const cinematic = root.dataset.theme === 'prison';
+    const strong = impact || events.some(e => e.heavy && !e.periodic);
+    if ((!cinematic || strong) && force >= .64 && settings.shake && !reduced.matches && vfx.shakePx > 0 && now - lastShake >= (cinematic ? 450 : 120)) {
       lastShake = now;
-      const size = vfx.shakePx * quality() * force;
+      const size = vfx.shakePx * quality() * force * (cinematic ? .6 : 1);
       shake?.cancel();
       shake = animate(arena(), [
         { translate: `${-size}px ${size * .42}px` }, { translate: `${size}px ${-size * .32}px` },

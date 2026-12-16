@@ -1,3 +1,5 @@
+import './dungeon-cinema.css';
+import { paintSkillLights } from './dungeon-cinematic';
 import { preparePirateSliders } from './pirate-ui';
 import { battleLayers, dungeonFieldMarkup, loadDungeonArt } from './dungeon-arena';
 import { boxCenter, createCardEffects } from './dungeon-card-view';
@@ -68,7 +70,9 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   let paused = false;
   let speed = 1;
   let camera = 0;
-  let viewportWidth = 1;
+  let viewportWidth = 1, viewportHeight = 1;
+  let stepOrigin: number | undefined;
+  let dripAt = 0;
   let scrollExtent = 1;
   let diagnostics: ReturnType<typeof import('./dungeon-debug').createDiagnostics> | undefined;
   let frame = 0;
@@ -100,6 +104,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     if (!arena.clientWidth || !arena.clientHeight) return;
     const { width, height } = scene().backdrop;
     viewportWidth = arena.clientWidth;
+    viewportHeight = arena.clientHeight;
     scrollExtent = Math.max(1, arena.clientHeight * width / height - viewportWidth);
     projection = zoomDungeonProjection(dungeonProjection(arena.clientWidth, arena.clientHeight, width, height, scene().floor), vfx.cameraZoom);
     arena.style.setProperty('--map-zoom', String(Math.max(1, vfx.cameraZoom)));
@@ -160,16 +165,42 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     return start - clearance;
   }
 
-  function paintField(combatStep = false, events = run.events) {
+  function paintField(combatStep = false, events = run.events, steps = 1) {
     if (!passage) {
       const target = cameraTarget();
-      if (combat() && combatStep) camera += (target - camera) * (1 - .68 ** speed);
+      if (combat() && combatStep) camera += (target - camera) * (1 - .68 ** (scene().cinema ? steps : speed));
       else if (!combat() || !run.tick) camera = target;
     }
     const arena = member('arena');
     const pan = Math.max(0, Math.min(100, (camera - rallyPoint.x + .35) * projection.width / Math.max(1, vfx.cameraZoom) / scrollExtent * 100));
     const progress = passage ? easePassage(passage.progress) : 0;
-    backdrop.paint(run.room, passage ? pan + (100 - pan) * progress : pan, passage);
+    const cinema = scene().cinema;
+    const torches = backdrop.paint(run.room, passage ? pan + (100 - pan) * progress : pan, passage, {
+      width: viewportWidth, height: viewportHeight, zoom: Math.max(1, vfx.cameraZoom),
+      floorY: projection.top + projection.height * .865, travel: (camera + .36) * projection.width,
+    });
+    if (!cinema && arena.dataset.ambient) {
+      delete arena.dataset.ambient;
+      delete arena.dataset.lights;
+      member('lights').replaceChildren();
+    }
+    if (cinema) {
+      const quality = reduceMotion.matches ? 0 : feel.effects;
+      const flashes = paintSkillLights(member('lights'), run, projection, camera, viewportWidth, quality);
+      arena.dataset.lights = String((quality ? torches : 0) + flashes);
+      arena.dataset.ambient = quality >= 65 ? 'full' : quality ? 'still' : 'off';
+      if (combatStep) {
+        const lead = run.party.find(hero => hero.crew === 'captain' && hero.hp && hero.walking);
+        if (lead && stepOrigin !== undefined && Math.abs(lead.x - stepOrigin) >= .034) {
+          cue('footstep');
+          stepOrigin = lead.x;
+        } else if (!lead || stepOrigin === undefined) stepOrigin = lead?.x;
+        if (run.combatTicks >= dripAt) {
+          cue('drip');
+          dripAt = run.combatTicks + 83 + run.combatTicks % 57;
+        }
+      }
+    }
     arena.style.setProperty('--stride-time', `${stepMs / speed}ms`);
     arena.dataset.selected = selection.crew ?? '';
     arena.dataset.follow = String(combat() && (combatStep || arena.dataset.follow === 'true'));
@@ -204,9 +235,11 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const secondsUntilArrival = wave && run.queue[run.spawned] ? Math.ceil((nextSpawnTick(run, wave) - run.tick) * expeditionStep) : 0;
     const waveStatus = run.spawned > 0 && !run.enemies.length && secondsUntilArrival > 0 ? `증원 ${secondsUntilArrival}초` : `남은 적 ${run.queue.length - run.defeated}`;
     text('wave', combat() ? `${run.wave + 1}/${waves.length} · ${waveStatus}` : waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : `${run.room + 1} / ${rooms.length}`);
-    member('wave-chip').title = waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : room.name;
+    const waveTitle = waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : room.name;
+    const chip = member('wave-chip');
+    if (chip.title !== waveTitle) chip.title = waveTitle;
     const pause = member<HTMLButtonElement>('pause');
-    pause.hidden = member('speed').hidden = !combat();
+    if (pause.hidden !== !combat()) pause.hidden = member('speed').hidden = !combat();
     if (pause.dataset.paused !== String(paused)) {
       pause.dataset.paused = String(paused);
       pause.title = paused ? '계속' : '일시정지';
@@ -281,6 +314,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   }
 
   function paint(reveal = false, persist = true, events = run.events) {
+    root.dataset.theme = scene().cinema?.theme ?? '';
     root.dataset.phase = run.phase;
     member('roster').innerHTML = rosterMarkup(run, selection);
     member('route').innerHTML = routeMarkup(run.room);
@@ -304,17 +338,17 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     elapsed += lastFrame ? Math.min(100, time - lastFrame) * speed : 0;
     lastFrame = time;
     const events: typeof run.events = [];
-    let stepped = false;
+    let stepped = 0;
     while (combat() && elapsed >= stepMs) {
       const phase = tickExpedition(run);
       events.push(...run.events);
-      stepped = true;
+      stepped++;
       elapsed -= stepMs;
       if (phase !== 'fighting') break;
     }
     if (combat()) {
       if (stepped) {
-        paintField(true, events);
+        paintField(true, events, stepped);
         updateVitals(root, run);
         hud();
         syncMusic();
@@ -327,6 +361,13 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     }
     if (events.length) feedback.play(run, events, camera);
     stop();
+    if (scene().cinema && run.phase !== 'defeat' && !reduceMotion.matches && feel.effects) {
+      const banner = document.createElement('div');
+      banner.className = 'cinema-intro';
+      banner.textContent = run.phase === 'won-room' ? '구역 돌파' : '웨이브 완료';
+      root.append(banner);
+      banner.animate([{ opacity: 1 }, { opacity: 0 }], 850).onfinish = () => banner.remove();
+    }
     if (run.phase === 'won-room') {
       writeExpeditionGrowth(run.growth);
       selection.utility = run.rewardPicks ? 'reward' : undefined;
@@ -353,6 +394,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     paused = false;
     feedback.reset();
     if (combat()) camera = cameraTarget();
+    stepOrigin = undefined;
     paint();
     if (combat()) {
       cue('wave');
@@ -418,9 +460,21 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     paused = false;
     speed = 1;
     camera = 0;
+    stepOrigin = undefined;
+    dripAt = run.combatTicks + 43;
+    resizeField();
     dragCard = undefined;
     if (dialog().open) dialog().close();
     paint(false, false);
+    if (scene().cinema && !reduceMotion.matches && feel.effects) {
+      const intro = document.createElement('div');
+      intro.className = 'cinema-intro';
+      intro.textContent = rooms[run.room].name;
+      root.append(intro);
+      intro.animate([{ opacity: 0 }, { opacity: 1, offset: .18 }, { opacity: 1, offset: .64 }, { opacity: 0 }], 1250)
+        .onfinish = () => intro.remove();
+      member('arena').animate([{ opacity: .3 }, { opacity: 1 }], 420);
+    }
     member('title').focus({ preventScroll: true });
   }
 
@@ -429,6 +483,11 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     if (!hero) return;
     const project = (x: number, y: number) => projectDungeonPoint({ x: x - camera, y }, projection);
     const landingX = stagingX(run, hero);
+    if (scene().cinema && !reduceMotion.matches && feel.effects) {
+      member('shadows').querySelector(`[data-crew="${crew}"] .dungeon-foot-shadow`)?.animate([
+        { opacity: .22, scale: '.5' }, { opacity: 1, scale: '1', offset: .86 }, { scale: '1' },
+      ], 410);
+    }
     animator.land(crew, project(run.waveStartX, rallyPoint.y), project(landingX, hero.y), () => {
       const dust = document.createElement('i');
       dust.className = 'exp-dust';

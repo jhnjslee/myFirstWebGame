@@ -7,17 +7,21 @@ export interface DungeonScene {
   heroSize: number;
   enemySize: number;
   shadow: { width: number; height: number };
+  cinema?: { theme: string; lights: readonly (readonly [number, number])[] };
   weather: 'interior' | 'rain';
 }
 
 const files = [
-  ['prison', .745, .895], ['courtyard', .74, .88], ['castle_gate', .75, .91], ['town_square', .73, .90],
+  ['prison', .749, .883], ['courtyard', .74, .88], ['castle_gate', .75, .91], ['town_square', .73, .90],
   ['town_street', .75, .89], ['harbor_entrance', .73, .89], ['harbor', .72, .89],
 ] as const;
 
 export const chapterScenes: readonly DungeonScene[] = files.map(([file, far, near], index) => ({
   backdrop: { url: images[`./assets/godot/backgrounds/chapter_01/stage_0${index + 1}_${file}.png`], width: 2172, height: 724 },
   floor: { far, near },
+  cinema: file === 'prison' ? { theme: 'prison', lights: [
+    [.109,.48], [.283,.395], [.502,.393], [.756,.395], [.805,.25],
+  ] } : undefined,
   heroSize: .082, enemySize: .066, shadow: { width: .71, height: .14 },
   weather: index === 0 ? 'interior' : 'rain',
 }));

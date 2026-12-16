@@ -25,7 +25,7 @@ export function createDiagnostics(root: HTMLElement) {
       ctx.strokeRect(0, y(balance.floor.top), canvas.width, y(balance.floor.bottom) - y(balance.floor.top));
       const rows = [
         `${(1000 * frames / dt).toFixed(1)} FPS · ${(dt / frames).toFixed(1)} ms · camera ${((camera-previous)*1000/dt).toFixed(3)}/s`,
-        `enemy ${run.enemies.length} shot ${run.projectiles.length} fx ${particles} patrol x ${run.patrolX.toFixed(2)}`,
+        `party ${run.party.filter(u => u.hp > 0).length} lights ${root.querySelector<HTMLElement>('#dungeon-arena')?.dataset.lights ?? 0} enemy ${run.enemies.length} shot ${run.projectiles.length} fx ${particles} patrol x ${run.patrolX.toFixed(2)}`,
       ];
       for (const unit of [...run.party, ...run.enemies]) {
         const radius = 'crew' in unit ? balance.rally.separation / 2 : balance.enemy.separation / 2;

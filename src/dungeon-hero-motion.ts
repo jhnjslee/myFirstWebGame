@@ -16,11 +16,26 @@ interface Actor {
   lastX?: number;
   lastY?: number;
   painted: string;
+  running?: boolean;
+  strike?: string;
 }
 
 const swordMotion: Record<HeroMotion, string> = {
   idle: 'idle', attack: 'slash1', cast: 'dash', defend: 'combat', hit: 'hurt', down: 'down', victory: 'combat',
 };
+
+export function swordStrike(base?: NonNullable<CombatEvent['skill']>['base']) {
+  switch (base) {
+    case 'lunge': return 'dash';
+    case 'cleave': return 'slash3';
+    case 'rise':
+    case 'sweep': return 'slash2';
+    case 'shot':
+    case 'aim':
+    case 'closeShot': return 'combat';
+    default: return 'slash1';
+  }
+}
 
 export function heroMotions(fighter: ExpeditionHero, phase: ExpeditionRun['phase'], combatRoom: boolean, events: readonly CombatEvent[]): HeroMotion[] {
   if (!fighter.hp) return ['down'];
@@ -95,11 +110,16 @@ export function createHeroAnimator() {
     const flash = fallbackHit && showEffects && time / duration < .52;
     if (actor.crew === 'captain') {
       const walking = actor.node.dataset.walking === 'true';
-      const key = walking && (motion === 'idle' || motion === 'victory') ? 'walk' : swordMotion[motion];
+      const locomotion = walking && (motion === 'idle' || motion === 'victory');
+      const key = locomotion ? actor.running ? 'run' : 'walk'
+        : actor.strike && (motion === 'attack' || motion === 'cast') ? actor.strike : swordMotion[motion];
       const sheet = chapterClip('swordsman', key);
       if (sheet) {
         const cell = frameAt(sheet, reducedMotion.matches && sheet.motion.loop ? 0
-          : walking && key === 'walk' ? actor.stride : time / duration * sheet.cells.length / sheet.motion.fps);
+          : locomotion ? actor.stride
+          : actor.strike && (motion === 'attack' || motion === 'cast') && sheet.motion.impactFrame !== undefined
+            ? (sheet.motion.impactFrame + time / duration * (sheet.cells.length - sheet.motion.impactFrame)) / sheet.motion.fps
+            : time / duration * sheet.cells.length / sheet.motion.fps);
         const rendered = key + ':' + cell.cell;
         if (actor.painted !== rendered) {
           const ctx = actor.canvas.getContext('2d')!;
@@ -157,6 +177,14 @@ export function createHeroAnimator() {
           snapshot = '';
         }
         const hero = run.party.find(unit => unit.crew === crew)!;
+        if (crew === 'captain') {
+          const prison = container.closest('[data-theme="prison"]');
+          const pace = Math.hypot(hero.velocity.x, hero.velocity.y);
+          actor.running = !!prison && walking && pace > (actor.running ? .111 : .12);
+          const release = events.find(e => e.side === 'party' && e.slot === slot && (e.kind === 'attack' || e.kind === 'skill'));
+          if (!prison) actor.strike = undefined;
+          else if (release) actor.strike = swordStrike(release.skill?.base);
+        }
         if (walking && !freeze) {
           const distance = Math.hypot(hero.x - (actor.lastX ?? hero.x), hero.y - (actor.lastY ?? hero.y));
           actor.stride += Math.min(distance, .04) / .1;
