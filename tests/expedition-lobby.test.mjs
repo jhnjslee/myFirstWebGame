@@ -181,3 +181,29 @@ test('normalization preserves valid older expedition records and rejects corrupt
   assert.equal(normalized.builds.captain.pairs[0].base, null);
   assert.equal(normalized.journal.combinations.length, 0);
 });
+
+test('an obsolete launch cannot resurrect a finished voyage', () => {
+  assert.equal(recordVoyage(freshExpeditionProfile(), 'old', 2, createExpedition()), false);
+});
+
+test('failed storage retains the session until the next successful save', async () => {
+  const { readExpeditionProfile, writeExpeditionProfile } = await load('expedition-profile');
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  let saved = JSON.stringify(freshExpeditionProfile());
+  let full = true;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: () => saved, setItem: (_, value) => { if (full) throw Error('quota'); saved = value; },
+  } });
+  try {
+    const profile = freshExpeditionProfile();
+    profile.seals = 55;
+    assert.equal(writeExpeditionProfile(profile), false);
+    assert.equal(readExpeditionProfile().seals, 55);
+    full = false;
+    assert.equal(writeExpeditionProfile(profile), true);
+    assert.equal(JSON.parse(saved).seals, 55);
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete globalThis.localStorage;
+  }
+});

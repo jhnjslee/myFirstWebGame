@@ -1,8 +1,8 @@
 .growth-map {
   --medal: clamp(1.75rem, 4vw, 2.9rem);
   --path-gap: clamp(.27rem, .85vw, .7rem);
-  --link: #a07b505e;
-  --link-lit: #e3ba71b6;
+  --link: #c28e52b0;
+  --link-lit: #ffe096;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -16,24 +16,24 @@
 .growth-start { position: relative; display: grid; justify-items: center; gap: .2rem; }
 .growth-start small { position: absolute; top: calc(100% + .15rem); white-space: nowrap; color: #d4b593; }
 .growth-start::after {
-  content: ''; position: absolute; top: 50%; left: 100%; width: .8rem; border-top: 1px solid var(--link);
+  content: ''; position: absolute; top: 50%; left: 100%; width: .8rem; border-top: 2px solid var(--link);
 }
 .growth-map[data-root-lit="true"] .growth-start::after { border-color: var(--link-lit); }
 .growth-paths { position: relative; display: grid; gap: .32rem; padding-left: .4rem; }
 .growth-paths::before {
-  content: ''; position: absolute; top: 17%; bottom: 17%; left: 0; border-left: 1px solid var(--link);
+  content: ''; position: absolute; top: 17%; bottom: 17%; left: 0; border-left: 2px solid var(--link);
 }
 .growth-map[data-root-lit="true"] .growth-paths::before { border-color: var(--link-lit); }
 .growth-path { position: relative; display: grid; gap: .2rem; padding: .12rem 0; }
 .growth-path::before {
-  content: ''; position: absolute; left: -.4rem; width: .4rem; bottom: calc(var(--medal) / 2 + .12rem); border-top: 1px solid var(--link);
+  content: ''; position: absolute; left: -.4rem; width: .4rem; bottom: calc(var(--medal) / 2 + .12rem); border-top: 2px solid var(--link);
 }
 .growth-map[data-root-lit="true"] .growth-path::before { border-color: var(--link-lit); }
-.raid-shell .growth-path h3 { margin: 0; color: #d8b687; font: 700 clamp(.66rem, 1.12vw, .9rem)/1.1 system-ui, sans-serif; }
+.raid-shell .growth-path h3 { margin: 0; color: #d8b687; font: 700 clamp(.66rem, 1.12vw, .9rem)/1.1 var(--font); }
 .growth-path ol { display: flex; align-items: center; gap: var(--path-gap); list-style: none; padding: 0; margin: 0; }
 .growth-path li { position: relative; }
 .growth-path li + li::before {
-  content: ''; position: absolute; right: 100%; top: 50%; width: var(--path-gap); border-top: 1px solid var(--link);
+  content: ''; position: absolute; right: 100%; top: 50%; width: var(--path-gap); border-top: 2px solid var(--link);
 }
 .growth-path li + li[data-wire="true"]::before { border-color: var(--link-lit); box-shadow: 0 0 .35rem #e7b76855; }
 .raid-shell button.growth-node {

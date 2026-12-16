@@ -79,7 +79,7 @@ export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void)
     }
 
     if (run.world?.stageOne && scale > .095) {
-      context.font = 'bold 11px system-ui';
+      context.font = '700 12px Galmuri11, sans-serif';
       context.textAlign = 'center';
       context.fillStyle = '#fff0c0';
       context.strokeStyle = '#0e110e';

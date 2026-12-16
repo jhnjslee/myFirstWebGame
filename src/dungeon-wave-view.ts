@@ -10,6 +10,7 @@ import { harborCaptainPhase } from './game/dungeon/expedition-combat';
 import { expeditionBalance } from './game/dungeon/expedition-balance';
 
 interface EnemyView {
+  stride?: number;
   node: HTMLElement;
   image: HTMLImageElement;
   sprite: HTMLCanvasElement;
@@ -49,9 +50,13 @@ export function createWaveView() {
   function drawGuard(view: EnemyView, key: string, time: number) {
     const clip = chapterClip('harborGuard', key);
     if (!clip) return false;
+    const frame = frameAt(clip, time);
+    const pose = key + ':' + frame.cell + ':' + view.node.dataset.facing;
+    if (!view.sprite.hidden && view.sprite.dataset.pose === pose) return true;
+    view.sprite.dataset.pose = pose;
     const ctx = view.sprite.getContext('2d')!;
     ctx.clearRect(0, 0, view.sprite.width, view.sprite.height);
-    drawChapterSprite(ctx, clip, frameAt(clip, time), 56, 101, 1, view.node.dataset.facing === 'right' ? 'right' : 'left');
+    drawChapterSprite(ctx, clip, frame, 56, 101, 1, view.node.dataset.facing === 'right' ? 'right' : 'left');
     view.node.dataset.animation = key;
     view.sprite.hidden = false;
     view.image.hidden = true;
@@ -84,18 +89,23 @@ export function createWaveView() {
     pooled.push(view);
   }
 
-  function renderEnemies(container: HTMLElement, run: ExpeditionRun, scene: DungeonScene, camera: number, actorScale: number, events: readonly CombatEvent[]) {
+  function renderEnemies(container: HTMLElement, run: ExpeditionRun, scene: DungeonScene, camera: number, actorScale: number, projection: DungeonProjection, width: number, events: readonly CombatEvent[]) {
     cameraNow = camera;
     if (container !== host) {
       for (const [id, view] of active) release(id, view);
       host = container;
     }
-    const visible = new Set(run.enemies.map(({ slot }) => slot));
+    const margin = projection.spriteWidth * scene.enemySize * actorScale * 2;
+    const onScreen = run.enemies.filter(enemy => {
+      const x = projection.left + (enemy.x - camera) * projection.width;
+      return x >= -margin && x <= width + margin;
+    });
+    const visible = new Set(onScreen.map(({ slot }) => slot));
     for (const [id, view] of active) {
       if (visible.has(id)) continue;
       const event = events.find(entry => entry.side === 'enemy' && entry.slot === id && entry.defeated);
       const point = event?.point ?? view.position;
-      if (point && (run.phase === 'fighting' || run.phase === 'between-waves' || run.phase === 'won-room')
+      if (event && point && (run.phase === 'fighting' || run.phase === 'between-waves' || run.phase === 'won-room')
         && guard(view.kind) && drawGuard(view, 'death', 0)) {
         active.delete(id);
         view.node.dataset.dead = 'true';
@@ -103,13 +113,14 @@ export function createWaveView() {
         if (!bodyFrame) bodyFrame = requestAnimationFrame(animateBodies);
       } else release(id, view);
     }
-    for (const enemy of run.enemies) {
+    for (const enemy of onScreen) {
       let view = active.get(enemy.slot);
       if (!view) {
         view = pooled.pop() ?? enemyView();
         active.set(enemy.slot, view);
         container.append(view.node);
         view.kind = undefined;
+        view.stride = 0;
         view.attack = view.lastHit = 0;
         view.attackAt = view.hitAt = -Infinity;
         delete view.node.dataset.dead;
@@ -130,7 +141,9 @@ export function createWaveView() {
       view.node.style.cssText = `${dungeonPointStyle({ x: enemy.x - camera, y: enemy.y })};--depth:${Math.round(enemy.y * 1000)};--scale:${scale}`;
       view.node.dataset.slot = String(enemy.slot);
       view.node.dataset.facing = enemy.facing;
-      view.node.dataset.walking = String(Math.hypot(enemy.velocity.x, enemy.velocity.y) > .027);
+      const pace = Math.hypot(enemy.velocity.x, enemy.velocity.y);
+      view.node.dataset.walking = String(pace > .027);
+      if (pace > .027) view.stride = (view.stride ?? 0) + pace * expeditionBalance.step / .08;
       view.node.dataset.hurt = String(enemy.hitUntil > run.tick);
       const now = run.tick * expeditionBalance.step;
       if (view.attack !== enemy.attackCount) { view.attack = enemy.attackCount; view.attackAt = now; }
@@ -140,7 +153,7 @@ export function createWaveView() {
       const walking = view.node.dataset.walking === 'true';
       const held = Number(view.node.dataset.hitStopUntil) > performance.now();
       const animated = guard(enemy.kind) && (held && !view.sprite.hidden || drawGuard(view, hit ? 'hurt' : attacking ? 'slash' : walking ? 'walk' : 'idle',
-        hit ? now - view.hitAt : attacking ? now - view.attackAt : now));
+        hit ? now - view.hitAt : attacking ? now - view.attackAt : walking ? view.stride ?? 0 : now));
       if (!animated) {
         view.sprite.hidden = true;
         view.image.hidden = false;
@@ -148,9 +161,10 @@ export function createWaveView() {
         if (view.image.getAttribute('src') !== url) view.image.src = url;
       }
       if (enemy.kind === 'jailer') view.label.textContent = `${enemy.stats.name} · ${harborCaptainPhase(enemy)}페이즈`;
-      view.meter.value = enemy.hp;
+      if (view.meter.value !== enemy.hp) view.meter.value = enemy.hp;
       view.meter.hidden = !notable && (enemy.hp === enemy.maxHp || enemy.hitUntil <= run.tick);
-      view.status.textContent = notable ? statusLabels(enemy).join(' · ') : '';
+      const status = notable ? statusLabels(enemy).join(' · ') : '';
+      if (view.status.textContent !== status) view.status.textContent = status;
     }
   }
 
@@ -181,7 +195,7 @@ export function createWaveView() {
   return {
     paintEffects,
     update(container: HTMLElement, canvas: HTMLCanvasElement, run: ExpeditionRun, scene: DungeonScene, projection: DungeonProjection, effects: number, camera: number, settings: DungeonVfxSettings, particles: ReturnType<typeof createVfxParticles>, events = run.events) {
-      renderEnemies(container, run, scene, camera, settings.actorScale, events);
+      renderEnemies(container, run, scene, camera, settings.actorScale, projection, canvas.clientWidth, events);
       paintEffects(canvas, run, projection, effects, camera, settings, particles);
     },
     clear() {

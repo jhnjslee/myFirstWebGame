@@ -11,7 +11,7 @@ export interface DungeonScene {
 }
 
 const files = [
-  ['prison', .75, .88], ['courtyard', .74, .88], ['castle_gate', .75, .91], ['town_square', .73, .90],
+  ['prison', .745, .895], ['courtyard', .74, .88], ['castle_gate', .75, .91], ['town_square', .73, .90],
   ['town_street', .75, .89], ['harbor_entrance', .73, .89], ['harbor', .72, .89],
 ] as const;
 

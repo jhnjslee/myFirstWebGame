@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html data-galmuri-status="loading" lang="ko">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -40,7 +40,7 @@
       </section>
 
       <section id="home" class="ship-home" aria-label="붉은장미해적단 갑판" data-screen="home" hidden>
-        <span class="home-test-label">alex</span>
+
         <div class="ship-stage">
           <img id="ship-backdrop" src="/src/assets/godot/backgrounds/lobby/pirate_ship_lobby.png" width="1671" height="941" alt="" draggable="false" />
           <canvas id="ship-deck" width="1280" height="720" tabindex="0" aria-describedby="ship-guide" aria-label="갑판에서 고양이 이동"></canvas>
@@ -80,6 +80,7 @@
       <section id="settings" class="menu-page" aria-labelledby="settings-title" data-screen="settings" hidden>
         <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
         <div class="settings-list" data-menu-entry>
+          <label class="setting" data-menu-row><strong>언어</strong><select id="setting-language"><option value="ko">한국어</option><option value="en">English</option></select></label>
           <label class="setting" data-menu-row><strong>배경음악 재생</strong><input id="setting-bgm-enabled" type="checkbox" autocomplete="off" /></label>
           <label class="setting" data-menu-row><span><strong>효과음</strong><small>조작과 전투 효과음을 켜거나 끕니다.</small></span><input id="setting-sound" type="checkbox" /></label>
           <div class="setting" data-menu-row>
@@ -99,7 +100,7 @@
         <div class="menu-page-heading"><h1 id="credits-title" tabindex="-1">제작자</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
         <div class="credits-panel">
           <img src="/CrimsonRose-Crew-logo.png" width="1254" height="1254" alt="붉은장미해적단 문장" />
-          <div><h2>붉은장미해적단 프로젝트</h2><dl><div><dt>세계관·캐릭터</dt><dd>붉은장미해적단 기획</dd></div><div><dt>게임 그래픽·효과음</dt><dd>코드로 만든 픽셀 그래픽과 합성 효과음</dd></div><div><dt>그래픽 리소스</dt><dd>프로젝트 로고, 타이틀·갑판·항해실 일러스트와 목재 질감</dd></div><div><dt>메뉴 글꼴</dt><dd><a href="https://df.nexon.com/data/font/dnfbitbitv2" target="_blank" rel="noopener">던파 비트비트체 v2 · © 2023 NEOPLE Inc.</a></dd><dd><a href="/licenses/east-sea-dokdo.txt" target="_blank" rel="noopener">East Sea Dokdo · SIL OFL 1.1</a></dd></div></dl></div>
+          <div><h2>붉은장미해적단 프로젝트</h2><dl><div><dt>세계관·캐릭터</dt><dd>붉은장미해적단 기획</dd></div><div><dt>게임 그래픽·효과음</dt><dd>코드로 만든 픽셀 그래픽과 합성 효과음</dd></div><div><dt>그래픽 리소스</dt><dd>프로젝트 로고, 타이틀·갑판·항해실 일러스트와 목재 질감</dd></div><div><dt>메뉴 글꼴</dt><dd><a href="/licenses/galmuri.txt">Galmuri11 · SIL OFL 1.1</a></dd></div></dl></div>
         </div>
       </section>
 

@@ -1,4 +1,4 @@
-import prison from './assets/dungeon-rpg/backgrounds/stage-01/prison-corridor.png';
+import { dungeonSceneFor } from './dungeon-scenes';
 import { enemyArtUrl, sailorFor } from './dungeon-arena';
 import { cardKind, gameCard } from './dungeon-card-view';
 import { portrait, skillDetails, slotKey } from './dungeon-expedition-view';
@@ -64,8 +64,8 @@ function monster(profile: ExpeditionProfile, kind: EnemyId, showUnknown: boolean
   const known = profile.journal.seen.includes(kind);
   if (!known && !showUnknown) return '';
   const enemy = enemies[kind];
-  return `<article class="voy-monster" data-known="${known}"><img src="${enemyArtUrl(kind)}" alt=""><span>
-    <strong>${known ? enemy.name : '미확인'}</strong><small>${known ? behaviors[enemy.behavior] : '교전 후 도감 등록'}</small></span>
+  return `<article class="voy-monster" data-known="${known}"><img data-enemy-art="${kind}" src="${enemyArtUrl(kind)}" alt=""><span>
+    <strong>${enemy.name}</strong><small>${behaviors[enemy.behavior]}</small></span>
     ${known && profile.journal.kills[kind] ? `<b>${profile.journal.kills[kind]}회</b>` : ''}</article>`;
 }
 
@@ -76,8 +76,8 @@ export function routeView(profile: ExpeditionProfile) {
       <div class="voy-route-marker" aria-current="true">${pixelIcon('boss')} <span>${dungeonName}</span></div>
       ${checkpoint ? `<div class="voy-resume"><small>진행 중인 원정</small><strong>${rooms[checkpoint.checkpoint.room].name}</strong>
         <span>${checkpoint.checkpoint.wave + 1} 웨이브</span></div>` : ''}</aside>
-    <figure class="voy-dungeon-art"><img src="${prison}" alt="감옥의 철창과 횃불"><figcaption>해적선 최하층</figcaption></figure>
-    <section class="voy-scroll voy-route-detail"><h2>${dungeonName}</h2><p>젖은 지하 감옥으로 들어가 해군의 방어선을 뚫고 간수장을 격파합니다.</p>
+    <figure class="voy-dungeon-art"><img src="${dungeonSceneFor(checkpoint?.checkpoint.room ?? 0).backdrop.url}" alt="원정 구역 전경"><figcaption>${(checkpoint?.checkpoint.room ?? 0) + 1} / ${rooms.length} · ${rooms[checkpoint?.checkpoint.room ?? 0].name}</figcaption></figure>
+    <section class="voy-scroll voy-route-detail"><h2>${dungeonName}</h2><p>성 지하 감옥을 탈출해 자유항구까지 진격하고 항구 경비대장을 격파하세요.</p>
       <dl class="voy-facts"><div><dt>난이도</dt><dd>일반</dd></div><div><dt>전체 구역</dt><dd>${rooms.length}개</dd></div>
         <div><dt>${journal.bestTicks ? '최단 교전 기록' : '예상 시간'}</dt><dd>${timeStats(profile)}</dd></div><div><dt>클리어</dt><dd>${journal.clears ? `${journal.clears}회` : '첫 클리어 전'}</dd></div></dl>
       <h3>주요 적</h3><div class="voy-monsters">${stageEnemies.filter((id) => id !== 'jailer').map((id) => monster(profile, id, true)).join('')}</div>
@@ -86,8 +86,8 @@ export function routeView(profile: ExpeditionProfile) {
       <small>조건 · 출전 가능한 선원 1명 이상</small>
       <details class="voy-route-rooms"><summary>구역과 웨이브</summary><ol>${rooms.map((room, index) =>
         `<li>${room.name}${room.kind === 'combat' ? ` · ${roomWaves(index).length} 웨이브` : ''}</li>`).join('')}</ol></details></section>
-    <footer class="voy-local-actions">${checkpoint ? raidButton('resume', `${pixelIcon('play')} 이어하기`) : ''}
-      ${raidButton('launch', `${pixelIcon('wheel')} ${checkpoint ? '새 출항 준비' : '출항 준비'}`, 'class="raid-primary"')}</footer></div>`;
+    <footer class="voy-local-actions">${checkpoint ? raidButton('resume', `${pixelIcon('play')} 이어하기`, 'class="raid-primary"') : ''}
+      ${raidButton('launch', `${pixelIcon('wheel')} ${checkpoint ? '새 출항 준비' : '출항 준비'}`, checkpoint ? '' : 'class="raid-primary"')}</footer></div>`;
 }
 
 function crewList(selected: CrewId, growth?: ExpeditionGrowth) {

@@ -179,13 +179,19 @@ export function normalizeExpeditionProfile(value: unknown): ExpeditionProfile {
 }
 
 let memory = freshExpeditionProfile();
+let pendingWrite = false;
 export function readExpeditionProfile() {
+  if (pendingWrite) return normalizeExpeditionProfile(memory);
   try { return normalizeExpeditionProfile(JSON.parse(localStorage.getItem(expeditionProfileKey) ?? 'null') ?? memory); }
   catch { return normalizeExpeditionProfile(memory); }
 }
 export function writeExpeditionProfile(profile: ExpeditionProfile) {
   memory = structuredClone(profile);
-  try { localStorage.setItem(expeditionProfileKey, JSON.stringify(profile)); } catch { /* Keep the current session available. */ }
+  try {
+    localStorage.setItem(expeditionProfileKey, JSON.stringify(profile));
+    pendingWrite = false;
+  } catch { pendingWrite = true; }
+  return !pendingWrite;
 }
 
 function discoverCard(profile: ExpeditionProfile, id: CardId) {
@@ -288,7 +294,7 @@ export function exchangeTraining(profile: ExpeditionProfile, growth: ExpeditionG
 export function recordVoyage(profile: ExpeditionProfile, id: string, revision: number, run: ExpeditionRun) {
   const previous = profile.active;
   if (previous && (previous.id !== id || previous.revision !== revision) || run.phase === 'fighting') return false;
-  if (!previous && run.phase !== 'launch') return false;
+  if (!previous && (revision !== 0 || run.phase !== 'launch')) return false;
   const old = previous?.checkpoint;
   if (old?.room === run.room) for (const index of run.rewardRevealed) {
     const card = run.reward[index];

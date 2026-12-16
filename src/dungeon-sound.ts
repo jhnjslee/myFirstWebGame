@@ -4,6 +4,9 @@ import { defaultDungeonFeel, type DungeonFeelSettings } from './dungeon-feel';
 type Bus = 'ui' | 'combat' | 'ambient';
 type Voice = readonly [bus: Bus, frequency: number, length: number, timbre: OscillatorType | 'noise', volume: number, gap: number];
 const voices = {
+  heal: ['combat', 785, .28, 'sine', .095, .18],
+  waveEnd: ['ui', 523, .37, 'triangle', .13, .32],
+  growth: ['ui', 988, .41, 'sine', .1, .32],
   forge: ['ui', 430, .25, 'triangle', .15, .2],
   land: ['ui', 138, .11, 'noise', .075, .08],
   tap: ['ui', 350, .06, 'triangle', .08, .045], deck: ['ui', 880, .22, 'noise', .07, .18],

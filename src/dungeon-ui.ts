@@ -7,7 +7,7 @@ import { contextMarkup, growthMarkup, iconButton, rosterMarkup, routeMarkup, slo
 import { dungeonFeel, readDungeonFeel, saveDungeonFeel } from './dungeon-feel';
 import { createHeroAnimator } from './dungeon-hero-motion';
 import { pixelIcon } from './dungeon-icons';
-import { dungeonPointStyle, dungeonProjection, followDungeonParty, projectDungeonPoint, setDungeonProjection, zoomDungeonProjection } from './dungeon-projection';
+import { stagingX, dungeonPointStyle, dungeonProjection, followDungeonParty, projectDungeonPoint, setDungeonProjection, zoomDungeonProjection } from './dungeon-projection';
 import { raidButton } from './dungeon-raid-view';
 import { dungeonSceneFor } from './dungeon-scenes';
 import { createChapterField, easePassage, passageMs } from './dungeon-chapter-field';
@@ -68,6 +68,9 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   let paused = false;
   let speed = 1;
   let camera = 0;
+  let viewportWidth = 1;
+  let scrollExtent = 1;
+  let diagnostics: ReturnType<typeof import('./dungeon-debug').createDiagnostics> | undefined;
   let frame = 0;
   let lastFrame = 0;
   let elapsed = 0;
@@ -96,6 +99,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const arena = member('arena');
     if (!arena.clientWidth || !arena.clientHeight) return;
     const { width, height } = scene().backdrop;
+    viewportWidth = arena.clientWidth;
+    scrollExtent = Math.max(1, arena.clientHeight * width / height - viewportWidth);
     projection = zoomDungeonProjection(dungeonProjection(arena.clientWidth, arena.clientHeight, width, height, scene().floor), vfx.cameraZoom);
     arena.style.setProperty('--map-zoom', String(Math.max(1, vfx.cameraZoom)));
     setDungeonProjection(arena, projection);
@@ -142,20 +147,27 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   const lastLivingX = () => Math.max(rallyPoint.x, ...run.party.filter(({ hp }) => hp > 0).map(({ x }) => x));
 
   function cameraTarget() {
-    if (combat()) return followDungeonParty(run.party.filter(({ hp }) => hp > 0), camera, projection, member('arena').clientWidth);
+    if (combat()) return followDungeonParty(run.party.filter(({ hp }) => hp > 0), camera, projection, viewportWidth);
     const context = member('context');
     const dock = context.hidden ? member('roster') : context;
     const dockEnd = (dock.offsetLeft + dock.offsetWidth - projection.left) / Math.max(1, projection.width);
     const living = run.party.filter(({ hp }) => hp > 0);
     const start = Math.min(lastLivingX(), ...living.map(({ x }) => x));
-    const clearance = Math.min(.70, Math.max(context.hidden ? .24 : .54, dockEnd + .07));
+    const utility = member('utility');
+    const rightLimit = utility.hidden ? 1 : (utility.offsetLeft - projection.left) / projection.width - .08;
+    const span = lastLivingX() - start;
+    const clearance = Math.min(.70, Math.max(dockEnd + .07, Math.min(context.hidden ? .41 : .54, rightLimit - span)));
     return start - clearance;
   }
 
   function paintField(combatStep = false, events = run.events) {
-    if (!passage) camera = cameraTarget();
+    if (!passage) {
+      const target = cameraTarget();
+      if (combat() && combatStep) camera += (target - camera) * (1 - .68 ** speed);
+      else if (!combat() || !run.tick) camera = target;
+    }
     const arena = member('arena');
-    const pan = Math.max(0, Math.min(100, (camera + .04) * 17));
+    const pan = Math.max(0, Math.min(100, (camera - rallyPoint.x + .35) * projection.width / Math.max(1, vfx.cameraZoom) / scrollExtent * 100));
     const progress = passage ? easePassage(passage.progress) : 0;
     backdrop.paint(run.room, passage ? pan + (100 - pan) * progress : pan, passage);
     arena.style.setProperty('--stride-time', `${stepMs / speed}ms`);
@@ -164,8 +176,19 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const trail = passage ? passage.boarding ? progress * .85 : Math.sin(Math.PI * progress) * .23 : 0;
     const visual = battleLayers(run, scene(), camera - trail, vfx.actorScale, Boolean(passage));
     animator.update(member('units'), run, visual.heroes, 260 / speed, paused, feel.effects > 0, events);
-    member('shadows').innerHTML = visual.layers.shadows;
-    member('feedback').innerHTML = visual.layers.feedback;
+    const shadows = member('shadows');
+    if (shadows.dataset.roster !== run.party.map(hero => hero.crew).join()) {
+      shadows.innerHTML = visual.layers.shadows;
+      shadows.dataset.roster = run.party.map(hero => hero.crew).join();
+    } else {
+      visual.heroes.forEach((hero, i) => {
+        const shadow = shadows.children[i] as HTMLElement;
+        shadow.style.cssText = hero.position;
+        shadow.dataset.defeated = String(!run.party[i].hp);
+      });
+    }
+    const labels = member('feedback');
+    if (labels.childElementCount || visual.layers.feedback) labels.innerHTML = visual.layers.feedback;
     if (combatStep) feedback.play(run, events, camera);
     field.update(member('enemies'), member<HTMLCanvasElement>('spells'), run, scene(), projection, feel.effects, camera, vfx, feedback.particles, events);
   }
@@ -180,7 +203,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const wave = waves[run.wave];
     const secondsUntilArrival = wave && run.queue[run.spawned] ? Math.ceil((nextSpawnTick(run, wave) - run.tick) * expeditionStep) : 0;
     const waveStatus = run.spawned > 0 && !run.enemies.length && secondsUntilArrival > 0 ? `증원 ${secondsUntilArrival}초` : `남은 적 ${run.queue.length - run.defeated}`;
-    text('wave', combat() ? waveStatus : waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : `${run.room + 1} / ${rooms.length}`);
+    text('wave', combat() ? `${run.wave + 1}/${waves.length} · ${waveStatus}` : waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : `${run.room + 1} / ${rooms.length}`);
     member('wave-chip').title = waves.length ? `${run.wave + 1} / ${waves.length} 웨이브` : room.name;
     const pause = member<HTMLButtonElement>('pause');
     pause.hidden = member('speed').hidden = !combat();
@@ -253,11 +276,11 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       return;
     }
     voyageRevision++;
-    writeExpeditionProfile(profile);
+    if (!writeExpeditionProfile(profile)) notice('저장 공간 부족 · 현재 탭에서만 진행이 유지됩니다.');
     if (done(run)) voyageId = undefined;
   }
 
-  function paint(reveal = false) {
+  function paint(reveal = false, persist = true) {
     root.dataset.phase = run.phase;
     member('roster').innerHTML = rosterMarkup(run, selection);
     member('route').innerHTML = routeMarkup(run.room);
@@ -266,7 +289,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     actions();
     paintField();
     syncMusic();
-    saveVoyage();
+    if (persist) saveVoyage();
   }
 
   function stop() {
@@ -277,6 +300,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
   function simulate(time: number) {
     frame = 0;
     if (!active || !combat() || paused) return;
+    diagnostics?.update(run, projection, camera, feedback.particles.size(), time);
     elapsed += lastFrame ? Math.min(100, time - lastFrame) * speed : 0;
     lastFrame = time;
     const events: typeof run.events = [];
@@ -307,14 +331,14 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       writeExpeditionGrowth(run.growth);
       selection.utility = run.rewardPicks ? 'reward' : undefined;
       cue('treasure');
-    } else cue(run.phase === 'defeat' ? 'loss' : 'wave');
+    } else cue(run.phase === 'defeat' ? 'loss' : 'waveEnd');
     paint();
   }
 
   function pause() {
     if (!combat()) return;
     paused = !paused;
-    if (paused) stop();
+    if (paused) { cancelAnimationFrame(frame); frame = lastFrame = 0; }
     else frame = requestAnimationFrame(simulate);
     hud();
     actions();
@@ -383,8 +407,12 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       voyageId = crypto.randomUUID();
       voyageRevision = 0;
       run = createExpedition(growth, profile);
+      // Replace the old checkpoint in a single write, including the new party.
       profile.active = undefined;
-      writeExpeditionProfile(profile);
+      if (recordVoyage(profile, voyageId, 0, run)) {
+        voyageRevision = 1;
+        if (!writeExpeditionProfile(profile)) notice('저장 실패 · 현재 탭에서만 진행이 유지됩니다.');
+      }
     }
     selection = { utility: run.rewardPicks ? 'reward' : undefined };
     paused = false;
@@ -392,7 +420,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     camera = 0;
     dragCard = undefined;
     if (dialog().open) dialog().close();
-    paint();
+    paint(false, false);
     member('title').focus({ preventScroll: true });
   }
 
@@ -400,10 +428,11 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     const hero = run.party.find((entry) => entry.crew === crew);
     if (!hero) return;
     const project = (x: number, y: number) => projectDungeonPoint({ x: x - camera, y }, projection);
-    animator.land(crew, project(run.waveStartX, rallyPoint.y), project(hero.x, hero.y), () => {
+    const landingX = stagingX(run, hero);
+    animator.land(crew, project(run.waveStartX, rallyPoint.y), project(landingX, hero.y), () => {
       const dust = document.createElement('i');
       dust.className = 'exp-dust';
-      dust.style.cssText = dungeonPointStyle({ x: hero.x - camera, y: hero.y });
+      dust.style.cssText = dungeonPointStyle({ x: landingX - camera, y: hero.y });
       member('impacts').append(dust);
       const animation = dust.animate([{ opacity: .7, scale: '.36 1' }, { opacity: 0, scale: '1.65 .52' }], { duration: 240 });
       void animation.finished.then(() => dust.remove(), () => dust.remove());
@@ -432,6 +461,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     }
     const result = member('context').querySelector(`[data-result="${slot.index}"]`);
     const resolved = run.party.find((hero) => hero.crew === crew)?.skills[slot.index];
+    if (slot.kind === 'link' && card && resolved && previous !== card) cue('fuse');
     if (slot.kind !== 'trait' && (before || resolved) && previous !== card) cardEffects.flash(result, 'result', dungeonFeel.resultMs);
   }
 
@@ -455,7 +485,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     dialog().showModal();
   }
 
-  const closeContext = () => { selection.crew = undefined; selection.recruit = undefined; selection.slot = undefined; selection.result = undefined; paint(); };
+  const closeContext = (persist = false) => { selection.crew = undefined; selection.recruit = undefined; selection.slot = undefined; selection.result = undefined; paint(false, persist); };
   const selectUtility = (utility: ExpeditionSelection['utility']) => {
     selection.utility = selection.utility === utility ? undefined : utility;
     selection.offer = undefined;
@@ -494,15 +524,15 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       else {
         selection = selected ? { crew: selected } : { recruit: index };
         cue('tap');
-        paint();
+        paint(false, false);
       }
     } else if (action.startsWith('recruit-') && selection.recruit !== undefined) {
       const selected = crewIds.find((id) => action === `recruit-${id}`);
-      if (selected && setCrew(run, selection.recruit, selected)) { selection = { crew: selected }; paint(); land(selected); }
+      if (selected && setCrew(run, selection.recruit, selected)) { cue('tap'); selection = { crew: selected }; paint(); land(selected); }
     } else if ((action === 'remove' || action === 'replace') && crew) {
       const index = run.roster.indexOf(crew);
-      if (action === 'replace') { selection = { recruit: index }; paint(); }
-      else if (setCrew(run, index, null)) { cue('undo'); closeContext(); }
+      if (action === 'replace') { selection = { recruit: index }; paint(false, false); }
+      else if (setCrew(run, index, null)) { cue('undo'); closeContext(true); }
     } else if (action === 'growth' && crew) {
       dialog().dataset.mode = 'growth';
       dialog().innerHTML = growthMarkup(run, crew, 'vitality');
@@ -518,7 +548,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       writeExpeditionGrowth(run.growth);
       dialog().innerHTML = growthMarkup(run, crew, action.slice(7));
       cardEffects.flash(dialog().querySelector('[aria-pressed="true"]'), 'result');
-      cue('reveal');
+      cue('growth');
       paint();
     } else if (action.startsWith('slot-') && crew) {
       const chosen = parseSlot(action.slice(5));
@@ -626,6 +656,8 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       if (run.phase === 'launch' && run.roster.includes('captain')) land('captain');
     },
     hide() {
+      diagnostics?.clear();
+      diagnostics = undefined;
       active = false;
       passage = undefined;
       if (dialog()?.open) { audio.saveVolume(); dialog().close(); }
@@ -640,6 +672,14 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       sound.environment(false);
     },
     handleKey(event: KeyboardEvent) {
+      if (import.meta.env.DEV && event.key === 'F9' && !event.repeat && active) {
+        event.preventDefault();
+        if (diagnostics) { diagnostics.clear(); diagnostics = undefined; }
+        else void import('./dungeon-debug').then(({ createDiagnostics }) => {
+          if (active && !diagnostics) diagnostics = createDiagnostics(root);
+        });
+        return true;
+      }
       if (event.key !== 'Escape' || event.repeat || !active || dialog().open) return false;
       if (combat()) pause();
       else if (selection.utility) selectUtility(selection.utility);

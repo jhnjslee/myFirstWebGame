@@ -1,3 +1,4 @@
+import { chapterClip, warmChapterActor } from './dungeon-chapter-sprites';
 import jailerSheet from './assets/guard-captain/motion.png';
 import { sailors } from './game/characters';
 import { createEnemySheet, enemyFrame } from './game/pixel-art';
@@ -5,7 +6,7 @@ import { navySidePortrait } from './game/navy-art';
 import { enemyFor, type CrewId, type EnemyId } from './game/dungeon/chapter';
 import { conditionNames, type Condition, type ExpeditionRun } from './game/dungeon/expedition-state';
 import { floorSpriteScale, type DungeonScene } from './dungeon-scenes';
-import { dungeonPointStyle } from './dungeon-projection';
+import { stagingX, dungeonPointStyle } from './dungeon-projection';
 
 const art = new Map<string, string>();
 let assets: Promise<void> | undefined;
@@ -55,11 +56,16 @@ export function loadDungeonArt() {
     const frame = await navySidePortrait(kind);
     art.set(kind, crop(frame, 0, 0, frame.width, frame.height));
   });
-  assets = Promise.allSettled([jailerArt(), ...navyArt]).then(() => {});
+  const guardArt = warmChapterActor('harborGuard').then(() => {
+    const idle = chapterClip('harborGuard', 'idle');
+    if (idle?.cells.length) art.set('navy', crop(idle.image, idle.cells[0].x, idle.cells[0].y, idle.motion.width, idle.motion.height));
+  });
+  assets = Promise.allSettled([guardArt, jailerArt(), ...navyArt]).then(() => {});
   return assets;
 }
 
 export function enemyArtUrl(id: EnemyId) {
+  if ((id === 'navy' || id === 'recruit') && art.has('navy')) return art.get('navy')!;
   const source = id === 'jailer' || id === 'elite' || id === 'chapterMidboss' ? 'jailer'
     : id === 'rifle' || id === 'bounty' || id === 'conscript' ? 'conscript' : 'recruit';
   let url = art.get(source);
@@ -89,9 +95,9 @@ export function battleLayers(run: ExpeditionRun, scene: DungeonScene, camera: nu
   const heroes: SceneHero[] = [];
   for (const unit of run.party) {
     const size = scene.heroSize * actorScale * floorSpriteScale(unit.y) * (unit.crew === 'captain' ? 1.09 : 1);
-    const position = `${dungeonPointStyle({ x: unit.x - camera, y: unit.y })};--depth:${Math.round(unit.y * 1000)};--scale:${size}`;
+    const position = `${dungeonPointStyle({ x: stagingX(run, unit) - camera, y: unit.y })};--depth:${Math.round(unit.y * 1000)};--scale:${size}`;
     const placement = `class="dungeon-unit" data-side="party" data-crew="${unit.crew}" data-defeated="${!unit.hp}" style="${position}"`;
-    heroes.push({ crew: unit.crew, slot: unit.slot, position, walking: unit.walking || passing && !!unit.hp,
+    heroes.push({ crew: unit.crew, slot: unit.slot, position, walking: !!unit.hp && (passing || run.phase === 'fighting' && unit.walking),
       facing: passing ? 'right' : unit.facing });
     layers.shadows += `<div ${placement}><span class="dungeon-foot-shadow"></span></div>`;
     const labels = Object.keys(unit.statuses).map((key) => conditionNames[key as Condition]);

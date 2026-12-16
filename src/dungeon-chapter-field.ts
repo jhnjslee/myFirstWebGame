@@ -13,11 +13,14 @@ export function createChapterField(container: HTMLElement) {
   }
   let stage = -1;
   let next = -1;
+  let lastPan = -1;
   function source(tile: HTMLImageElement, index: number) {
     tile.src = dungeonSceneFor(index).backdrop.url;
   }
   return {
     paint(room: number, pan: number, passage?: { progress: number; boarding: boolean }) {
+      if (room === stage && !passage && lastPan === pan) return;
+      lastPan = passage ? -1 : pan;
       if (stage !== room) {
         stage = room;
         source(tiles[0], room);

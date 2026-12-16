@@ -1,3 +1,5 @@
+import { loadDungeonArt, enemyArtUrl } from './dungeon-arena';
+import type { EnemyId } from './game/dungeon/chapter';
 import { boxCenter, createCardEffects, gameCard } from './dungeon-card-view';
 import { readDungeonFeel, saveDungeonFeel } from './dungeon-feel';
 import { pixelIcon } from './dungeon-icons';
@@ -112,7 +114,7 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
       <p id="voy-status" class="voy-status" role="status">${notification}</p>
       ${reveal ? `<div class="voy-draw-reveal" aria-live="polite">${gameCard('close-reveal', reveal, { selected: true, note: '카드 획득' })}</div>` : ''}
       <dialog class="voy-confirm" aria-labelledby="voy-confirm-title"><h2 id="voy-confirm-title">새 원정 시작</h2>
-        <p>새 원정을 시작하면 진행 중인 원정이 종료됩니다.</p>
+        <p>새로 출항하면 현재 원정 기록이 사라집니다.</p>
         <div class="voy-inline-actions">${raidButton('cancel-launch', '취소', 'autofocus')}${raidButton('confirm-launch', '새 출항', 'class="raid-primary"')}</div></dialog>
     </div>`;
     const query = root.querySelector<HTMLInputElement>('[data-voy-query]');
@@ -188,6 +190,7 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
       else { cue('ready'); actions.launch('new'); }
     } else if (action === 'cancel-launch') root.querySelector('dialog')?.close();
     else if (action === 'confirm-launch') {
+      if (!root.querySelector('dialog[open]')) return;
       root.querySelector('dialog')?.close();
       cue('ready');
       actions.launch('new');
@@ -301,7 +304,8 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
   window.addEventListener('storage', (event) => {
     if (!isActive() || event.key !== expeditionProfileKey && event.key !== expeditionGrowthKey) return;
     refreshProfile();
-    if (!root.querySelector('dialog[open]')) render();
+    root.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+    render();
   });
 
   return {
@@ -311,6 +315,11 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
       sound.update(feel);
       selection = initialSelection();
       navigate(sectionFor[destination]);
+      void loadDungeonArt().then(() => {
+        if (isActive()) root.querySelectorAll<HTMLImageElement>('[data-enemy-art]').forEach(img => {
+          img.src = enemyArtUrl(img.dataset.enemyArt as EnemyId);
+        });
+      });
     },
     hide() {
       if (tab === 'settings') actions.saveVolume();

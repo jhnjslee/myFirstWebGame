@@ -1,5 +1,5 @@
 import { vfxPartyScreenX } from './dungeon-vfx-settings';
-import type { FieldPoint } from './game/dungeon/expedition-state';
+import type { ExpeditionRun, FieldPoint } from './game/dungeon/expedition-state';
 
 const farFloor = .505;
 const nearFloor = .865;
@@ -63,4 +63,12 @@ export function setDungeonProjection(arena: HTMLElement, projection: DungeonProj
   })) arena.style.setProperty(`--${key}`, `${value}px`);
   arena.style.setProperty('--map-zoom-origin', `${projection.top + projection.height * nearFloor}px`);
   arena.style.setProperty('--backdrop-anchor-y', `${backdropAnchorY * 100}%`);
+}
+
+// Spread only the preparation preview, retaining the simulated left-to-right order.
+export function stagingX(run: ExpeditionRun, unit: ExpeditionRun['party'][number]) {
+  if (run.phase !== 'launch' && run.phase !== 'prepare') return unit.x;
+  const start = Math.min(...run.party.map(other => other.x));
+  const rank = run.party.filter(other => other.x < unit.x || other.x === unit.x && other.slot < unit.slot).length;
+  return start + rank * .085;
 }

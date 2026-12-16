@@ -1,4 +1,7 @@
 import './style.css';
+import { initializeTypography } from './typography/runtime';
+void initializeTypography();
+if (import.meta.env.DEV) void import('./typography/studio').then(m => m.mountTypographyStudio());
 import { mountLandscapeHint } from './landscape-hint';
 import { showBattleMap } from './battle-map';
 import { mountDungeon } from './dungeon-ui';
@@ -44,6 +47,10 @@ const equippedSlots = document.querySelector<HTMLElement>('#equipped-slots')!;
 const equipmentSets = document.querySelector<HTMLElement>('#equipment-sets')!;
 const equipmentList = document.querySelector<HTMLElement>('#equipment-list')!;
 const equipmentStatus = document.querySelector<HTMLElement>('#equipment-status')!;
+import { mountGameLanguage } from './typography/language';
+const applyLanguage = mountGameLanguage(document.body);
+const locale = document.querySelector<HTMLSelectElement>('#setting-language')!;
+locale.onchange = () => changeSetting('language', locale.value === 'en' ? 'en' : 'ko');
 const soundSetting = document.querySelector<HTMLInputElement>('#setting-sound')!;
 const bgmSetting = document.querySelector<HTMLInputElement>('#setting-bgm-enabled')!;
 const bgmVolumeSetting = document.querySelector<HTMLInputElement>('#setting-bgm-volume')!;
@@ -299,6 +306,8 @@ function refreshProfile() {
     renderVoyage();
     renderSailor();
   }
+  locale.value = profile.settings.language;
+  applyLanguage(profile.settings.language);
   soundSetting.checked = profile.settings.sound;
   effectsSetting.checked = profile.settings.reducedEffects;
   renderBgmVolume(profile.settings.bgmVolume);

@@ -162,7 +162,7 @@ export function createCombatFeedback(root: HTMLElement, settings: DungeonFeelSet
           critical: prior?.critical || event.critical, heavy: prior?.heavy || event.heavy, defeated: prior?.defeated || event.defeated });
       } else if (event.kind === 'shield' || event.kind === 'heal') {
         pop(event, event.kind, `+${event.amount ?? 0}`, camera);
-        sounds.add(event.kind === 'shield' ? 'shield' : 'buff');
+        sounds.add(event.kind === 'shield' ? 'shield' : 'heal');
       } else if (event.side === 'party' && (event.kind === 'attack' || event.kind === 'skill')) {
         const fighter = run.party.find(({ slot }) => slot === event.slot);
         if (!fighter) continue;

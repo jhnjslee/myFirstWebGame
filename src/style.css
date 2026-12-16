@@ -1,22 +1,22 @@
 @font-face {
-  font-family: "DNF Bit Bit v2";
-  src: url('./assets/DNFBitBitv2.otf') format('opentype');
+  font-family: "Galmuri11";
+  src: url('./assets/fonts/Galmuri/Galmuri11.woff2') format('woff2');
   font-style: normal;
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "East Sea Dokdo";
-  src: url('./assets/east-sea-dokdo-title.woff2') format('woff2');
+  font-family: "Galmuri11";
+  src: url('./assets/fonts/Galmuri/Galmuri11-Bold.woff2') format('woff2');
   font-style: normal;
-  font-weight: 400;
+  font-weight: 700;
   font-display: swap;
 }
 
 :root {
   color-scheme: dark;
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  font-family: var(--font);
   --ink: #1d130d;
   --panel: #322219;
   --line: #8b644d82;
@@ -25,7 +25,8 @@
   --gold: #ecc582;
   --deck-wood: url('./assets/deck-timber.webp');
   --deck-shade: linear-gradient(115deg, #2718109e, #20130ec7);
-  --display-font: "DNF Bit Bit v2", "East Sea Dokdo", "Nanum Myeongjo", Georgia, serif;
+  --font: "Galmuri11", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --display-font: var(--font);
   font-synthesis: none;
 }
 
@@ -205,11 +206,6 @@ body[data-page="home"] .masthead { pointer-events: none; filter: drop-shadow(0 1
 .facility-guide:is(:focus-visible, [data-nearby="true"]) { z-index: 1; }
 @media (hover: hover) {
   .facility-guide:hover { opacity: 1; }
-}
-.home-test-label {
-  position: absolute; z-index: 2; pointer-events: none;
-  left: max(.65rem, env(safe-area-inset-left)); bottom: max(.65rem, env(safe-area-inset-bottom));
-  padding: .25rem .6rem; background: #15100cd9; color: var(--gold);
 }
 .deck-back {
   position: absolute; z-index: 2; top: max(.45rem, env(safe-area-inset-top)); left: max(.45rem, env(safe-area-inset-left));
@@ -522,3 +518,5 @@ body[data-page="game"] .page { width: 100%; margin: 0; }
 @media (max-width: 620px) and (orientation: portrait) {
   .route-chart { min-height: 148px; }
 }
+
+html[data-galmuri-status="loading"] body { visibility: hidden; }

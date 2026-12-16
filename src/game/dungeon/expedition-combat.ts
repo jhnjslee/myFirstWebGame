@@ -225,6 +225,9 @@ function travel(unit: ExpeditionUnit, destination: FieldPoint, companions: reado
   dy = dy * scale * movement.depthPace;
   for (const other of companions) {
     if (other === unit || !other.hp) continue;
+    // Outside the separation rectangle the Euclidean force is always zero.
+    if (Math.abs(unit.x - other.x) >= separation ||
+        Math.abs(unit.y - other.y) * depthWeight >= separation) continue;
     const distance = fieldDistance(unit, other);
     if (distance >= separation) continue;
     const spread = (separation - distance) * movement.separationRate;

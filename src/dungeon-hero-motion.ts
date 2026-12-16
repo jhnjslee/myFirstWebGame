@@ -12,6 +12,9 @@ interface Actor {
   canvas: HTMLCanvasElement;
   clips: Clip[];
   elapsed: number;
+  stride: number;
+  lastX?: number;
+  lastY?: number;
   painted: string;
 }
 
@@ -96,7 +99,7 @@ export function createHeroAnimator() {
       const sheet = chapterClip('swordsman', key);
       if (sheet) {
         const cell = frameAt(sheet, reducedMotion.matches && sheet.motion.loop ? 0
-          : walking && key === 'walk' ? actor.elapsed / 1000 : time / duration * sheet.cells.length / sheet.motion.fps);
+          : walking && key === 'walk' ? actor.stride : time / duration * sheet.cells.length / sheet.motion.fps);
         const rendered = key + ':' + cell.cell;
         if (actor.painted !== rendered) {
           const ctx = actor.canvas.getContext('2d')!;
@@ -149,10 +152,18 @@ export function createHeroAnimator() {
           container.insertAdjacentHTML('beforeend', `<div class="dungeon-unit" data-side="party" data-crew="${crew}"><canvas class="dungeon-hero-canvas" style="${frameStyle}"
             width="${heroFrame.width * 2}" height="${heroFrame.height * 2}"></canvas></div>`);
           const node = container.lastElementChild as HTMLElement;
-          actor = { crew, node, canvas: node.querySelector('canvas')!, clips: timeline(crew, ['idle'], budget), elapsed: 0, painted: '' };
+          actor = { crew, node, canvas: node.querySelector('canvas')!, clips: timeline(crew, ['idle'], budget), elapsed: 0, stride: 0, painted: '' };
           actors.set(crew, actor);
           snapshot = '';
         }
+        const hero = run.party.find(unit => unit.crew === crew)!;
+        if (walking && !freeze) {
+          const distance = Math.hypot(hero.x - (actor.lastX ?? hero.x), hero.y - (actor.lastY ?? hero.y));
+          actor.stride += Math.min(distance, .04) / .1;
+          if (run.phase !== 'fighting') actor.stride = actor.elapsed / 1000;
+        }
+        actor.lastX = hero.x;
+        actor.lastY = hero.y;
         actor.node.style.cssText = position;
         actor.node.dataset.slot = String(slot);
         actor.node.dataset.walking = String(walking);
@@ -186,8 +197,8 @@ export function createHeroAnimator() {
       const dx = from.x - to.x, dy = from.y - to.y;
       const animation = actor.canvas.animate([
         { translate: `${dx}px ${dy - Math.max(120, innerHeight * .52)}px`, opacity: 0 },
-        { translate: `${dx}px ${dy}px`, opacity: 1, offset: .64, scale: '1 .94' },
-        { translate: `${dx * .52}px ${dy * .52 - 7}px`, scale: '1.03 1', offset: .78 },
+        { translate: `${dx * .25}px ${dy * .25 - 15}px`, opacity: 1, offset: .64 },
+        { translate: '0 0', offset: .86 },
         { translate: '0 0', scale: '1' },
       ], { duration: 410, easing: 'cubic-bezier(.44,.09,.72,1)' });
       void animation.finished.then(() => { if (actor.node.isConnected) landed(); }, () => {});

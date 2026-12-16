@@ -40,8 +40,8 @@ export function rosterMarkup(run: ExpeditionRun, selection: ExpeditionSelection)
     const hero = run.party.find((entry) => entry.crew === crew)!;
     const sailor = sailorFor(crew);
     const active = canOrganize(run);
-    const face = `${portrait(crew)}<div class="exp-roster-copy"><strong>${sailor.name}</strong><small>Lv.${crewLevel(run.growth[crew])}</small>
-      <span class="exp-hp-text"><b data-value="hp">${hero.hp}</b> / ${hero.maxHp}</span><meter min="0" max="${hero.maxHp}" value="${hero.hp}" aria-label="${sailor.name} 체력"></meter></div>`;
+    const face = `${portrait(crew)}<div class="exp-roster-copy"><strong>${sailor.name}</strong>${active ? `<small>Lv.${crewLevel(run.growth[crew])}</small>` : ''}
+      <span class="exp-hp-text"><b data-value="hp">${hero.hp}</b>/${hero.maxHp}</span><meter min="0" max="${hero.maxHp}" value="${hero.hp}" aria-label="${sailor.name} 체력"></meter></div>`;
     return `<div class="exp-sailor" id="raid-vital-${crew}" data-job="${crew}" data-down="${!hero.hp}">
       ${active ? raidButton(`crew-${slot}`, face, `aria-pressed="${selection.crew === crew && selection.recruit === undefined}"`) : `<div class="exp-roster-face">${face}</div>`}
       <small class="exp-unit-status">${statusLabels(hero).join(' · ')}</small>${active ? '' : `<div class="exp-cooldowns">${hero.skills.map((skill, index) =>
@@ -57,6 +57,8 @@ export function updateVitals(root: HTMLElement, run: ExpeditionRun) {
     node.dataset.down = String(!hero.hp);
     const meter = node.querySelector('meter')!;
     if (meter.value !== hero.hp) {
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        meter.animate([{ filter: hero.hp < meter.value ? 'brightness(1.8) sepia(1)' : 'brightness(1.6)' }, { filter: 'none' }], 190);
       meter.value = hero.hp;
       node.querySelector('[data-value="hp"]')!.textContent = String(hero.hp);
     }
@@ -82,7 +84,7 @@ function cardSlot(run: ExpeditionRun, crew: CrewId, slot: LoadoutSlot, active?: 
   const current = equippedCard(run.builds[crew], slot);
   const key = slotKey(slot);
   const hasCards = cardOptions(run.builds, run.inventory, crew, slot).length > 0;
-  return raidButton(`slot-${key}`, current ? `${skillIcon(current)}<span>${cardFor(current).name}</span>` : `${pixelIcon('plus')}<span>${cardKind[slot.kind]}</span>`,
+  return raidButton(`slot-${key}`, current ? `${skillIcon(current)}<span>${cardFor(current).name}${run.inventory.upgrades[current] ? ' +' + run.inventory.upgrades[current] : ''}</span>` : `${pixelIcon('plus')}<span>${cardKind[slot.kind]}</span>`,
     `class="exp-slot" data-build-slot="${key}" data-ready="${hasCards}" aria-pressed="${active && slotKey(active) === key || false}"
     aria-label="${slot.index + 1}번 ${cardKind[slot.kind]} 슬롯${current ? ' · ' + cardFor(current).name : ''}"`);
 }
@@ -90,9 +92,9 @@ function cardSlot(run: ExpeditionRun, crew: CrewId, slot: LoadoutSlot, active?: 
 export function contextMarkup(run: ExpeditionRun, selection: ExpeditionSelection, reveal: boolean) {
   const { crew, recruit, slot, result: selectedResult } = selection;
   if (recruit !== undefined) {
-    const stock = crewIds.filter((id) => !run.roster.includes(id));
+    const stock = [...crewIds].sort((a,b) => Number(run.roster.includes(a)) - Number(run.roster.includes(b)));
     return `<header><h2>출전 선원</h2>${iconButton('close-context', '닫기', 'cross')}</header><section class="exp-context-body exp-recruits">
-      ${stock.map((id) => raidButton(`recruit-${id}`, `${portrait(id)}<span><strong>${sailorFor(id).name}</strong><small>${expeditionJobs[id].name} · Lv.${crewLevel(run.growth[id])}</small></span>`, `data-job="${id}"`)).join('')}
+      ${stock.map((id) => raidButton(`recruit-${id}`, `${portrait(id)}<span><strong>${sailorFor(id).name}</strong><small>${run.roster.includes(id) ? '출전 중 · ' : ''}${expeditionJobs[id].name} · Lv.${crewLevel(run.growth[id])}</small></span>`, `data-job="${id}" ${run.roster.includes(id) ? 'disabled' : ''}`)).join('')}
       ${!stock.length ? '<p>모든 선원이 출전 중입니다.</p>' : ''}</section>`;
   }
   if (!crew) return '';
@@ -119,7 +121,7 @@ export function contextMarkup(run: ExpeditionRun, selection: ExpeditionSelection
     <div class="exp-crew-tools">${iconButton('growth', '성장 트리', 'star', `data-notify="${freePoints(record) > 0}"`)}${iconButton('close-context', '닫기', 'cross')}</div>
   </header><div class="exp-build-columns">
     <section class="exp-context-body exp-build-slots">
-      <h3>스킬 조합</h3><div class="exp-pairs">${pairs}</div>
+      <div class="exp-combination-labels"><span>기본</span><span>연계</span><strong>결과</strong></div><div class="exp-pairs">${pairs}</div>
       <h3>특성</h3><div class="exp-traits">${build.traits.map((_, index) => cardSlot(run, crew, { kind: 'trait', index }, slot)).join('')}</div>
     </section>
     <section class="exp-pick" aria-label="카드 편성">

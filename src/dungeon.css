@@ -272,9 +272,8 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
   content: ''; position: absolute; z-index: 1; inset: 0;
   background: #100d13; opacity: var(--passage-shade, 0); pointer-events: none;
 }
-#dungeon-arena[data-follow="true"] #dungeon-units .dungeon-unit { transition: left var(--stride-time, 50ms) linear, top var(--stride-time, 50ms) linear; }
+#dungeon-arena[data-follow="true"] :is(#dungeon-units,#dungeon-shadows) .dungeon-unit { transition: left var(--stride-time, 50ms) linear, top var(--stride-time, 50ms) linear; }
 .dungeon-unit[data-side="party"][data-facing="left"] .dungeon-hero-canvas { transform: translateX(-50%) scaleX(-1); }
-.dungeon-wave-enemy[data-walking="true"] .dungeon-wave-sprite { animation: exp-stride .31s ease-in-out infinite alternate; }
 .expedition-shell #dungeon-backdrop::after {
   background: linear-gradient(90deg, #0a0c16b5, transparent 32%), radial-gradient(ellipse at 66% 63%, transparent 36%, #0a0c17ae 100%);
 }
@@ -283,12 +282,10 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
 .dungeon-arena[data-selected="giant"] [data-crew="giant"] .dungeon-hero-canvas,
 .dungeon-arena[data-selected="wanderer"] [data-crew="wanderer"] .dungeon-hero-canvas,
 .dungeon-arena[data-selected="diva"] [data-crew="diva"] .dungeon-hero-canvas { filter: drop-shadow(0 0 .24rem #ebc981be); }
-.dungeon-unit[data-walking="true"][data-motion="idle"] .dungeon-hero-canvas { animation: exp-stride .4s ease-in-out infinite alternate; }
 .exp-dust {
   position: absolute; left: var(--x); top: var(--y); width: 2.5rem; height: .65rem; translate: -50% -50%;
   background: radial-gradient(ellipse, #e8b376b0 10%, #99755455 46%, transparent 72%);
 }
-@keyframes exp-stride { from { translate: 0 .5px; } to { translate: 0 -2.5px; } }
 .exp-hud {
   position: absolute; z-index: 2; inset: 0 0 auto; height: calc(var(--hud) + var(--top));
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, .78fr) auto; align-items: center;
@@ -375,7 +372,18 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
 .exp-crew-header small { display: block; color: #e3bc90; font-size: clamp(.58rem, 1vw, .83rem); }
 .exp-crew-header progress { display: block; width: 84%; margin-top: .23rem; height: .22rem; }
 .exp-crew-tools { display: flex; align-self: start; gap: .16rem; }
-.exp-context-body, .exp-shop-body, .exp-utility[data-panel="reward"] { width: clamp(13.5rem, 37vw, 29rem); }
+.exp-context-body, .exp-shop-body {
+  width: 100%; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  padding: clamp(4px, .75vw, 12px); scrollbar-width: thin;
+}
+.exp-context[data-layout="crew"] {
+  height: fit-content; bottom: auto;
+  max-height: calc(100% - var(--hud) - var(--top) - var(--gutter) - var(--bottom));
+}
+.exp-recruits { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; }
+.exp-recruits button { width: 100%; min-width: 0; min-height: 44px; overflow-wrap: anywhere; }
+.exp-recruits button > span { min-width: 0; }
+.exp-utility[data-panel="reward"] { width: clamp(13.5rem, 37vw, 29rem); }
 .exp-reward-count { color: #e9c790; }
 .exp-blind-rewards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(.22rem,.64vw,.5rem); }
 .expedition-shell :is(.exp-blind-rewards > .exp-reward-back, .exp-blind-rewards .raid-game-card) { width: 100%; min-height: clamp(3.2rem, 14vh, 7.4rem); }
@@ -403,11 +411,11 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
 .exp-stats { justify-content: space-between; font-variant-numeric: tabular-nums; font-size: clamp(.61rem, 1.12vw, .91rem); margin-inline: .25rem; white-space: nowrap; }
 .exp-stats .raid-pixel { --icon-size: .88rem; }
 .exp-pairs { display: grid; gap: .26rem; }
-.exp-pair { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr); gap: clamp(.1rem,.4vw,.4rem); align-items: center; }
+.exp-pair { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1.16fr); gap: clamp(.1rem,.4vw,.4rem); align-items: center; }
 .exp-pair > .raid-pixel { --icon-size: clamp(.6rem, 1.1vw, 1.03rem); opacity: .75; }
 .exp-traits { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .28rem; }
 .expedition-shell .exp-slot {
-  display: grid; place-content: center; justify-items: center; gap: .12rem;
+  display: grid; grid-template-columns: minmax(0,1fr); place-content: center; justify-items: center; gap: .12rem; overflow-wrap: anywhere;
   width: 100%; min-height: clamp(2.1rem, 8.3vh, 5.3rem); padding: .17rem .08rem;
   overflow: hidden; white-space: normal; word-break: keep-all; color: #e6c9a0;
   font-size: clamp(.56rem, .85vw, .76rem); text-align: center;

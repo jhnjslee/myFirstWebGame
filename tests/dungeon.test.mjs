@@ -17,7 +17,7 @@ const { freshGrowth, normalizeGrowth, freePoints } = await vite.ssrLoadModule(pa
 const { fieldDistance, harborCaptainPhase, simulateExpeditionStep } = await vite.ssrLoadModule(path + 'expedition-combat.ts');
 const { chapterScenes } = await vite.ssrLoadModule('/src/dungeon-scenes.ts');
 const { chapterActors, sheetCells } = await vite.ssrLoadModule('/src/dungeon-chapter-sprites.ts');
-const { dungeonProjection, followDungeonParty, projectDungeonPoint, zoomDungeonProjection } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
+const { stagingX, dungeonProjection, followDungeonParty, projectDungeonPoint, zoomDungeonProjection } = await vite.ssrLoadModule('/src/dungeon-projection.ts');
 
 const { spawnOrder } = await vite.ssrLoadModule(path + 'waves.ts');
 
@@ -334,4 +334,15 @@ test('letterbox-free landscape camera anchors the party while keeping its floor 
     assert.ok(Math.abs(center.y - projectDungeonPoint({ x: 0, y: .865 }, plain).y) < .01);
     assert.deepEqual(party, [{ x: 3.2, y: .702 }, { x: 3.35, y: .815 }]);
   }
+});
+
+test('crew preview separates feet without changing world coordinates or attack positions', () => {
+  const run = fullCrew();
+  const before = structuredClone(run.party);
+  const feet = run.party.map(hero => stagingX(run, hero)).sort((a,b) => a-b);
+  assert.ok(feet.slice(1).every((x, i) => x - feet[i] > .08));
+  assert.deepEqual(run.party, before);
+  readyExpedition(run);
+  enterExpeditionRoom(run, constant);
+  for (const hero of run.party) assert.equal(stagingX(run, hero), hero.x);
 });
