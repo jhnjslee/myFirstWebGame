@@ -18,8 +18,9 @@ interface Motion {
 
 type ActorId = 'swordsman' | 'harborGuard';
 
+// The swordsman’s opaque boot soles end on row 82. Anchor at the lower edge of that pixel.
 function clip(file: string, fps = 8, loop = true, impactFrame?: number): Motion {
-  return { file, width: 96, height: 96, fps, loop, scale: 1, anchor: { x: 48, y: 92 },
+  return { file, width: 96, height: 96, fps, loop, scale: 1, anchor: { x: 48, y: 83 },
     ...(impactFrame === undefined ? {} : { impactFrame, effectFrame: impactFrame }) };
 }
 
