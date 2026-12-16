@@ -1,3 +1,4 @@
+import { preparePirateSliders } from './pirate-ui';
 import { battleLayers, dungeonFieldMarkup, loadDungeonArt } from './dungeon-arena';
 import { boxCenter, createCardEffects } from './dungeon-card-view';
 import { createCombatFeedback } from './dungeon-combat-feedback';
@@ -450,6 +451,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
         <label>효과음<input data-feel="sound" type="checkbox" ${audio.sound() ? 'checked' : ''}></label>
         <label>화면 흔들림<input data-feel="shake" type="checkbox" ${feel.shake ? 'checked' : ''}></label>
         ${raidButton('exit', '갑판으로')}</section>`;
+    preparePirateSliders(dialog());
     dialog().showModal();
   }
 

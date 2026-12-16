@@ -9,7 +9,7 @@ const unexplored = '#08090b';
 
 export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void) {
   overlay.innerHTML = `<section class="battle-map-panel">
-    <header class="battle-map-heading"><h2 id="overlay-title">전장 지도</h2><button type="button" data-close-map aria-keyshortcuts="M Escape">닫기</button></header>
+    <header class="battle-map-heading"><h2 id="overlay-title">전장 지도</h2><button type="button" data-close-map aria-label="닫기" aria-keyshortcuts="M Escape"></button></header>
     <canvas class="battle-chart" tabindex="0" data-menu-scroll aria-label="전장 지도. 방향키나 끌기로 둘러볼 수 있습니다."></canvas>
     <footer class="battle-map-controls">
       <div class="battle-map-legend"><span>현재 시야</span><span>탐색 완료</span><span>미탐색</span></div>

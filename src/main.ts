@@ -23,6 +23,9 @@ import { bossStage, stages, stageUnlocked, survivalStages, type BattleView, type
 import { activeBoss, advanceRun, createRun, pickUpgrade, playerMaxMana, practiceCommand, xpRequired, type Run } from './game/survival';
 import { handleMenuKey, menuControls, menuEntry, replaceMenuList } from './menu-input';
 import { mountShip } from './ship-ui';
+import { mountPirateUi, syncPirateSlider } from './pirate-ui';
+
+mountPirateUi(document.querySelector<HTMLElement>('#pages')!);
 
 const screens = [...document.querySelectorAll<HTMLElement>('[data-screen]')];
 const wallet = document.querySelector<HTMLElement>('#wallet')!;
@@ -272,6 +275,7 @@ function readCurrentProfile() {
 
 function renderBgmVolume(volume: number) {
   bgmVolumeSetting.value = String(volume);
+  syncPirateSlider(bgmVolumeSetting);
   bgmVolumeValue.textContent = `${volume}%`;
   bgmVolumeSetting.setAttribute('aria-valuetext', `${volume}%`);
   music.setVolume(volume);
