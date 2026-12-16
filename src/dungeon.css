@@ -272,7 +272,7 @@ body[data-page="dungeon"] .page { width: 100%; height: 100dvh; margin: 0; }
   content: ''; position: absolute; z-index: 1; inset: 0;
   background: #100d13; opacity: var(--passage-shade, 0); pointer-events: none;
 }
-#dungeon-arena[data-follow="true"] :is(#dungeon-units,#dungeon-shadows) .dungeon-unit { transition: left var(--stride-time, 50ms) linear, top var(--stride-time, 50ms) linear; }
+#dungeon-arena[data-follow="true"] :is(#dungeon-units,#dungeon-shadows) .dungeon-unit:not([data-dead="true"]) { transition: left var(--stride-time, 50ms) linear, top var(--stride-time, 50ms) linear; }
 .dungeon-unit[data-side="party"][data-facing="left"] .dungeon-hero-canvas { transform: translateX(-50%) scaleX(-1); }
 .expedition-shell #dungeon-backdrop::after {
   background: linear-gradient(90deg, #0a0c16b5, transparent 32%), radial-gradient(ellipse at 66% 63%, transparent 36%, #0a0c17ae 100%);

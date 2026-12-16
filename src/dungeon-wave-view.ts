@@ -41,8 +41,7 @@ export function createWaveView() {
   const active = new Map<number, EnemyView>();
   const pooled: EnemyView[] = [];
   let host: HTMLElement | undefined;
-  let cameraNow = 0;
-  const bodies = new Map<number, { view: EnemyView; x: number; y: number; started: number }>();
+  const bodies = new Map<number, { view: EnemyView; x: number; y: number; started: number; animated: boolean }>();
   let bodyFrame = 0;
   const guard = (kind?: ExpeditionEnemy['kind']) => kind === 'navy' || kind === 'recruit';
   void warmChapterActor('harborGuard');
@@ -66,19 +65,18 @@ export function createWaveView() {
   function animateBodies(now: number) {
     bodyFrame = 0;
     const clip = chapterClip('harborGuard', 'death');
-    const duration = clip ? clip.cells.length / clip.motion.fps : 0;
-    for (const [id, { view, x, y, started }] of bodies) {
+    for (const [id, { view, started, animated }] of bodies) {
       const age = (now - started) / 1000;
-      if (age >= duration + .5) {
+      const duration = animated && clip ? clip.cells.length / clip.motion.fps + .5 : .33;
+      if (age >= duration) {
         view.node.remove();
         view.node.style.opacity = '';
         pooled.push(view);
         bodies.delete(id);
         continue;
       }
-      view.node.style.setProperty('--x', `calc(var(--world-left) + ${x - cameraNow} * var(--world-width))`);
-      view.node.style.opacity = String(Math.min(1, (duration + .5 - age) / .2));
-      drawGuard(view, 'death', age);
+      view.node.style.opacity = String(Math.min(1, (duration - age) / .2));
+      if (animated) drawGuard(view, 'death', age);
     }
     if (bodies.size) bodyFrame = requestAnimationFrame(animateBodies);
   }
@@ -90,7 +88,6 @@ export function createWaveView() {
   }
 
   function renderEnemies(container: HTMLElement, run: ExpeditionRun, scene: DungeonScene, camera: number, actorScale: number, projection: DungeonProjection, width: number, events: readonly CombatEvent[]) {
-    cameraNow = camera;
     if (container !== host) {
       for (const [id, view] of active) release(id, view);
       host = container;
@@ -105,13 +102,24 @@ export function createWaveView() {
       if (visible.has(id)) continue;
       const event = events.find(entry => entry.side === 'enemy' && entry.slot === id && entry.defeated);
       const point = event?.point ?? view.position;
-      if (event && point && (run.phase === 'fighting' || run.phase === 'between-waves' || run.phase === 'won-room')
-        && guard(view.kind) && drawGuard(view, 'death', 0)) {
+      if (event && point && (run.phase === 'fighting' || run.phase === 'between-waves' || run.phase === 'won-room')) {
         active.delete(id);
         view.node.dataset.dead = 'true';
-        bodies.set(id, { view, ...point, started: performance.now() });
+        view.node.dataset.walking = 'false';
+        delete view.node.dataset.hurt;
+        for (const sprite of [view.image, view.sprite]) {
+          for (const animation of sprite.getAnimations()) animation.cancel();
+        }
+        const animated = guard(view.kind) && drawGuard(view, 'death', 0);
+        bodies.set(id, { view, x: point.x, y: point.y, animated, started: performance.now() });
         if (!bodyFrame) bodyFrame = requestAnimationFrame(animateBodies);
       } else release(id, view);
+    }
+    for (const { view, x, y } of bodies.values()) {
+      const position = projectDungeonPoint({ x: x - camera, y }, projection);
+      view.node.style.setProperty('--x', `${position.x}px`);
+      view.node.style.setProperty('--y', `${position.y}px`);
+      view.node.style.setProperty('--depth', String(Math.round(y * 1000)));
     }
     for (const enemy of onScreen) {
       let view = active.get(enemy.slot);

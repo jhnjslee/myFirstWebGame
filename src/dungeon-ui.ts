@@ -280,14 +280,14 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
     if (done(run)) voyageId = undefined;
   }
 
-  function paint(reveal = false, persist = true) {
+  function paint(reveal = false, persist = true, events = run.events) {
     root.dataset.phase = run.phase;
     member('roster').innerHTML = rosterMarkup(run, selection);
     member('route').innerHTML = routeMarkup(run.room);
     panel(reveal);
     hud();
     actions();
-    paintField();
+    paintField(false, events);
     syncMusic();
     if (persist) saveVoyage();
   }
@@ -332,7 +332,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       selection.utility = run.rewardPicks ? 'reward' : undefined;
       cue('treasure');
     } else cue(run.phase === 'defeat' ? 'loss' : 'waveEnd');
-    paint();
+    paint(false, true, events);
   }
 
   function pause() {

@@ -61,7 +61,7 @@ export function createCombatFeedback(root: HTMLElement, settings: DungeonFeelSet
     ], 580, () => { node.remove(); numbers.delete(node); });
   }
 
-  function echo(sprite: HTMLCanvasElement | HTMLImageElement | null | undefined, direction: number, defeated = false) {
+  function echo(sprite: HTMLCanvasElement | HTMLImageElement | null | undefined, direction: number) {
     const layer = overlay();
     if (!sprite || !layer || echoes.size >= maxEchoes || reduced.matches || settings.effects < 25) return;
     const frame = sprite.getBoundingClientRect();
@@ -80,14 +80,10 @@ export function createCombatFeedback(root: HTMLElement, settings: DungeonFeelSet
     ghost.style.cssText = `left:${frame.left - bounds.left}px;top:${frame.top - bounds.top}px;width:${frame.width}px;height:${frame.height}px`;
     layer.append(ghost);
     echoes.add(ghost);
-    animate(ghost, defeated ? [
-      { opacity: .94, scale: '1', filter: 'brightness(1.75)' },
-      { opacity: .66, translate: `${direction * 8}px -4px`, scale: '1.07 .91', offset: .27 },
-      { opacity: 0, translate: `${direction * 18}px 14px`, scale: '1.1 .45', filter: 'brightness(.75)' },
-    ] : [
+    animate(ghost, [
       { opacity: .36, filter: 'brightness(1.9)', translate: '0 0' },
       { opacity: 0, translate: `${direction * 16}px 4px`, filter: 'brightness(1)' },
-    ], defeated ? 330 : 165, () => { ghost.remove(); echoes.delete(ghost); });
+    ], 165, () => { ghost.remove(); echoes.delete(ghost); });
   }
 
   function readWindup(run: ExpeditionRun) {
@@ -123,10 +119,9 @@ export function createCombatFeedback(root: HTMLElement, settings: DungeonFeelSet
     const node = actor(event.side, event.slot);
     const sprite = picture(node);
     const direction = event.from && event.from.x !== event.point.x ? Math.sign(event.point.x - event.from.x) : event.side === 'party' ? -1 : 1;
-    if (event.defeated) {
-      if (!sprite?.classList.contains('exp-guard-sprite')) echo(sprite, direction, event.side === 'enemy');
-      if (event.side === 'enemy') return intensity;
-    }
+    // The field owns enemy deaths. A screen-space echo or hit tween would move the corpse.
+    if (event.side === 'enemy' && (event.defeated || node?.dataset.dead === 'true')) return intensity;
+    if (event.defeated && !sprite?.classList.contains('exp-guard-sprite')) echo(sprite, direction);
     if (node) {
       node.dataset.vfxPhase = 'impact';
       if (!reduced.matches) node.dataset.hitStopUntil = String(now + duration(vfx.hitStopMs * intensity));
