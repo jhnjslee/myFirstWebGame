@@ -10,7 +10,6 @@ export interface Wave {
   interval: number;
   cap: number;
   groups: readonly SpawnGroup[];
-  direction?: 'right' | 'left';
   pressure?: { health: number; speed: number };
 }
 

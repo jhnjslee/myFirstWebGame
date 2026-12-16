@@ -7,11 +7,20 @@ export const edgeGuideSize = { width: 118, height: 48 };
 export function createFacilityGuide(name: string, action: string, select: () => void) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'facility-guide';
-  button.style.setProperty('--edge-guide-width', `${edgeGuideSize.width}px`);
-  button.style.setProperty('--edge-guide-height', `${edgeGuideSize.height}px`);
   button.setAttribute('aria-label', `${name} · ${action}`);
   button.addEventListener('click', select);
+  return { button, ...createGuide(button, name) };
+}
+
+export function createDirectionGuide(name: string) {
+  const element = document.createElement('span');
+  return { element, ...createGuide(element, name) };
+}
+
+function createGuide(element: HTMLElement, name: string) {
+  element.className = 'facility-guide';
+  element.style.setProperty('--edge-guide-width', `${edgeGuideSize.width}px`);
+  element.style.setProperty('--edge-guide-height', `${edgeGuideSize.height}px`);
 
   const sign = document.createElement('img');
   sign.className = 'facility-guide-sign';
@@ -22,15 +31,14 @@ export function createFacilityGuide(name: string, action: string, select: () => 
   const label = document.createElement('span');
   label.className = 'facility-guide-name';
   label.textContent = name;
-  button.append(sign, label);
+  element.append(sign, label);
 
   return {
-    button,
     place(x: number, y: number, edge?: GuideEdge) {
-      button.style.setProperty('--x', `${Math.round(x)}px`);
-      button.style.setProperty('--y', `${Math.round(y)}px`);
-      if (edge) button.dataset.edge = edge;
-      else delete button.dataset.edge;
+      element.style.setProperty('--x', `${Math.round(x)}px`);
+      element.style.setProperty('--y', `${Math.round(y)}px`);
+      if (edge) element.dataset.edge = edge;
+      else delete element.dataset.edge;
     },
   };
 }

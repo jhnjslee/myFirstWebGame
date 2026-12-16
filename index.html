@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-galmuri-status="loading">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -75,6 +75,10 @@
       <section id="settings" class="menu-page" aria-labelledby="settings-title" data-screen="settings" hidden>
         <div class="menu-page-heading"><h1 id="settings-title" tabindex="-1">설정</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
         <div class="settings-list" data-menu-entry>
+          <label class="setting" data-menu-row>
+            <span><strong>언어</strong></span>
+            <select id="setting-language"><option value="ko" lang="ko">한국어</option><option value="en" lang="en">English</option></select>
+          </label>
           <label class="setting" data-menu-row><span><strong>전체 소리</strong><small>배경음악과 전투 효과음을 켜거나 끕니다.</small></span><input id="setting-sound" type="checkbox" /></label>
           <div class="setting" data-menu-row>
             <span><label for="setting-bgm-volume"><strong>배경음악 음량</strong></label></span>
@@ -93,7 +97,7 @@
         <div class="menu-page-heading"><h1 id="credits-title" tabindex="-1">제작자</h1><button type="button" class="secondary" data-page="home" data-menu-back>홈으로</button></div>
         <div class="credits-panel">
           <img src="/CrimsonRose-Crew-logo.png" width="1254" height="1254" alt="붉은장미해적단 문장" />
-          <div><h2>붉은장미해적단 프로젝트</h2><dl><div><dt>세계관·캐릭터</dt><dd>붉은장미해적단 기획</dd></div><div><dt>게임 그래픽·효과음</dt><dd>코드로 만든 픽셀 그래픽과 합성 효과음</dd></div><div><dt>그래픽 리소스</dt><dd>프로젝트 로고, 타이틀·갑판·항해실 일러스트와 목재 질감</dd></div><div><dt>메뉴 글꼴</dt><dd><a href="/licenses/east-sea-dokdo.txt" target="_blank" rel="noopener">East Sea Dokdo · SIL OFL 1.1</a></dd></div></dl></div>
+          <div><h2>붉은장미해적단 프로젝트</h2><dl><div><dt>세계관·캐릭터</dt><dd>붉은장미해적단 기획</dd></div><div><dt>게임 그래픽·효과음</dt><dd>코드로 만든 픽셀 그래픽과 합성 효과음</dd></div><div><dt>그래픽 리소스</dt><dd>프로젝트 로고, 타이틀·갑판·항해실 일러스트와 목재 질감</dd></div><div><dt>글꼴</dt><dd><a href="/licenses/galmuri.txt" target="_blank" rel="noopener">Galmuri11 · SIL OFL 1.1</a></dd></div></dl></div>
         </div>
       </section>
 
@@ -154,6 +158,7 @@
               <button type="button" data-practice="unlimited-health" aria-pressed="false">무한 체력 <strong aria-hidden="true">OFF</strong></button>
               <button type="button" data-practice="treasure">상자 배치</button>
               <button type="button" id="practice-metrics" data-practice="metrics" aria-controls="stage-metrics" aria-keyshortcuts="F3" aria-pressed="false">성능 지표</button>
+              <button type="button" id="practice-world" data-practice="world" aria-keyshortcuts="F4" aria-haspopup="dialog">월드 디버그 지도</button>
               <button type="button" data-practice="vault">숨은 보스 전장</button>
               <p id="practice-status" role="status"></p>
             </div>

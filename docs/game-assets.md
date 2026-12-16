@@ -36,9 +36,11 @@ Asset type: transparent 4-column by 4-row cutout sprite atlas for a playable ori
 
 > Use case: stylized-concept. Create an original 16:9 full-bleed pixel-art pirate game menu backdrop, no interface and no text. View from a high bluff overlooking a Caribbean-inspired rocky harbor at dusk: silhouetted palms and dock lanterns at the far left, an original dark three-masted ship with crimson sails and a tiny rose emblem in the right third, teal waves, a band of muted amber light at the horizon, and volcanic cliffs in shadow. Keep the center from top through bottom comparatively dark and quiet so a centered game emblem and a stack of real HTML buttons can be placed on top. Deep indigo and marine teal, garnet accents, old gold highlights. Refined 32-bit pixel art with clearly visible hand-placed clusters, crisp stepped contours, and atmospheric layers. Distinct original landscape, no characters, no existing game artwork, no logos, no type, no borders, no watermark.
 
-타이틀, 세로 메뉴, 주요 화면 제목에는 YoonDesign의 East Sea Dokdo 표시용 서체를 사용한다. 현재 문구에 필요한 글자를 담은 공식 WOFF2를 `src/assets/east-sea-dokdo-title.woff2`에 두었다. 표시용 글자를 추가하려면 Google Fonts의 `text` 범위를 갱신한다. 라이선스는 [배포 파일](../public/licenses/east-sea-dokdo.txt)에 포함된다. [서체 정보](https://fonts.google.com/specimen/East+Sea+Dokdo)
+게임의 메뉴, 제목, 전투 HUD와 지도에는 Galmuri11 Regular와 Bold를 사용한다. [공식 배포](https://github.com/quiple/galmuri) · [SIL OFL 1.1 원문](../public/licenses/galmuri.txt)
 
 ## 메뉴 목재 질감
+
+공통 패널, 버튼, 입력 컨트롤은 사용자가 제공한 [픽셀 UI 원본과 분리 PNG](../UI_STYLE_GUIDE.md#원본과-분리-파일)를 사용한다.
 
 `src/assets/deck-timber.webp`는 내장 ImageGen으로 생성한 픽셀 아트 목재 텍스처다. 홈 간판과 상점, 장비, 설정 등 메뉴 화면에 같은 텍스처를 사용한다. 메뉴 글자와 상호작용은 HTML과 CSS로 구현한다.
 
@@ -124,6 +126,31 @@ Asset type: transparent 4-column by 4-row cutout sprite atlas for a playable ori
 | [facility-sign.webp](../src/assets/arrival/facility-sign.webp) | 버튼 시트 왼쪽 위의 장미, 밧줄, 금색 화살촉과 비율을 유지하고 시설 이름 글자만 삭제. 화면 밖 시설의 방향 표식에 공용으로 사용한다. 시설이 시야에 들어오면 그 위치에 시설명만 표시한다. |
 
 화면 가장자리의 시설명은 가로 표지판 안에 배치한다. 좌우 안내는 장미 화살표를 사용하고, 상하 안내는 같은 에셋의 가로 면에 위아래 방향을 표시한다.
+
+### 패시브 강화 아이콘
+
+사용자가 제공한 픽셀 아트 장비 아이콘 PNG를 내장 ImageGen으로 편집해 체크무늬를 투명 처리했다. [passive-upgrades.webp](../src/assets/passive-upgrades.webp)는 96×96px 프레임 8개로 구성한 384×192px 스프라이트 시트다. 위 행은 이동 속도·공격력·기본 공격 쿨타임·기본 공격 범위, 아래 행은 최대 체력·방어력·수집 반경·경험치 순이다. 레벨업과 보물 상자의 공통 강화 카드가 이 시트를 사용한다. 별도 라이선스 정보는 전달받지 않았다.
+
+> Precise background extraction for a production pixel-art UI sprite sheet. Remove only the baked light gray and white checkerboard background, including checkerboard holes between icon details, to true alpha transparency. Keep the existing artwork, colors, pixel outlines, and eight separate icons at the same positions in an uncropped wide 2:1 canvas, arranged in two rows and four columns. Top left to right: brown boot with teal wind, gold cutlass with red cloth and glints, brown fingerless glove with speed lines, teal crashing wave with curved gold trails. Bottom left to right: red first-aid bag with bottle and bandage, black-and-red officer coat with rose, brass compass with sparkle, brown anchor logbook with gold upgrade arrows. Preserve highlights, gaps, silhouettes and clear gutters, particularly the wind swirls, speed lines, wave foam, and gold upgrade arrows. No text, frames, shadows, new details or added artwork. Do not rearrange, merge, crop or redraw the icons. Output one genuinely transparent sheet.
+
+### 무기 아이콘
+
+사용자가 제공한 256×256px 투명 PNG [원본 시트](../src/assets/weapons/weapon-1.png)에서 무기 10종을 분리했다. 별도 라이선스 정보는 전달받지 않았다. [개별 PNG](../src/assets/weapons/icons/)는 원본의 픽셀 크기와 색, 무기에 딸린 불꽃·연기·밧줄을 유지한다.
+
+| 분류 | 아이콘 |
+| --- | --- |
+| 검 | 해적 커틀러스, 넓은 날 대검, 금장 세검 |
+| 총기 | 부싯돌 권총, 나팔총 |
+| 창·작살 | 밧줄 작살, 붉은 깃창 |
+| 도끼 | 해적 도끼 |
+| 갈고리 | 갈고리 |
+| 폭발물 | 해골 화약 폭탄 |
+
+[무기 아이콘 목록](../src/assets/weapons/catalog.json)에 아이콘의 고유 ID, 분류, 표시 이름, 개별 파일 경로, 원본 시트에서의 좌표와 크기를 기록한다. `sourceBounds`는 원본 왼쪽 위에서 시작하는 픽셀 좌표다. 서로 기울어진 무기의 외곽 사각형이 겹치므로 UI에서는 `file`의 개별 PNG를 사용한다. `attackKind`는 현재 기본 공격에 연결할 수 있는 후보로, 커틀러스·대검은 `sword`, 부싯돌 권총은 `pistol`이다. 장검·단검·총의 실제 공격 규칙은 [장비 정의](../src/game/equipment.ts)에서 관리한다. 이번 변경은 아이콘과 분류표를 추가하는 범위다.
+
+### 선택 카드 프레임
+
+사용자가 제공한 ‘판타지 황금빛 픽셀 UI 장식 세트’ PNG에서 큰 카드와 작은 슬롯의 기본·발광 상태, 장미 제목 리본을 분리해 투명 WebP로 저장했다. 레벨업·보물 상자에서 선택 후보를 표시하고, 상점과 장비 보관함의 항목 테두리에도 같은 그림을 쓴다. 별도 라이선스 정보는 전달받지 않았다. [선택 UI 에셋](../src/assets/choice-ui/)
 
 ## 직접 둘러볼 곳
 

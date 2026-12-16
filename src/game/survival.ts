@@ -49,7 +49,7 @@ export interface Upgrade {
 
 const basicAttackUpgrades: Upgrade[] = [
   { id: 'damage', glyph: '✷', name: '날 세우기', description: '공격력 +25%', apply: ({ stats }) => { stats.damage *= 1.25; } },
-  { id: 'haste', glyph: 'ϟ', name: '재빠른 손놀림', description: '기본 공격 간격 17% 감소', apply: ({ stats }) => { stats.cooldown *= 0.83; } },
+  { id: 'haste', glyph: 'ϟ', name: '재빠른 손놀림', description: '기본 공격 쿨타임 17% 감소', apply: ({ stats }) => { stats.cooldown *= 0.83; } },
   { id: 'range', glyph: '◎', name: '넓어지는 파도', description: '기본 공격 범위 +18%', apply: ({ stats }) => { stats.range *= 1.18; } },
 ];
 const supportUpgrades: Upgrade[] = [
@@ -107,7 +107,13 @@ export interface Run {
   random: () => number;
 }
 
-export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats; weapon?: WeaponAttack }, random = Math.random, ownedEquipment: readonly EquipmentId[] = [], practice = false): Run {
+export function pendingFortObjective(run: Run) {
+  const { stage } = run;
+  if (run.world?.stageOne && stage.kind === 'survival' && stage.finalBoss &&
+    !run.practice && run.elapsed >= stage.duration && !run.finalBoss) return fortArena;
+}
+
+export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats; weapon?: WeaponAttack }, random = Math.random, ownedEquipment: readonly EquipmentId[] = [], practice = false, stageOneWorldSeed?: number): Run {
   const { stats, weapon } = loadout;
   const { x, y } = stage.kind === 'survival' && stage.biome === 'meadow'
     ? stageOneStart : { x: stage.width / 2, y: stage.height / 2 };
@@ -123,7 +129,7 @@ export function createRun(sailor: Sailor, stage: Stage, loadout: { stats: Stats;
     shots: [], hostileShots: [], effects: [], entityId: 0, random,
   };
   if (stage.kind === 'survival') {
-    run.world = createMeadow((random() * 4294967296) >>> 0, { x, y }, stage.biome);
+    run.world = createMeadow((random() * 4294967296) >>> 0, { x, y }, stage.biome, stageOneWorldSeed);
     updateMeadow(run);
     if (!practice) {
       run.boss = 'pending';

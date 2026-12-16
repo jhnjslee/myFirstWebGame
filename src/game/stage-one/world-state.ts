@@ -1,9 +1,9 @@
 import type { RegionId, WorldProp } from './layout';
 import { stageOneSeed } from './layout';
+import { stageOneWorldConfig } from './world-config';
 
 export class WorldState {
-  readonly seed = stageOneSeed;
-  readonly generatorVersion = 1;
+  readonly generatorVersion = stageOneWorldConfig.generatorVersion;
   readonly opened = new Set<string>();
   readonly destroyed = new Set<string>();
   readonly defeatedBosses = new Set<string>();
@@ -11,6 +11,8 @@ export class WorldState {
   readonly discovered = new Set<RegionId>();
   readonly rewards = new Set<string>();
   private readonly propDamage = new Map<string, number>();
+
+  constructor(readonly seed: number = stageOneSeed) {}
 
   hitProp(prop: WorldProp, damage: number) {
     if (!['crate', 'barrel', 'stacked_crates'].includes(prop.art) || this.destroyed.has(prop.id)) return false;

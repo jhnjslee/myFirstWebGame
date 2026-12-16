@@ -9,7 +9,7 @@ export interface DungeonScene {
 
 const defaultScene: DungeonScene = {
   backdrop: { url: prisonCorridor, width: 1672, height: 941 },
-  heroSize: .062, enemySize: .058, shadow: { width: .71, height: .14 },
+  heroSize: .074, enemySize: .063, shadow: { width: .71, height: .14 },
 };
 const scenes: Readonly<Partial<Record<string, DungeonScene>>> = {
   'prison-corridor': defaultScene,

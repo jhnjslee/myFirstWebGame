@@ -1,16 +1,17 @@
 import { stageOneRegions, stageOneSeed, type RegionId } from './layout';
+import { stageOneWorldConfig } from './world-config';
 
 export const regionIds = Object.keys(stageOneRegions) as RegionId[];
 export const biomes = {
-  meadow: { tint: '#5b6040', fog: '#b8c8af', density: .30, recruit: .16, ranged: .07, threat: 1, plants: ['oak_small', 'oak_large', 'rock_c', 'wild_white', 'wild_yellow'] },
-  forest: { tint: '#182e2a', fog: '#a6b5c2', density: .59, recruit: .12, ranged: .04, threat: 1.12, plants: ['pine_a', 'pine_b', 'oak_large', 'stump', 'wild_purple'] },
-  ruins: { tint: '#596154', fog: '#a6acb8', density: .44, recruit: .19, ranged: .16, threat: 1.15, plants: ['rock_b', 'moss_rubble', 'rock_c', 'dead_tree', 'ivy'] },
-  village: { tint: '#5d5147', fog: '#c2aea0', density: .38, recruit: .15, ranged: .12, threat: 1.09, plants: ['oak_small', 'dead_tree', 'stump', 'rock_a', 'reeds'] },
-  outpost: { tint: '#4a4d39', fog: '#b5b597', density: .29, recruit: .23, ranged: .28, threat: 1.23, plants: ['oak_small', 'rock_a', 'rock_c', 'reeds', 'stump'] },
-  lake: { tint: '#273f38', fog: '#b0c9cb', density: .42, recruit: .17, ranged: .14, threat: 1.13, plants: ['reeds', 'dead_tree', 'rock_a', 'wild_purple', 'oak_small'] },
-  hideout: { tint: '#474f30', fog: '#b4bc92', density: .44, recruit: .10, ranged: .05, threat: 1.04, plants: ['pine_a', 'oak_large', 'rock_b', 'stump', 'wild_yellow'] },
-  fort: { tint: '#484956', fog: '#aeb5c4', density: .24, recruit: .24, ranged: .34, threat: 1.31, plants: ['rock_a', 'moss_rubble', 'rock_b', 'dead_tree', 'reeds'] },
-} satisfies Record<RegionId, { tint: string; fog: string; density: number; recruit: number; ranged: number; threat: number; plants: readonly string[] }>;
+  meadow: { tint: '#5b6040', fog: '#b8c8af', recruit: .16, ranged: .07, threat: 1 },
+  forest: { tint: '#182e2a', fog: '#a6b5c2', recruit: .12, ranged: .04, threat: 1.12 },
+  ruins: { tint: '#596154', fog: '#a6acb8', recruit: .19, ranged: .16, threat: 1.15 },
+  village: { tint: '#5d5147', fog: '#c2aea0', recruit: .15, ranged: .12, threat: 1.09 },
+  outpost: { tint: '#4a4d39', fog: '#b5b597', recruit: .23, ranged: .28, threat: 1.23 },
+  lake: { tint: '#273f38', fog: '#b0c9cb', recruit: .17, ranged: .14, threat: 1.13 },
+  hideout: { tint: '#474f30', fog: '#b4bc92', recruit: .10, ranged: .05, threat: 1.04 },
+  fort: { tint: '#484956', fog: '#aeb5c4', recruit: .24, ranged: .34, threat: 1.31 },
+} satisfies Record<RegionId, { tint: string; fog: string; recruit: number; ranged: number; threat: number }>;
 
 export function worldHash(x: number, y: number, seed: number) {
   let hash = Math.imul(x, 0x165667b1) ^ Math.imul(y, 0x27d4eb2d) ^ seed;
@@ -31,12 +32,15 @@ export function terrainNoise(x: number, y: number, period: number, seed: number)
   ) / 2 ** 32;
 }
 
-export function regionAt(x: number, y: number): RegionId {
+export function regionAt(x: number, y: number, seed: number = stageOneSeed): RegionId {
+  const { period, amplitude } = stageOneWorldConfig.regionWarp;
+  const px = x + (terrainNoise(x, y, period, seed + 89) - .5) * amplitude;
+  const py = y + (terrainNoise(x, y, period, seed + 113) - .5) * amplitude;
   let closest: RegionId = 'meadow';
   let distance = Infinity;
   for (const id of regionIds) {
     const { center, radius } = stageOneRegions[id];
-    const score = ((x - center.x) ** 2 + (y - center.y) ** 2) / (radius * radius);
+    const score = ((px - center.x) ** 2 + (py - center.y) ** 2) / (radius * radius);
     if (score >= distance) continue;
     closest = id;
     distance = score;
@@ -44,8 +48,6 @@ export function regionAt(x: number, y: number): RegionId {
   return distance <= 25 ? closest : 'meadow';
 }
 
-export function groundToneAt(x: number, y: number, radius = 290) {
-  const offsetX = (terrainNoise(x, y, radius, stageOneSeed + 89) - .5) * radius;
-  const offsetY = (terrainNoise(x, y, radius, stageOneSeed + 113) - .5) * radius;
-  return regionIds.indexOf(regionAt(x + offsetX, y + offsetY));
+export function groundToneAt(x: number, y: number, seed: number) {
+  return regionIds.indexOf(regionAt(x, y, seed));
 }

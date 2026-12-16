@@ -1,33 +1,20 @@
 import type Phaser from 'phaser';
 import { groundKinds, type GroundKind } from './auto-tile';
-import { biomes, regionIds, worldHash } from './biomes';
+import { biomes, regionIds, terrainNoise, worldHash } from './biomes';
 import { bankPitch, bankStride, shadeSamples, tileKind, tileVariant, type StageOneChunk } from './chunk-generator';
 import { stageOneChunk, stageOneChunkTiles, stageOneTile } from './layout';
-import { propAtlas } from './props';
+import { legacyProps, propAtlas } from './props';
 
 const assets = import.meta.glob<string>([
   '../../assets/stages/meadow/world/objects/*.png',
   '../../assets/stages/meadow/world/tiles/{grass,dirt,stone,water}.png',
-  '../../assets/stages/meadow/{07_plants_flowers,11_pirate_camp,12_buildings,15_docks,18_environment_decor}.png',
+  '../../assets/stages/meadow/{01_terrain,04_paths,07_plants_flowers,11_pirate_camp,12_buildings,13_fences_walls_gates,15_docks,18_environment_decor}.png',
 ], { eager: true, query: '?url', import: 'default' });
 const prefix = '../../assets/stages/meadow/';
 export const worldPropAtlas = 'stage-one-props';
 export const worldGlow = 'stage-one-glow';
 export const worldFog = 'stage-one-fog';
 export const worldShadow = 'stage-one-shadow';
-
-const legacy = {
-  house: ['12_buildings.png', 5, 12, 126, 92],
-  pirate_tent: ['11_pirate_camp.png', 1, 2, 126, 115],
-  pirate_flag: ['11_pirate_camp.png', 214, 3, 52, 82],
-  dock: ['15_docks.png', 125, 5, 125, 135],
-  moss_rubble: ['18_environment_decor.png', 114, 78, 55, 64],
-  wild_white: ['07_plants_flowers.png', 10, 102, 42, 37],
-  wild_yellow: ['07_plants_flowers.png', 64, 103, 40, 37],
-  wild_purple: ['07_plants_flowers.png', 112, 102, 34, 37],
-  reeds: ['07_plants_flowers.png', 73, 61, 61, 38],
-  ivy: ['07_plants_flowers.png', 236, 103, 39, 37],
-} as const;
 
 function canvas(width: number, height = width) {
   const image = document.createElement('canvas');
@@ -97,7 +84,7 @@ function removeFragments(context: CanvasRenderingContext2D, width: number, heigh
 }
 
 async function propImages() {
-  const paths = [...new Set(Object.values(legacy).map(([name]) => name))];
+  const paths = [...new Set(Object.values(legacyProps).map(([name]) => name))];
   const [objects, categories] = await Promise.all([
     Promise.all(Object.entries(propAtlas).map(async ([name, spec]) => [name, await decode(`world/objects/${name}.png`), spec.width, spec.height] as const)),
     Promise.all(paths.map(async (name) => [name, await decode(name)] as const)).then((images) => new Map(images)),
@@ -110,7 +97,7 @@ async function propImages() {
     }
     return [name, prop.image] as const;
   });
-  for (const [name, [sheet, x, y, width, height]] of Object.entries(legacy)) {
+  for (const [name, [sheet, x, y, width, height]] of Object.entries(legacyProps)) {
     const image = categories.get(sheet)!;
     const prop = canvas(width, height);
     const sample = canvas(1);
@@ -167,20 +154,26 @@ function atmosphere(textures: Phaser.Textures.TextureManager) {
 
 export class StageOneArt {
   private readonly pixels: Uint8ClampedArray[];
+  private readonly detailPixels: Uint8ClampedArray[][];
   private readonly shade = canvas(shadeSamples);
   private readonly shadeFrame = this.shade.context.createImageData(shadeSamples, shadeSamples);
   private readonly colors = regionIds.map((id) => Number(`0x${biomes[id].tint.slice(1)}`));
 
-  constructor(private readonly ground: HTMLImageElement[], private readonly props: Map<string, HTMLCanvasElement>) {
+  constructor(private readonly ground: HTMLImageElement[], private readonly props: Map<string, HTMLCanvasElement>,
+    private readonly details: HTMLCanvasElement[][]) {
     this.pixels = ground.map((image) => {
       const strip = canvas(image.width, stageOneTile);
       strip.context.drawImage(image, 0, 0);
       return strip.context.getImageData(0, 0, image.width, stageOneTile).data;
     });
+    this.detailPixels = details.map((group) => group.map((image) => image.getContext('2d')!.getImageData(0, 0, stageOneTile, stageOneTile).data));
   }
 
-  private paintBank(bank: Uint8Array, variant: number, image: ImageData) {
+  private paintBank(bank: Uint8Array, variant: number, image: ImageData, accent: number) {
     const stripWidth = this.ground[0].width;
+    const material = accent & 3;
+    const detail = this.detailPixels[material - 1]?.[variant % 3];
+    const amount = (accent >>> 2) / 63 * .36;
     for (let y = 0; y < stageOneTile; y++) for (let x = 0; x < stageOneTile; x++) {
       const cell = (1 + Math.floor(y / bankPitch)) * bankStride + 1 + Math.floor(x / bankPitch);
       const noise = worldHash(x, y, variant + 721);
@@ -193,9 +186,10 @@ export class StageOneArt {
       const shore = kind === 3 && (bank[cell - 1] !== 3 || bank[cell + 1] !== 3 || bank[cell - bankStride] !== 3 || bank[cell + bankStride] !== 3)
         && (noise & 3) !== 0;
       const ripple = shore ? (noise & 7) - 3 : 0;
-      image.data[output] = shore ? 56 + ripple : color[source];
-      image.data[output + 1] = shore ? 69 + ripple * 2 : color[source + 1];
-      image.data[output + 2] = shore ? 55 + ripple : color[source + 2];
+      const mix = detail && kind === (material === 3 ? 2 : 1) ? amount : 0;
+      image.data[output] = shore ? 56 + ripple : color[source] * (1 - mix) + (detail?.[output] ?? 0) * mix;
+      image.data[output + 1] = shore ? 69 + ripple * 2 : color[source + 1] * (1 - mix) + (detail?.[output + 1] ?? 0) * mix;
+      image.data[output + 2] = shore ? 55 + ripple : color[source + 2] * (1 - mix) + (detail?.[output + 2] ?? 0) * mix;
       image.data[output + 3] = 255;
     }
   }
@@ -227,18 +221,25 @@ export class StageOneArt {
       const value = chunk.ground[index];
       const variant = tileVariant(value);
       const kind = tileKind(value);
+      const accent = chunk.accents[index];
       const x = col * stageOneTile;
       const y = row * stageOneTile;
       const bank = chunk.banks.get(index);
       if (bank) {
-        this.paintBank(bank, variant, border);
+        this.paintBank(bank, variant, border, accent);
         ctx.putImageData(border, x, y);
       } else {
         ctx.drawImage(this.ground[kind], variant * 32, 0, 32, 32, x, y, 32, 32);
+        if (accent) {
+          ctx.globalAlpha = (accent >>> 2) / 63 * .36;
+          ctx.drawImage(this.details[(accent & 3) - 1][variant % 3], x, y);
+          ctx.globalAlpha = 1;
+        }
       }
       const random = worldHash(chunk.x / 32 + col, chunk.y / 32 + row, 233);
       const besideTrack = Boolean(bank && bank.some((cell) => cell !== 0));
-      if (kind === 0 && (besideTrack ? random % 7 === 1 : random % 12 === 1)) {
+      if (kind === 0 && random % (besideTrack ? 13 : 33) === 1
+        && terrainNoise(chunk.x + x, chunk.y + y, 140, 913) > .44) {
         const flower = this.props.get(['wild_white', 'wild_yellow', 'wild_purple', 'reeds'][random % 4])!;
         ctx.globalAlpha = .70;
         ctx.drawImage(flower, x + ((random >>> 7) & 15), y + ((random >>> 3) & 15), 9 + (random & 3), 9);
@@ -250,9 +251,24 @@ export class StageOneArt {
   }
 }
 
+async function loadGroundDetails() {
+  const [terrain, paths] = await Promise.all([decode('01_terrain.png'), decode('04_paths.png')]);
+  return [
+    { image: terrain, x: 15, y: 135, stride: 60, size: 32 },
+    { image: terrain, x: 195, y: 135, stride: 60, size: 32 },
+    { image: paths, x: 4, y: 130, stride: 63, size: 50 },
+  ].map(({ image, x, y, stride, size }) => Array.from({ length: 3 }, (_, index) => {
+    const tile = canvas(stageOneTile);
+    tile.context.drawImage(image, x + index * stride, y, size, size, 0, 0, stageOneTile, stageOneTile);
+    return tile.image;
+  }));
+}
+
 export async function loadStageOneArt(textures: Phaser.Textures.TextureManager) {
-  const [ground, props] = await Promise.all([Promise.all(groundKinds.map((kind: GroundKind) => decode(`world/tiles/${kind}.png`))), propImages()]);
+  const [ground, props, details] = await Promise.all([
+    Promise.all(groundKinds.map((kind: GroundKind) => decode(`world/tiles/${kind}.png`))), propImages(), loadGroundDetails(),
+  ]);
   const frames = registerProps(textures, props);
   atmosphere(textures);
-  return new StageOneArt(ground, frames);
+  return new StageOneArt(ground, frames, details);
 }

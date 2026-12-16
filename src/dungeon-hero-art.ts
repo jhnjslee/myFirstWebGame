@@ -1,5 +1,5 @@
 import manifest from './assets/dungeon-rpg/characters/manifest.json';
-import type { Element } from './game/dungeon/cards';
+import type { Element } from './game/dungeon/elements';
 import type { CrewId } from './game/dungeon/chapter';
 
 export const heroAssetId = {

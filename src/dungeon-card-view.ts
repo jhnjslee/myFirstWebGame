@@ -1,20 +1,30 @@
 import { dungeonFeel } from './dungeon-feel';
 import { jobMark, raidButton, skillIcon } from './dungeon-raid-view';
-import { skillFor, type RaidSkill } from './game/dungeon/raid-board';
+import { pixelIcon } from './dungeon-icons';
+import { cardFor, type CardId } from './game/dungeon/expedition-cards';
 
-interface CardOptions { selected?: boolean; count?: number; note?: string; draggable?: boolean; index?: number; unavailable?: boolean; disabled?: boolean }
+interface CardOptions { selected?: boolean; count?: number; note?: string; index?: number; rank?: number; disabled?: boolean }
+export const cardKind = { base: '기본', link: '연계', trait: '특성' };
 
-export function cardFace(id: RaidSkill, count?: number, note?: string) {
-  const { name, crew, sp } = skillFor(id);
-  return `<span class="raid-card-seal">${jobMark(crew)} <b>${sp}</b></span>${skillIcon(id)}<strong>${name}</strong>${note || count !== undefined ? `<small>${note ?? `×${count}`}</small>` : ''}`;
+export function cardFace(id: CardId, options: CardOptions = {}) {
+  const card = cardFor(id);
+  const { count, note, rank } = options;
+  const mark = card.kind === 'base' ? jobMark(card.crew) : pixelIcon(card.kind === 'link' ? 'link' : 'spark');
+  return `<span class="raid-card-seal">${mark}<b>${rank ? `+${rank}` : cardKind[card.kind]}</b></span>${skillIcon(id)}
+    <strong>${card.name}</strong>${note || count !== undefined ? `<small>${note ?? `×${count}`}</small>` : ''}`;
 }
 
-export function gameCard(action: string, id: RaidSkill, options: CardOptions = {}) {
+export const cardTheme = (id: CardId) => {
+  const card = cardFor(id);
+  return card.kind === 'base' ? card.crew : card.kind;
+};
+
+export function gameCard(action: string, id: CardId, options: CardOptions = {}) {
   const index = options.index ?? 0;
-  const attributes = `class="raid-game-card" data-job="${skillFor(id).crew}" aria-pressed="${Boolean(options.selected)}"
-    aria-label="${skillFor(id).name} · ${skillFor(id).sp} SP${options.note ? ` · ${options.note}` : ''}" style="--card-index:${Math.min(index, 6)};--card-tilt:${[0, -3, 2, -2, 3][index % 5]}deg"
-    ${options.draggable && !options.unavailable ? `data-drag-skill="${id}"` : ''} ${options.unavailable ? 'data-card-unavailable="true"' : ''} ${options.disabled ? 'disabled' : ''}`;
-  return raidButton(action, cardFace(id, options.count, options.note), attributes);
+  const attributes = `class="raid-game-card" data-job="${cardTheme(id)}" aria-pressed="${Boolean(options.selected)}"
+    title="${cardFor(id).detail}" aria-label="${cardFor(id).name}${options.note ? ` · ${options.note}` : ''}" style="--card-index:${Math.min(index, 6)};--card-tilt:${[0, -3, 2, -2, 3][index % 5]}deg"
+    ${action.startsWith('card-') ? 'draggable="true"' : ''} ${options.disabled ? 'disabled' : ''}`;
+  return raidButton(action, cardFace(id, options), attributes);
 }
 
 export const boxCenter = (node: Element | null | undefined) => {
@@ -28,11 +38,11 @@ export function createCardEffects(root: HTMLElement) {
   const running = new Set<Animation>();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-  function flight(id: RaidSkill, from: Center | undefined, to: Center | undefined, kind: 'equip' | 'return' | 'reward' | 'fusion', duration = dungeonFeel.cardMs, delay = 0) {
+  function flight(id: CardId, from: Center | undefined, to: Center | undefined, kind: 'equip' | 'return' | 'reward' | 'result', duration = dungeonFeel.cardMs, delay = 0) {
     if (!from || !to || reduced.matches || running.size >= 10) return;
     const card = document.createElement('span');
     card.className = 'raid-game-card raid-flight';
-    card.dataset.job = skillFor(id).crew;
+    card.dataset.job = cardTheme(id);
     card.innerHTML = cardFace(id);
     card.style.left = `${from.x}px`;
     card.style.top = `${from.y}px`;
@@ -48,9 +58,9 @@ export function createCardEffects(root: HTMLElement) {
     void animation.finished.then(release, release);
   }
 
-  function flash(target: Element | null | undefined, kind: 'equip' | 'reject' | 'fusion', duration = dungeonFeel.cardMs) {
+  function flash(target: Element | null | undefined, kind: 'equip' | 'reject' | 'result', duration = dungeonFeel.cardMs) {
     if (!target || reduced.matches) return;
-    const color = kind === 'reject' ? '#f35b63' : kind === 'fusion' ? '#78e8df' : '#ffe2aa';
+    const color = kind === 'reject' ? '#f35b63' : kind === 'result' ? '#78e8df' : '#ffe2aa';
     target.animate([
       { filter: `brightness(1.6) drop-shadow(0 0 7px ${color})`, translate: kind === 'reject' ? '-3px' : '0 1px' },
       { filter: `drop-shadow(0 0 4px ${color})`, translate: kind === 'reject' ? '3px' : '0 -1px', offset: .4 },

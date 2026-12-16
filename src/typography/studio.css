@@ -1,0 +1,66 @@
+#typography-studio {
+  position: fixed;
+  z-index: 1000;
+  inset: max(.35rem, env(safe-area-inset-top)) max(.35rem, env(safe-area-inset-right)) auto auto;
+  font: 400 .83rem/1.4 var(--font);
+  color: #eee4d1;
+  text-align: start;
+  pointer-events: none;
+}
+#typography-studio :where(button, select, input) { font: inherit; }
+#typography-studio :where(.type-launch, #typography-panel) { pointer-events: auto; }
+#typography-studio .type-launch { display: block; margin-inline-start: auto; padding: .3rem .6rem; font-size: .72rem; }
+#typography-studio button, #typography-studio .type-file {
+  color: #f7e9ce;
+  background: #2b2330;
+  border: 1px solid #816b54;
+  border-radius: 4px;
+  padding: .28rem .5rem;
+  cursor: pointer;
+}
+#typography-panel {
+  background: #1c1821;
+  border: 1px solid #806747;
+  border-radius: 6px;
+  box-shadow: 0 10px 36px #08070bc2;
+  width: min(26rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 2.5rem - env(safe-area-inset-bottom));
+  margin-top: .3rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#typography-panel > header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: .4rem .65rem;
+  background: #211a24;
+  border-bottom: 1px solid #5d4d40;
+}
+#typography-panel h2 { margin: 0; font: 700 1rem/1.25 var(--font); }
+#typography-panel form { display: grid; gap: .45rem; padding: .55rem .65rem .65rem; }
+#typography-panel :where(label, summary) { color: #e9dbc8; }
+#typography-panel label { display: flex; align-items: center; justify-content: space-between; gap: .4rem; }
+#typography-panel :where(select, input[type=number]) { min-width: 0; max-width: 72%; color: #f6e8d0; background: #100e16; border: 1px solid #6f5a48; border-radius: 3px; padding: .15rem .25rem; }
+#typography-panel input[type=number] { width: 4.1rem; }
+#typography-panel input[type=color] { width: 2rem; height: 1.25rem; padding: 0; border: 0; }
+#typography-panel :where(.type-row, .type-actions) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem; }
+#typography-panel .type-groups { display: grid; gap: .35rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#typography-panel fieldset { display: grid; min-inline-size: 0; gap: .25rem; margin: 0; padding: .25rem .35rem .4rem; border: 1px solid #5d4d40; }
+#typography-panel .type-groups label { display: grid; grid-template-columns: minmax(3.3rem, auto) minmax(0, 1fr); }
+#typography-panel .type-groups select { width: 100%; max-width: none; }
+#typography-panel legend { color: #d9b981; }
+#typography-panel .type-columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .3rem; }
+#typography-panel .type-columns:not(.type-colors) label { flex-direction: column; align-items: flex-start; }
+#typography-panel .type-colors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#typography-panel details { border-block-start: 1px solid #5d4d40; padding-block-start: .25rem; }
+#typography-panel summary { margin-block-end: .25rem; cursor: pointer; }
+#typography-panel :where(.type-load, .type-message, .type-font-status) { color: #d3be9b; font-size: .75rem; white-space: pre-line; overflow-wrap: anywhere; }
+#typography-panel .type-samples { background: #130f17; padding: .5rem; border: 1px solid #6f5a48; }
+#typography-panel .type-samples p { margin: .1rem 0 .28rem; overflow-wrap: anywhere; }
+#typography-panel .type-file { position: relative; }
+#typography-panel .type-file input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
+#typography-panel :focus-visible, #typography-panel .type-file:focus-within { outline: 2px solid #e4ba72; outline-offset: 1px; }

@@ -1,0 +1,327 @@
+:root {
+  --pirate-frame-art: url('./assets/pirate-ui/panel_frame.png');
+  --pirate-paper-art: url('./assets/pirate-ui/panel_parchment.png');
+  --pirate-title-art: url('./assets/pirate-ui/panel_title.png');
+  --pirate-button-art: url('./assets/pirate-ui/button_normal.png');
+  --pirate-primary-art: url('./assets/pirate-ui/button_primary.png');
+  --pirate-close-art: url('./assets/pirate-ui/button_close.png');
+  --pirate-track-art: url('./assets/pirate-ui/slider_track.png');
+  --pirate-fill-art: url('./assets/pirate-ui/slider_fill.png');
+  --pirate-thumb-art: url('./assets/pirate-ui/slider_thumb.png');
+  --pirate-unchecked-art: url('./assets/pirate-ui/checkbox_off.png');
+  --pirate-checked-art: url('./assets/pirate-ui/checkbox_on.png');
+  --pirate-toggle-art: url('./assets/pirate-ui/toggle_switch.png');
+  --pirate-cream: #fff0d4;
+  --pirate-paper-ink: #3b2115;
+  --pirate-focus: #ffe09a;
+  --pirate-panel-edge: 19px;
+  --pirate-paper-edge: 13px;
+  --pirate-type-color-title: #ffe1a8;
+  --pirate-type-color-heading: #ffe1a8;
+  --pirate-type-color-active: #f4ce73;
+  --pirate-type-color-inactive: #c1a782;
+  --pirate-type-color-body: #f0d9b5;
+  --pirate-type-color-caption: #c1a782;
+}
+
+/* The native controls and the game markup own input, text, and focus. */
+:is(.pirate-panel, .pirate-modal, .pirate-dialog, .pirate-tooltip),
+#pages :is(.menu-page, .overlay-panel, .battle-map-panel, .exp-dialog, .exp-context, .exp-utility, .exp-result-note, .voy-confirm, .voy-side, .voy-loadout, .voy-vault-panel, .voy-shop-stall) {
+  border: var(--pirate-panel-edge) solid transparent;
+  border-image: var(--pirate-frame-art) 94 90 90 90 fill stretch;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--pirate-cream);
+  image-rendering: pixelated;
+}
+
+#pages :is(.exp-context, .exp-utility, .exp-result-note, .voy-side, .voy-loadout) { --pirate-panel-edge: 13px; }
+#pages :is(.exp-dialog, .voy-confirm)::backdrop { background: #180d09a8; }
+#pages .exp-dialog[data-mode='settings'] { width: min(calc(100% - 1.1rem), 37rem); max-height: min(90dvh, 38rem); }
+#pages .exp-dialog[data-mode='settings'][open] { display: flex; flex-direction: column; overflow: hidden; }
+#pages :is(.exp-context, .exp-utility, .exp-dialog) > header { background: none; border: 0; }
+#pages .exp-utility-footer { background: #411e14b0; }
+#pages .voy-confirm { padding: clamp(.35rem, 1vw, .75rem); }
+#pages .voy-chamber { background: #422719 url('./assets/arrival/chart-room.webp') center / cover; }
+#pages .voy-trade { background: none; }
+#pages .voy-route { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+#pages .voy-route > .voy-side { display: contents; }
+#pages .voy-route > .voy-side > :not(.voy-resume) { display: none; }
+#pages .voy-route > .voy-dungeon-art { grid-area: 1 / 1; }
+#pages .voy-route > .voy-route-detail { grid-area: 1 / 2; }
+#pages .voy-route .voy-resume {
+  grid-area: 2 / 1;
+  align-self: center;
+  justify-self: start;
+  display: flex;
+  flex-flow: row wrap;
+  gap: .1rem .45rem;
+  margin: 0;
+  padding: .28rem .64rem;
+  border: 1px solid transparent;
+  border-image: var(--pirate-button-art) 39 53 39 53 fill / 6px 10px stretch;
+  color: var(--pirate-cream);
+  image-rendering: pixelated;
+}
+#pages .voy-route .voy-resume small { color: inherit; }
+#pages .voy-route:has(.voy-resume) > .voy-local-actions { grid-area: 2 / 2; flex-wrap: wrap; }
+
+.pirate-parchment,
+#pages :is(.settings-list, .sailor-details, .exp-settings, .voy-settings, .voy-route-detail, .voy-vault-detail, .voy-trade-detail, .voy-node-detail, .voy-journal-content, .pirate-tooltip) {
+  --pirate-text-ink: var(--pirate-paper-ink);
+  --pirate-type-shadow: none;
+  border: var(--pirate-paper-edge) solid transparent;
+  border-image: var(--pirate-paper-art) 59 58 56 58 fill stretch;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--pirate-paper-ink);
+  --pirate-type-color-title: var(--type-color-paperTitle, #503522);
+  --pirate-type-color-heading: var(--type-color-paperTitle, #503522);
+  --pirate-type-color-active: var(--type-color-paperEmphasis, #963226);
+  --pirate-type-color-inactive: var(--type-color-paperCaption, #79583a);
+  --pirate-type-color-body: var(--type-color-paperBody, #5c402b);
+  --pirate-type-color-caption: var(--type-color-paperCaption, #79583a);
+  text-shadow: none;
+  image-rendering: pixelated;
+}
+
+#pages :is(.settings-list, .exp-settings, .voy-settings) { padding: clamp(.25rem, 1.2vw, .7rem); }
+#pages .exp-settings { display: grid; gap: .14rem; width: 100%; max-width: none; min-height: 0; overflow: auto; }
+#pages .exp-settings > label { min-width: 0; }
+#pages .exp-settings > button { justify-self: end; margin-block-start: .24rem; }
+#pages :is(.settings-list, .sailor-details, .exp-settings, .voy-settings, .voy-route-detail, .voy-trade-detail, .voy-node-detail, .voy-journal-content)
+  :is(h2, h3, p, label, small, dt, dd, .detail-role, .volume-value, .voy-seals, .voy-muted) {
+  color: var(--pirate-paper-ink);
+  text-shadow: none;
+}
+#pages :is(.voy-route-detail, .voy-journal-content) .voy-monster {
+  border-color: #88562d73;
+  background: #71361918;
+  color: var(--pirate-paper-ink);
+}
+#pages :is(.voy-route-detail, .voy-journal-content) .voy-monster strong { color: var(--pirate-paper-ink); }
+#pages .voy-vault-detail > :is(h2, p, small) { color: var(--pirate-paper-ink); text-shadow: none; }
+#pages :is(.voy-vault-detail, .voy-trade-detail) :is(.raid-game-card, .voy-crew-list button) {
+  --pirate-text-ink: initial;
+  --pirate-type-shadow: initial;
+}
+
+.pirate-title,
+#pages :is(.menu-page-heading > h1, .voyage-header > h1, .exp-dialog > header h2, .exp-utility > header h2, .overlay-title, .battle-map-heading > h2, .voy-confirm > h2, .voy-hud > h1) {
+  --pirate-text-ink: initial;
+  --pirate-type-shadow: initial;
+  display: block;
+  min-width: 0;
+  width: fit-content;
+  max-width: 100%;
+  padding: .48em clamp(.9rem, 2.4vw, 2rem);
+  border: 1px solid transparent;
+  border-image: var(--pirate-title-art) 48 116 44 119 fill / 9px 24px stretch;
+  background: none;
+  color: var(--pirate-cream);
+  line-height: 1.14;
+  letter-spacing: normal;
+  text-shadow: none;
+  overflow-wrap: anywhere;
+  image-rendering: pixelated;
+}
+#pages :is(.overlay-title, .choice-panel .overlay-title) { aspect-ratio: auto; margin-inline: auto; }
+#pages :is(.exp-dialog[data-mode='settings'] > header h2, .exp-utility > header h2, .voy-hud > h1) {
+  border-image-slice: 0 116 0 119 fill;
+  border-image-width: 0 20px;
+}
+#pages .voy-hud > h1 { padding-inline: 1rem; }
+
+.pirate-button,
+#pages :is(.primary, .secondary, .raid-primary, .voy-hud button, .voy-local-actions button, .voy-inline-actions button, .exp-settings > button, .exp-utility-footer > button, .battle-map-tools button, .exp-crew-edit button, .exp-pick-title button) {
+  --pirate-text-ink: initial;
+  --pirate-type-shadow: initial;
+  border: 1px solid transparent;
+  border-image: var(--pirate-button-skin, var(--pirate-button-art)) var(--pirate-button-slice, 39 53 39 53) fill / var(--pirate-button-edge, 8px 13px) stretch;
+  border-radius: 0;
+  background: none;
+  color: var(--pirate-cream);
+  box-shadow: none;
+  padding-inline: clamp(.65rem, 1.35vw, 1rem);
+  text-shadow: none;
+  image-rendering: pixelated;
+  &:is(:hover, [aria-pressed='true']):not(:disabled) {
+    filter: brightness(1.15) saturate(1.05);
+    background: none;
+  }
+  &:active:not(:disabled) { translate: 0 1px; filter: brightness(.9); }
+  &:disabled { filter: saturate(.42) brightness(.78); }
+}
+.pirate-button[data-pirate-button='primary'],
+#pages :is(.primary, .raid-primary) { --pirate-button-skin: var(--pirate-primary-art); --pirate-button-slice: 36 52 38 52; }
+#pages .voy-hud button { --pirate-button-slice: 0 53 0 53; --pirate-button-edge: 0 9px; }
+
+.pirate-button[data-pirate-button='close'],
+#pages :is(button[data-raid^='close-'].exp-icon, button[data-close-map]) {
+  --pirate-close-width: 36px;
+  display: inline-grid;
+  place-items: center;
+  width: var(--pirate-close-width);
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 164 / 165;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  background: var(--pirate-close-art) center / contain no-repeat;
+  image-rendering: pixelated;
+}
+.pirate-button[data-pirate-button='close']:hover:not(:disabled),
+#pages :is(button[data-raid^='close-'].exp-icon, button[data-close-map]):hover { background: var(--pirate-close-art) center / contain no-repeat; filter: brightness(1.19); }
+#pages button[data-raid^='close-'].exp-icon .exp-x { display: none; }
+
+.pirate-slider {
+  --pirate-thumb-width: 25px;
+  --pirate-track-height: 13px;
+  --pirate-thumb-height: calc(var(--pirate-thumb-width) * 116 / 114);
+  position: relative;
+  display: inline-grid;
+  align-items: center;
+  width: 100%;
+  min-width: 4rem;
+  min-height: 33px;
+  isolation: isolate;
+  image-rendering: pixelated;
+}
+.pirate-slider::before, .pirate-slider::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% - var(--pirate-track-height) / 2);
+  height: var(--pirate-track-height);
+  border: 1px solid transparent;
+  border-image: var(--pirate-track-art) 0 37 0 39 fill / 0 8px stretch;
+  pointer-events: none;
+  z-index: -1;
+}
+.pirate-slider::after {
+  inset-inline: 2px;
+  top: calc(50% - (var(--pirate-track-height) - 3px) / 2);
+  height: calc(var(--pirate-track-height) - 3px);
+  border-image: var(--pirate-fill-art) 0 32 0 35 fill / 0 7px stretch;
+  clip-path: inset(0 calc(100% - var(--pirate-slider-fill, 0%)) 0 0);
+}
+#pages :is(.exp-settings, .voy-settings) .pirate-slider { width: min(54%, 22rem); flex: none; }
+.pirate-slider > input[type='range'], #pages .pirate-slider > input[type='range'] {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 33px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.pirate-slider > input::-webkit-slider-runnable-track { height: var(--pirate-track-height); background: transparent; }
+.pirate-slider > input::-moz-range-track { height: var(--pirate-track-height); background: transparent; }
+.pirate-slider > input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--pirate-thumb-width);
+  height: var(--pirate-thumb-height);
+  margin-top: calc((var(--pirate-track-height) - var(--pirate-thumb-height)) / 2);
+  border: 0;
+  background: var(--pirate-thumb-art) center / contain no-repeat;
+}
+.pirate-slider > input::-moz-range-thumb {
+  width: var(--pirate-thumb-width);
+  height: var(--pirate-thumb-height);
+  border: 0;
+  background: var(--pirate-thumb-art) center / contain no-repeat;
+}
+.pirate-slider:has(input:disabled) { filter: saturate(.42) brightness(.77); }
+
+input.pirate-checkbox,
+#pages input[type='checkbox']:is(.pirate-checkbox, #setting-effects, [data-feel='shake'], [data-voy-setting='shake'], [data-world-layer]) {
+  appearance: none;
+  flex: none;
+  width: 24px;
+  height: auto;
+  aspect-ratio: 134 / 133;
+  margin: 0;
+  border: 0;
+  background: var(--pirate-unchecked-art) center / contain no-repeat;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+input.pirate-checkbox:checked,
+#pages input[type='checkbox']:is(.pirate-checkbox, #setting-effects, [data-feel='shake'], [data-voy-setting='shake'], [data-world-layer]):checked {
+  background-image: var(--pirate-checked-art);
+}
+input.pirate-toggle,
+#pages input[type='checkbox']:is(.pirate-toggle, #setting-sound, [data-feel='sound'], [data-feel='bgmEnabled'], [data-voy-setting='sound'], [data-voy-setting='bgmEnabled']) {
+  appearance: none;
+  flex: none;
+  width: 57px;
+  height: auto;
+  aspect-ratio: 319 / 126;
+  margin: 0;
+  border: 0;
+  background: var(--pirate-toggle-art) center / contain no-repeat;
+  transform: scaleX(-1);
+  filter: saturate(.65) brightness(.8);
+  cursor: pointer;
+  image-rendering: pixelated;
+}
+input.pirate-toggle:checked,
+#pages input[type='checkbox']:is(.pirate-toggle, #setting-sound, [data-feel='sound'], [data-feel='bgmEnabled'], [data-voy-setting='sound'], [data-voy-setting='bgmEnabled']):checked {
+  transform: none;
+  filter: none;
+}
+#pages input[type='checkbox']:disabled { filter: saturate(.35) brightness(.72); }
+#pages :is(input[type='range'], input[type='checkbox'], button[data-close-map], .pirate-button):focus-visible {
+  outline: 2px solid #58321c;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--pirate-focus);
+}
+
+.pirate-tooltip {
+  position: fixed;
+  z-index: 80;
+  max-width: min(20rem, calc(100vw - 8px));
+  border: 9px solid transparent;
+  border-image: var(--pirate-paper-art) 59 58 56 58 fill stretch;
+  padding: .22rem .43rem;
+  color: var(--pirate-paper-ink);
+  --pirate-text-ink: var(--pirate-paper-ink);
+  --pirate-type-shadow: none;
+  font-size: .83rem;
+  line-height: 1.42;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+@media (max-height: 480px), (max-width: 640px) {
+  :root { --pirate-panel-edge: 11px; --pirate-paper-edge: 9px; }
+  #pages :is(.exp-context, .exp-utility, .exp-result-note, .voy-side, .voy-loadout) { --pirate-panel-edge: 9px; }
+  #pages :is(.exp-dialog[data-mode='settings'] > header h2, .exp-utility > header h2, .voy-hud > h1) { border-image-width: 0 13px; }
+  #pages :is(.exp-dialog > header h2, .exp-utility > header h2, .voy-hud > h1, .overlay-title) { padding-inline: .7rem; }
+  #pages :is(button[data-raid^='close-'].exp-icon, button[data-close-map]) { --pirate-close-width: 30px; }
+  #pages .voy-hud nav { min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+  #pages .voy-hud > h1 { flex: 0 1 auto; margin-inline-end: auto; }
+  #pages .voy-hud nav button { flex: 1 0 auto; white-space: nowrap; padding-inline: .49rem; }
+  #pages .voy-hud nav .raid-pixel { display: none; }
+  #pages :is(.settings-list, .voy-settings, .exp-settings) { padding: .23rem .34rem; }
+  .pirate-slider { --pirate-thumb-width: 22px; }
+}
+
+@media (max-height: 480px) and (min-width: 480px) {
+  #pages .exp-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .7rem; }
+  #pages .exp-settings > button { grid-column: 1 / -1; }
+}
+
+@media (forced-colors: active) {
+  #pages :is(input[type='checkbox'], .pirate-slider > input[type='range']) { appearance: auto; }
+  #pages input[type='checkbox'] { transform: none; filter: none; }
+  .pirate-slider::before, .pirate-slider::after { display: none; }
+}

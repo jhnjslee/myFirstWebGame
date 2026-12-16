@@ -1,9 +1,12 @@
 import type { Point } from '../stages';
-import { autoTile, groundAt, groundKinds, surfaceAt } from './auto-tile';
-import { biomes, groundToneAt, regionAt, terrainNoise, worldHash } from './biomes';
-import { authoredProps, bridges, fortArena, stageOneChunk, stageOneChunkTiles, stageOneStart, stageOneTile, type WorldProp } from './layout';
+import { autoTile, groundAccentAt, groundAt, groundKinds, surfaceAt } from './auto-tile';
+import { groundToneAt, terrainNoise, worldHash } from './biomes';
+import { stageOneChunk, stageOneChunkTiles, stageOneStart, stageOneTile, type WorldProp } from './layout';
+import { generateClusters, type ClusterCenter } from './object-clusters';
 import { propFootprints } from './props';
 import { SpatialHash, type Bounds } from './spatial-hash';
+import { authoredInChunk, reservedSite } from './structures';
+import { stageOneWorldConfig } from './world-config';
 
 export interface PropCollider extends Bounds { prop: WorldProp }
 export interface StageOneChunk {
@@ -11,10 +14,12 @@ export interface StageOneChunk {
   x: number;
   y: number;
   ground: Uint16Array;
+  accents: Uint8Array;
   tones: Uint8Array;
   banks: Map<number, Uint8Array>;
   spawns: Point[];
   props: WorldProp[];
+  clusters: ClusterCenter[];
   colliders: SpatialHash<PropCollider>;
 }
 
@@ -41,6 +46,7 @@ export function generateChunk(cx: number, cy: number, seed: number) {
   }
   const sample = (col: number, row: number) => halo[(row + 1) * side + col + 1];
   const ground = new Uint16Array(size * size);
+  const accents = new Uint8Array(ground.length);
   const tones = new Uint8Array(shadeSamples ** 2 * 2);
   const banks = new Map<number, Uint8Array>();
   const spawns: Point[] = [];
@@ -48,8 +54,8 @@ export function generateChunk(cx: number, cy: number, seed: number) {
     const px = x + col * stageOneTile;
     const py = y + row * stageOneTile;
     const index = (row * shadeSamples + col) * 2;
-    tones[index] = groundToneAt(px, py);
-    tones[index + 1] = Math.round(59 + terrainNoise(px, py, 135, seed + 414) * 66);
+    tones[index] = groundToneAt(px, py, seed);
+    tones[index + 1] = Math.round(40 + terrainNoise(px, py, 210, seed + 414) * 73);
   }
   for (let row = 0; row < size; row++) {
     for (let col = 0; col < size; col++) {
@@ -60,6 +66,7 @@ export function generateChunk(cx: number, cy: number, seed: number) {
       ground[index] = kind | (mask << 2) | (variant << 10);
       const left = x + col * stageOneTile;
       const top = y + row * stageOneTile;
+      accents[index] = groundAccentAt(left + stageOneTile / 2, top + stageOneTile / 2, seed, kind);
       if (mask !== 255) {
         const bank = new Uint8Array(bankStride ** 2);
         for (let py = 0; py < bankStride; py++) for (let px = 0; px < bankStride; px++) {
@@ -68,35 +75,28 @@ export function generateChunk(cx: number, cy: number, seed: number) {
         }
         banks.set(index, bank);
       }
-      if (kind !== 3 && col % 3 === 1 && row % 3 === 1) {
-        const hash = worldHash(tx + col, ty + row, seed + 62);
-        spawns.push({ x: left + 8 + (hash & 15), y: top + 8 + ((hash >>> 7) & 15) });
-      }
     }
   }
 
-  const props = authoredProps.filter((prop) => prop.x >= x && prop.x < x + stageOneChunk && prop.y >= y && prop.y < y + stageOneChunk);
-  for (let row = 1; row < size; row += 3) {
-    for (let col = 1; col < size; col += 3) {
-      const random = worldHash(tx + col, ty + row, seed + 23);
-      const px = x + col * stageOneTile + (random & 31);
-      const py = y + row * stageOneTile + ((random >>> 5) & 31);
-      const style = biomes[regionAt(px, py)];
-      if (((random >>> 24) & 255) / 255 > style.density || tileKind(ground[row * size + col]) !== 0) continue;
-      if (Math.hypot(px - fortArena.x, py - fortArena.y) < fortArena.radius - 18) continue;
-      if (bridges.some((bridge) => Math.hypot(px - bridge.x, py - bridge.y) < 105)) continue;
-      const nearRoad = [sample(col - 1, row), sample(col + 1, row), sample(col, row + 1), sample(col, row - 1)].some((value) => value !== 0);
-      const art = nearRoad || Math.hypot(px - stageOneStart.x, py - stageOneStart.y) < 87
-        ? ['wild_white', 'wild_yellow', 'wild_purple', 'reeds'][random % 4]
-        : style.plants[random % style.plants.length];
-      if (authoredProps.some((prop) => Math.hypot(px - prop.x, py - prop.y) < 46)) continue;
-      props.push({ id: `${key}:${col},${row}`, x: px, y: py, art, scale: .86 + ((random >>> 11) & 7) * .045 });
-    }
-  }
-
+  const generated = generateClusters({ left: x, top: y, right: x + stageOneChunk, bottom: y + stageOneChunk }, seed);
+  const props = [...authoredInChunk(key), ...generated.props];
   const colliders = new SpatialHash<PropCollider>();
   for (const prop of props) for (const bounds of propFootprints(prop)) colliders.add({ ...bounds, prop }, bounds);
-  return { key, x, y, ground, tones, banks, props, spawns, colliders } satisfies StageOneChunk;
+  const clearance = stageOneWorldConfig.spawnClearance;
+  for (let row = (4 - ty % 3) % 3; row < size; row += 3) {
+    for (let col = (4 - tx % 3) % 3; col < size; col += 3) {
+      if (sample(col, row) === 3) continue;
+      const hash = worldHash(tx + col, ty + row, seed + 62);
+      const px = x + col * stageOneTile + 8 + (hash & 15);
+      const py = y + row * stageOneTile + 8 + ((hash >>> 7) & 15);
+      if (Math.hypot(px - stageOneStart.x, py - stageOneStart.y) < stageOneWorldConfig.initialClearing
+        || reservedSite(px, py, clearance) || surfaceAt(px, py, seed) === 'water') continue;
+      const area = { left: px - clearance, top: py - clearance, right: px + clearance, bottom: py + clearance };
+      if (colliders.some(area, (hit) => hit.left <= area.right && hit.right >= area.left && hit.top <= area.bottom && hit.bottom >= area.top)) continue;
+      spawns.push({ x: px, y: py });
+    }
+  }
+  return { key, x, y, ground, accents, tones, banks, props, spawns, clusters: generated.centers, colliders } satisfies StageOneChunk;
 }
 
 export function chunkGround(chunk: StageOneChunk, tileX: number, tileY: number) {

@@ -16,10 +16,10 @@ import {
 } from './pixel-art';
 import { loadStageOneArt } from './stage-one/art';
 import { ChunkRenderer, worldDepth } from './stage-one/chunk-renderer';
-import { fortArena, stageOneRegions } from './stage-one/layout';
+import { stageOneRegions } from './stage-one/layout';
 import { specialAttacks } from './special-attacks';
 import { clamp, type BattleView, type Point, type Stage } from './stages';
-import { activeBoss, enemyFlashDuration, enemyHitDuration, enemyWindup, playerMaxMana, slashHalfAngle, thrustHalfWidth, updateMeadow, type Run } from './survival';
+import { activeBoss, enemyFlashDuration, enemyHitDuration, enemyWindup, pendingFortObjective, playerMaxMana, slashHalfAngle, thrustHalfWidth, updateMeadow, type Run } from './survival';
 
 type Image = Phaser.GameObjects.Image;
 type Graphics = Phaser.GameObjects.Graphics;
@@ -822,9 +822,10 @@ export class BattleScene extends Phaser.Scene {
       map.fillStyle(id === 'lake' ? 0x508d96 : 0x8b8871)
         .fillCircle(x + (region.x - left) * scale, y + (region.y - top) * scale, 3);
     }
-    if (world && run.stage.kind === 'survival' && !run.practice && run.elapsed >= run.stage.duration && !run.finalBoss) {
-      const dx = fortArena.x - run.player.x;
-      const dy = fortArena.y - run.player.y;
+    const fort = pendingFortObjective(run);
+    if (fort) {
+      const dx = fort.x - run.player.x;
+      const dy = fort.y - run.player.y;
       const fit = Math.max(1, Math.abs(dx * scale) / (width / 2 - 7), Math.abs(dy * scale) / (height / 2 - 7));
       map.fillStyle(0xffaa64).fillCircle(x + width / 2 + dx * scale / fit, y + height / 2 + dy * scale / fit, 3.5);
     }

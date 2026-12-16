@@ -1,18 +1,24 @@
 import { explorationCellSize } from './game/exploration';
-import { stageOneRegions } from './game/stage-one/layout';
+import { fromStart, stageOneRegions } from './game/stage-one/layout';
 import { clamp, type Point } from './game/stages';
 import type { Run } from './game/survival';
+import { drawCanvasLabel, onTypographyChange } from './typography';
+import { drawWorldDebug, worldDebugLayers } from './world-debug-map';
 
 const currentColors = ['#628157', '#bc975b', '#92968b', '#4b8da3'];
 const visitedColors = ['#304731', '#66563a', '#4d524e', '#223f51'];
 const unexplored = '#08090b';
 
-export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void) {
+export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void, restartSeed?: (seed: number) => void) {
+  const debugWorld = restartSeed ? run.world?.stageOne : undefined;
+  const layers = new Set(debugWorld ? ['regions', 'routes', 'sites', 'clusters', 'chunks'] : []);
   overlay.innerHTML = `<section class="battle-map-panel">
-    <header class="battle-map-heading"><h2 id="overlay-title">전장 지도</h2><button type="button" data-close-map aria-keyshortcuts="M Escape">닫기</button></header>
-    <canvas class="battle-chart" tabindex="0" data-menu-scroll aria-label="전장 지도. 방향키나 끌기로 둘러볼 수 있습니다."></canvas>
+    <header class="battle-map-heading"><h2 id="overlay-title">${debugWorld ? '월드 디버그 지도' : '전장 지도'}</h2><button type="button" data-close-map aria-label="닫기" aria-keyshortcuts="M Escape"></button></header>
+    <canvas class="battle-chart" tabindex="0" data-menu-scroll aria-label="지도. 방향키나 끌기로 둘러볼 수 있습니다."></canvas>
     <footer class="battle-map-controls">
-      <div class="battle-map-legend"><span>현재 시야</span><span>탐색 완료</span><span>미탐색</span></div>
+      ${debugWorld ? `<div class="world-debug-layers" aria-label="월드 지도 레이어">${Object.entries(worldDebugLayers).map(([id, label]) =>
+        `<label><input type="checkbox" value="${id}" data-world-layer ${layers.has(id) ? 'checked' : ''} />${label}</label>`).join('')}</div>`
+        : '<div class="battle-map-legend"><span>현재 시야</span><span>탐색 완료</span><span>미탐색</span></div>'}
       <div class="battle-map-tools" role="group" aria-label="지도 보기">
         <button type="button" data-chart="zoom-out" aria-label="축소">−</button>
         <button type="button" data-chart="zoom-in" aria-label="확대">+</button>
@@ -20,11 +26,14 @@ export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void)
         <button type="button" data-chart="player">내 위치</button>
       </div>
     </footer>
+    ${debugWorld ? `<form class="world-debug-seed"><label for="world-seed">월드 시드</label>
+      <input id="world-seed" type="number" data-menu-scroll min="0" max="4294967295" required value="${debugWorld.state.seed}" />
+      <button type="submit">새 훈련에 적용</button></form>` : ''}
   </section>`;
 
   const canvas = overlay.querySelector<HTMLCanvasElement>('.battle-chart')!;
   const context = canvas.getContext('2d')!;
-  const center = { x: run.player.x, y: run.player.y };
+  const center = debugWorld ? fromStart(150, -350) : { x: run.player.x, y: run.player.y };
   const finite = Boolean(run.world?.stageOne || run.stage.kind === 'boss');
   const cellSize = explorationCellSize;
   const detailSize = cellSize / 2;
@@ -48,7 +57,7 @@ export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void)
 
   const bounds = worldBounds();
   const fit = () => Math.min((width - 20) / (bounds.right - bounds.left), (height - 20) / (bounds.bottom - bounds.top));
-  const focusScale = () => Math.max(fit(), Math.min(.55, Math.max(width, height) / 2000));
+  const focusScale = () => Math.max(fit(), debugWorld ? Math.min(width / 3500, height / 2900) : Math.min(.55, Math.max(width, height) / 2000));
   const project = (x: number, y: number): Point => ({ x: (x - center.x) * scale + width / 2, y: (y - center.y) * scale + height / 2 });
 
   function draw() {
@@ -58,7 +67,8 @@ export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void)
     context.fillStyle = unexplored;
     context.fillRect(0, 0, width, height);
 
-    for (const { x, y, ground } of run.exploration.cells.values()) {
+    if (debugWorld) drawWorldDebug(context, debugWorld, layers, project, center, width, height, scale);
+    else for (const { x, y, ground } of run.exploration.cells.values()) {
       const pos = project(x, y);
       if (pos.x >= width || pos.y >= height || pos.x + cellSize * scale <= 0 || pos.y + cellSize * scale <= 0) continue;
       const colors = run.exploration.visible({ x: x + cellSize / 2, y: y + cellSize / 2 }) ? currentColors : visitedColors;
@@ -78,17 +88,12 @@ export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void)
       context.strokeRect(x, y, run.stage.width * scale, run.stage.height * scale);
     }
 
-    if (run.world?.stageOne && scale > .095) {
-      context.font = 'bold 11px system-ui';
+    if (!debugWorld && run.world?.stageOne && scale > .095) {
       context.textAlign = 'center';
-      context.fillStyle = '#fff0c0';
-      context.strokeStyle = '#0e110e';
-      context.lineWidth = 3;
       for (const region of Object.values(stageOneRegions)) {
         if (!run.exploration.seen(region.center)) continue;
         const pos = project(region.center.x, region.center.y);
-        context.strokeText(region.name, pos.x, pos.y - 9);
-        context.fillText(region.name, pos.x, pos.y - 9);
+        drawCanvasLabel(context, 'stage', region.name, pos.x, pos.y - 9, { size: 11, color: '#fff0c0', stroke: '#0e110e', width: 3 });
       }
     }
 
@@ -124,6 +129,19 @@ export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void)
   }
 
   overlay.querySelector('[data-close-map]')?.addEventListener('click', close);
+  for (const input of overlay.querySelectorAll<HTMLInputElement>('[data-world-layer]')) {
+    input.addEventListener('change', () => {
+      if (input.checked) layers.add(input.value);
+      else layers.delete(input.value);
+      draw();
+    });
+  }
+  const seedForm = overlay.querySelector<HTMLFormElement>('.world-debug-seed');
+  seedForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const seed = seedForm.querySelector('input')!.valueAsNumber;
+    if (Number.isInteger(seed) && seed >= 0 && seed <= 0xffffffff) restartSeed?.(seed);
+  });
   for (const button of overlay.querySelectorAll<HTMLButtonElement>('[data-chart]')) {
     button.addEventListener('click', () => {
       const action = button.dataset.chart;
@@ -176,7 +194,8 @@ export function showBattleMap(overlay: HTMLElement, run: Run, close: () => void)
 
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  const unsubscribe = onTypographyChange(draw);
   resize();
   canvas.focus({ preventScroll: true });
-  return () => observer.disconnect();
+  return () => { observer.disconnect(); unsubscribe(); };
 }

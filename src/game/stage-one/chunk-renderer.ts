@@ -5,7 +5,7 @@ import { biomes } from './biomes';
 import { chunkKey, type StageOneChunk } from './chunk-generator';
 import { chunksIn } from './chunk-manager';
 import { stageOneChunk, stageOneRenderMargin } from './layout';
-import { patchProps } from './props';
+import { patchProps, propTint } from './props';
 import type { WorldManager } from './world-manager';
 
 type Image = Phaser.GameObjects.Image;
@@ -106,6 +106,7 @@ export class ChunkRenderer {
         const floor = patchProps.has(prop.art) || prop.art === 'bridge';
         const object = this.sprite(this.objects, props++, worldPropAtlas).setFrame(prop.art)
           .setPosition(prop.x, prop.y).setOrigin(.5, 1).setScale(floor && prop.art !== 'bridge' ? prop.scale * .54 : prop.scale);
+        object.setTint(propTint[prop.art] ?? 0xffffff);
         if (prop.art === 'bridge') object.setDisplaySize(object.displayWidth, 51);
         object.setDepth(floor ? -16 : worldDepth(prop.y));
         if (!floor) {

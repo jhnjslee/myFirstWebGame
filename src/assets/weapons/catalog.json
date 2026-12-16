@@ -1,0 +1,140 @@
+{
+  "source": {
+    "file": "weapon-1.png",
+    "width": 256,
+    "height": 256
+  },
+  "categories": {
+    "blade": "검",
+    "firearm": "총기",
+    "axe": "도끼",
+    "hook": "갈고리",
+    "explosive": "폭발물",
+    "polearm": "창·작살"
+  },
+  "icons": [
+    {
+      "id": "cutlass",
+      "name": "해적 커틀러스",
+      "category": "blade",
+      "attackKind": "sword",
+      "file": "icons/cutlass.png",
+      "sourceBounds": {
+        "x": 6,
+        "y": 19,
+        "width": 56,
+        "height": 81
+      }
+    },
+    {
+      "id": "flintlock-pistol",
+      "name": "부싯돌 권총",
+      "category": "firearm",
+      "attackKind": "pistol",
+      "file": "icons/flintlock-pistol.png",
+      "sourceBounds": {
+        "x": 64,
+        "y": 11,
+        "width": 61,
+        "height": 88
+      }
+    },
+    {
+      "id": "boarding-axe",
+      "name": "해적 도끼",
+      "category": "axe",
+      "file": "icons/boarding-axe.png",
+      "sourceBounds": {
+        "x": 108,
+        "y": 21,
+        "width": 71,
+        "height": 81
+      }
+    },
+    {
+      "id": "blunderbuss",
+      "name": "나팔총",
+      "category": "firearm",
+      "file": "icons/blunderbuss.png",
+      "sourceBounds": {
+        "x": 156,
+        "y": 14,
+        "width": 66,
+        "height": 94
+      }
+    },
+    {
+      "id": "grappling-hook",
+      "name": "갈고리",
+      "category": "hook",
+      "file": "icons/grappling-hook.png",
+      "sourceBounds": {
+        "x": 206,
+        "y": 60,
+        "width": 44,
+        "height": 59
+      }
+    },
+    {
+      "id": "powder-bomb",
+      "name": "해골 화약 폭탄",
+      "category": "explosive",
+      "file": "icons/powder-bomb.png",
+      "sourceBounds": {
+        "x": 8,
+        "y": 130,
+        "width": 55,
+        "height": 59
+      }
+    },
+    {
+      "id": "harpoon",
+      "name": "밧줄 작살",
+      "category": "polearm",
+      "file": "icons/harpoon.png",
+      "sourceBounds": {
+        "x": 47,
+        "y": 135,
+        "width": 62,
+        "height": 92
+      }
+    },
+    {
+      "id": "heavy-sword",
+      "name": "넓은 날 대검",
+      "category": "blade",
+      "attackKind": "sword",
+      "file": "icons/heavy-sword.png",
+      "sourceBounds": {
+        "x": 99,
+        "y": 136,
+        "width": 61,
+        "height": 104
+      }
+    },
+    {
+      "id": "ornate-sword",
+      "name": "금장 세검",
+      "category": "blade",
+      "file": "icons/ornate-sword.png",
+      "sourceBounds": {
+        "x": 153,
+        "y": 135,
+        "width": 56,
+        "height": 92
+      }
+    },
+    {
+      "id": "red-pennant-spear",
+      "name": "붉은 깃창",
+      "category": "polearm",
+      "file": "icons/red-pennant-spear.png",
+      "sourceBounds": {
+        "x": 195,
+        "y": 135,
+        "width": 53,
+        "height": 91
+      }
+    }
+  ]
+}

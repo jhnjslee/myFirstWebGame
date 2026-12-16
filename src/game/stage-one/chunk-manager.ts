@@ -1,6 +1,7 @@
 import type { BattleView, Point } from '../stages';
 import { chunkKey, generateChunk, type StageOneChunk } from './chunk-generator';
 import { stageOneChunk, stageOneChunks } from './layout';
+import { stageOneWorldConfig } from './world-config';
 
 export function chunkAt({ x, y }: Point) {
   return { x: Math.floor(x / stageOneChunk), y: Math.floor(y / stageOneChunk) };
@@ -20,7 +21,7 @@ export class ChunkManager {
   wanted = new Set<string>();
   revision = 0;
   lastBuildMs = 0;
-  private center = '';
+  private center?: Point;
   private queue: Point[] = [];
   private pending?: ReturnType<typeof setTimeout>;
 
@@ -28,22 +29,30 @@ export class ChunkManager {
 
   update(player: Point) {
     const center = chunkAt(player);
-    const key = chunkKey(center.x, center.y);
-    if (this.center === key) return false;
-    this.center = key;
+    const previous = this.center;
+    if (previous?.x === center.x && previous.y === center.y) return false;
+    this.center = center;
     this.active = new Set();
     this.wanted = new Set();
     const cells: Point[] = [];
-    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const { activeRadius, preloadRadius } = stageOneWorldConfig;
+    for (let dy = -preloadRadius; dy <= preloadRadius; dy++) for (let dx = -preloadRadius; dx <= preloadRadius; dx++) {
       const x = center.x + dx;
       const y = center.y + dy;
       if (x < 0 || y < 0 || x >= stageOneChunks || y >= stageOneChunks) continue;
       const id = chunkKey(x, y);
       this.wanted.add(id);
-      if (Math.abs(dx) <= 1 && Math.abs(dy) <= 1) this.active.add(id);
+      if (Math.abs(dx) <= activeRadius && Math.abs(dy) <= activeRadius) this.active.add(id);
       if (!this.loaded.has(id)) cells.push({ x, y });
     }
-    cells.sort((a, b) => (a.x - center.x) ** 2 + (a.y - center.y) ** 2 - (b.x - center.x) ** 2 - (b.y - center.y) ** 2);
+    const headingX = previous ? Math.sign(center.x - previous.x) : 0;
+    const headingY = previous ? Math.sign(center.y - previous.y) : 0;
+    const priority = (point: Point) => {
+      const dx = point.x - center.x;
+      const dy = point.y - center.y;
+      return dx * dx + dy * dy - (dx * headingX + dy * headingY) * .45;
+    };
+    cells.sort((a, b) => priority(a) - priority(b));
     this.queue = cells;
     for (const id of this.loaded.keys()) if (!this.wanted.has(id)) this.loaded.delete(id);
     this.revision++;
@@ -80,6 +89,6 @@ export class ChunkManager {
     this.loaded.clear();
     this.wanted.clear();
     this.active.clear();
-    this.center = '';
+    this.center = undefined;
   }
 }

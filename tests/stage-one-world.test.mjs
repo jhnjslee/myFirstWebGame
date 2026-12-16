@@ -9,13 +9,16 @@ const vite = await createServer({
 });
 after(() => vite.close());
 const load = (module) => vite.ssrLoadModule(`/src/game/${module}.ts`);
-const { stageOneStart, stageOneSize, stageOneSeed, stageOneRegions, bridges, worldCaches, authoredProps, fortArena } = await load('stage-one/layout');
+const { stageOneStart, stageOneSize, stageOneSeed, stageOneRegions, bridges, worldCaches, fortArena } = await load('stage-one/layout');
+const { authoredProps, structures, reservedSite } = await load('stage-one/structures');
+const { propFootprints } = await load('stage-one/props');
+const { routes } = await load('stage-one/roads');
 const { WorldManager } = await load('stage-one/world-manager');
 const { chunkAt, chunksIn } = await load('stage-one/chunk-manager');
 const { generateChunk, tileMask } = await load('stage-one/chunk-generator');
-const { autoTile, groundAt, edges } = await load('stage-one/auto-tile');
+const { autoTile, groundAt, edges, surfaceAt } = await load('stage-one/auto-tile');
 const { regionAt } = await load('stage-one/biomes');
-const { createRun, advanceRun, updateMeadow, pickUpgrade, xpRequired } = await load('survival');
+const { createRun, advanceRun, updateMeadow, pendingFortObjective, pickUpgrade, xpRequired } = await load('survival');
 const { enemyWave } = await load('enemies');
 const { survivalStages, bossStage, stageUnlocked } = await load('stages');
 const { sailors } = await load('characters');
@@ -134,20 +137,24 @@ test('the final captain waits at the fort and stage progression remains intact',
   try {
     run.elapsed = 89.99;
     run.enemies = [];
+    assert.equal(pendingFortObjective(run), undefined);
     advanceRun(run, .025, idle, undefined, undefined, viewAt(run.player));
     assert.equal(run.finalBoss, undefined);
     assert.equal(run.phase, 'playing');
+    assert.deepEqual(pendingFortObjective(run), fortArena);
     Object.assign(run.player, fortArena);
     updateMeadow(run, viewAt(fortArena));
     map.prime(viewAt(fortArena));
     advanceRun(run, .025, idle, undefined, undefined, viewAt(fortArena));
     assert.equal(run.finalBoss, 'active');
+    assert.equal(pendingFortObjective(run), undefined);
     assert.equal(run.guardCaptain.enemy.maxHealth, 735);
     advanceRun(run, .025, idle, undefined, undefined, viewAt(fortArena));
     assert.equal(run.enemies.filter(({ kind }) => kind === 'guard-captain').length, 1);
     run.guardCaptain.enemy.health = 0;
     advanceRun(run, .025, idle, undefined, undefined, viewAt(fortArena));
     assert.equal(run.phase, 'survived');
+    assert.equal(pendingFortObjective(run), undefined);
     assert.ok(map.state.defeatedBosses.has('guard-captain'));
     assert.ok(map.state.events.has('fort-defense'));
     assert.ok(stageUnlocked(survivalStages[1], [run.stage.id]));
@@ -248,6 +255,55 @@ test('all eight regions are reachable from the meadow using player-sized collisi
     }
     assert.deepEqual([...reached].sort(), Object.keys(stageOneRegions).sort());
   } finally { world.chunks.dispose(); }
+});
+
+test('roads reach each district and authored entrances stay walkable', () => {
+  const reachable = new Set(['landing']);
+  for (let scan = 0; scan < routes.length; scan++) {
+    for (const { from, to, kind } of routes) {
+      if (kind === 'water') continue;
+      if (reachable.has(from)) reachable.add(to);
+      if (reachable.has(to)) reachable.add(from);
+    }
+  }
+  for (const id of Object.keys(stageOneRegions)) {
+    if (id === 'meadow') assert.ok(reachable.has('landing'));
+    else assert.ok(reachable.has(id), id);
+  }
+  const world = new WorldManager();
+  try {
+    for (const { id, entrance } of structures) {
+      world.update(entrance, 0);
+      world.prime(viewAt(entrance));
+      assert.ok(!world.collision.blocked(entrance.x, entrance.y, 13), id);
+    }
+  } finally { world.chunks.dispose(); }
+});
+
+test('seeded clusters stay unique at chunk seams and keep reserved ground clear', () => {
+  const world = new WorldManager(stageOneSeed + 1);
+  const view = viewAt(stageOneStart, 3200, 3000);
+  const cells = chunksIn(view, 120);
+  const chunks = cells.map(({ x, y }) => generateChunk(x, y, world.state.seed));
+  const regenerated = cells.slice().reverse().map(({ x, y }) => generateChunk(x, y, world.state.seed)).reverse();
+  const props = chunks.flatMap((chunk) => chunk.props);
+  const procedural = props.filter(({ id }) => id.startsWith('cluster/'));
+  assert.ok(procedural.length > 25);
+  assert.equal(new Set(props.map(({ id }) => id)).size, props.length);
+  assert.deepEqual(regenerated.map((chunk) => [chunk.ground, chunk.accents, chunk.props, chunk.clusters, chunk.spawns]),
+    chunks.map((chunk) => [chunk.ground, chunk.accents, chunk.props, chunk.clusters, chunk.spawns]));
+  assert.notDeepEqual(generateChunk(cells[0].x, cells[0].y, stageOneSeed).ground, chunks[0].ground);
+  for (const prop of procedural) {
+    assert.notEqual(surfaceAt(prop.x, prop.y, world.state.seed), 'water');
+    if (!propFootprints(prop).length) continue;
+    assert.equal(surfaceAt(prop.x, prop.y, world.state.seed), 'grass');
+    assert.equal(reservedSite(prop.x, prop.y, 24), false);
+  }
+  for (const prop of authoredProps) {
+    if (['boat', 'dock', 'bridge', 'reeds'].includes(prop.art) || !propFootprints(prop).length) continue;
+    assert.notEqual(surfaceAt(prop.x, prop.y, stageOneSeed), 'water', prop.id);
+  }
+  for (const spawn of chunks.flatMap((chunk) => chunk.spawns)) assert.equal(reservedSite(spawn.x, spawn.y, 18), false);
 });
 
 test('normal waves use seeded spawns beyond the camera', () => {

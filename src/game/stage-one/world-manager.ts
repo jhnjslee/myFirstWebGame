@@ -3,7 +3,7 @@ import { regionAt } from './biomes';
 import { chunkKey } from './chunk-generator';
 import { chunkAt, ChunkManager, chunksIn } from './chunk-manager';
 import { CollisionSystem } from './collision';
-import { fortArena, stageOneRenderMargin, type RegionId } from './layout';
+import { fortArena, stageOneRenderMargin, stageOneSeed, type RegionId } from './layout';
 import { WorldState } from './world-state';
 
 function keyAt(point: Point) {
@@ -12,16 +12,22 @@ function keyAt(point: Point) {
 }
 
 export class WorldManager {
-  readonly state = new WorldState();
-  readonly chunks = new ChunkManager(this.state.seed);
-  readonly collision = new CollisionSystem(this.chunks, this.state);
+  readonly state: WorldState;
+  readonly chunks: ChunkManager;
+  readonly collision: CollisionSystem;
   region: RegionId = 'meadow';
   discoveredAt = 0;
+
+  constructor(seed: number = stageOneSeed) {
+    this.state = new WorldState(seed);
+    this.chunks = new ChunkManager(seed);
+    this.collision = new CollisionSystem(this.chunks, this.state);
+  }
 
   update(player: Point, seconds: number) {
     const changed = this.chunks.update(player);
     if (changed) this.chunks.ensure(chunkAt(player));
-    const region = regionAt(player.x, player.y);
+    const region = regionAt(player.x, player.y, this.state.seed);
     if (this.region !== region || this.state.discovered.size === 0) {
       this.region = region;
       this.discoveredAt = seconds;

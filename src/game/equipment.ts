@@ -61,7 +61,7 @@ const equipmentSets: Record<EquipmentRarity, EquipmentSet> = {
   epic: { name: '폭풍 지휘관', bonuses: [
     { pieces: 2, stat: 'damage', amount: 4, description: '공격력 +4' },
     { pieces: 3, stat: 'range', amount: 14, description: '공격 범위 +14' },
-    { pieces: 5, stat: 'cooldown', amount: .88, multiplier: true, description: '기본 공격 간격 −12%' },
+    { pieces: 5, stat: 'cooldown', amount: .88, multiplier: true, description: '기본 공격 쿨타임 −12%' },
   ] },
   legendary: { name: '붉은장미 선장', bonuses: [
     { pieces: 2, stat: 'armor', amount: 2, description: '방어력 +2' },

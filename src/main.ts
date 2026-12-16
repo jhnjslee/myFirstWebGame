@@ -3,6 +3,7 @@ import { mountLandscapeHint } from './landscape-hint';
 import { showBattleMap } from './battle-map';
 import { mountDungeon } from './dungeon-ui';
 import { equipmentResultMarkup, equipmentSetsMarkup, equipmentShopMarkup, equippedSlotsMarkup, inventoryMarkup } from './equipment-ui';
+import { createDirectionGuide, edgeGuideSize, projectGuide } from './facility-guide';
 import { captainFrameSize, playCaptainRoar } from './game/captain-art';
 import { createBackgroundMusic } from './game/bgm';
 import { sailors } from './game/characters';
@@ -18,9 +19,17 @@ import { enableSound, playCue, playEnemyHits } from './game/sound';
 import { specialAttacks, specialLimit } from './game/special-attacks';
 import { stageOneRegions } from './game/stage-one/layout';
 import { bossStage, stages, stageUnlocked, survivalStages, type BattleView, type Point, type Stage } from './game/stages';
-import { activeBoss, advanceRun, createRun, pickUpgrade, playerMaxMana, practiceCommand, xpRequired, type Run } from './game/survival';
+import { activeBoss, advanceRun, createRun, pendingFortObjective, pickUpgrade, playerMaxMana, practiceCommand, xpRequired, type Run, type Upgrade } from './game/survival';
 import { handleMenuKey, menuControls, menuEntry, replaceMenuList } from './menu-input';
 import { mountShip } from './ship-ui';
+import { mountPirateUi, syncPirateSlider } from './pirate-ui';
+import { typographyLabel } from './typography';
+import { mountGameLanguage } from './typography/language';
+import { initializeTypography } from './typography/runtime';
+
+void initializeTypography();
+if (import.meta.env.DEV) void import('./typography/studio').then(({ mountTypographyStudio }) => mountTypographyStudio());
+mountPirateUi(document.querySelector<HTMLElement>('#pages')!);
 
 const screens = [...document.querySelectorAll<HTMLElement>('[data-screen]')];
 const wallet = document.querySelector<HTMLElement>('#wallet')!;
@@ -39,6 +48,8 @@ const equippedSlots = document.querySelector<HTMLElement>('#equipped-slots')!;
 const equipmentSets = document.querySelector<HTMLElement>('#equipment-sets')!;
 const equipmentList = document.querySelector<HTMLElement>('#equipment-list')!;
 const equipmentStatus = document.querySelector<HTMLElement>('#equipment-status')!;
+const languageSetting = document.querySelector<HTMLSelectElement>('#setting-language')!;
+const applyGameLanguage = mountGameLanguage(document.body);
 const soundSetting = document.querySelector<HTMLInputElement>('#setting-sound')!;
 const bgmVolumeSetting = document.querySelector<HTMLInputElement>('#setting-bgm-volume')!;
 const bgmVolumeValue = document.querySelector<HTMLElement>('#bgm-volume-value')!;
@@ -65,8 +76,14 @@ const autoAimLabel = autoAimButton.querySelector('strong')!;
 const hudTime = document.querySelector<HTMLElement>('#hud-time')!;
 const hudItem = document.querySelector<HTMLElement>('#hud-item')!;
 const stageRegion = document.querySelector<HTMLElement>('#stage-region')!;
+const fortGuide = createDirectionGuide('해군 요새');
+fortGuide.element.classList.add('fort-guide');
+fortGuide.element.hidden = true;
+fortGuide.element.setAttribute('aria-hidden', 'true');
+combatHud.append(fortGuide.element);
 const stageMetrics = document.querySelector<HTMLElement>('#stage-metrics')!;
 const practiceMetrics = document.querySelector<HTMLButtonElement>('#practice-metrics')!;
+const practiceWorld = document.querySelector<HTMLButtonElement>('#practice-world')!;
 const hpMeter = document.querySelector<HTMLProgressElement>('#health-meter')!;
 const manaMeter = document.querySelector<HTMLProgressElement>('#mana-meter')!;
 const xpMeter = document.querySelector<HTMLProgressElement>('#xp-meter')!;
@@ -90,6 +107,8 @@ let pendingBgmVolume: { value: number } | undefined;
 let autoAim = profile.settings.autoAim;
 let page = 'title';
 let practiceMode = false;
+let worldDebugMap = false;
+let practiceWorldSeed: number | undefined;
 let run: Run | undefined;
 let musicRun: Run | undefined;
 let battle: BattleScene | undefined;
@@ -248,6 +267,7 @@ function readCurrentProfile() {
 
 function renderBgmVolume(volume: number) {
   bgmVolumeSetting.value = String(volume);
+  syncPirateSlider(bgmVolumeSetting);
   bgmVolumeValue.textContent = `${volume}%`;
   bgmVolumeSetting.setAttribute('aria-valuetext', `${volume}%`);
   music.setVolume(volume);
@@ -271,6 +291,8 @@ function refreshProfile() {
     renderVoyage();
     renderSailor();
   }
+  languageSetting.value = profile.settings.language;
+  applyGameLanguage(profile.settings.language);
   soundSetting.checked = profile.settings.sound;
   effectsSetting.checked = profile.settings.reducedEffects;
   renderBgmVolume(profile.settings.bgmVolume);
@@ -401,7 +423,7 @@ function renderSailor() {
   details.style.setProperty('--sailor', selected.color);
   const attributes = [
     ['체력', stats.maxHealth], ['공격력', stats.damage], ['방어력', stats.armor],
-    ['이동 속도', stats.speed], ['공격 범위', stats.range], ['공격 간격', `${stats.cooldown.toFixed(2)}초`],
+    ['이동 속도', stats.speed], ['공격 범위', stats.range], ['공격 쿨타임', `${stats.cooldown.toFixed(2)}초`],
   ];
   details.innerHTML = `
     <div class="detail-heading"><canvas class="detail-portrait" width="64" height="64" aria-hidden="true"></canvas>
@@ -440,7 +462,9 @@ async function startRun() {
     return;
   }
   if (profile.settings.sound) music.connect(enableSound());
-  const active = createRun(selected, selectedStage, startingLoadout(selected, profile), Math.random, profile.ownedEquipment, practiceMode);
+  worldDebugMap = false;
+  const active = createRun(selected, selectedStage, startingLoadout(selected, profile), Math.random, profile.ownedEquipment,
+    practiceMode, practiceMode ? practiceWorldSeed : undefined);
   active.phase = 'loading';
   run = active;
   recordedCoins = 0;
@@ -456,6 +480,7 @@ async function startRun() {
   practiceVault.hidden = active.stage.kind === 'boss';
   practiceMiniBoss.hidden = active.stage.kind !== 'survival' || !active.stage.finalBoss;
   practiceMetrics.hidden = !active.world?.stageOne;
+  practiceWorld.hidden = !active.world?.stageOne;
   practiceMetrics.setAttribute('aria-pressed', 'false');
   stageMetrics.hidden = true;
   stageMetrics.textContent = '';
@@ -493,24 +518,40 @@ function timeLabel(seconds: number) {
   return `${String(Math.floor(integer / 60)).padStart(2, '0')}:${String(integer % 60).padStart(2, '0')}`;
 }
 
-function renderHud(active: Run) {
+function renderFortGuide(target?: Point, view?: BattleView) {
+  fortGuide.element.hidden = !target || !view;
+  if (!target || !view) return;
+  const width = combatHud.clientWidth;
+  const height = combatHud.clientHeight;
+  const left = Math.min(edgeGuideSize.width / 2 + 12, width / 3);
+  const top = Math.min(108, height / 3);
+  const location = projectGuide({
+    x: (target.x - view.x) * width / view.width,
+    y: (target.y - view.y) * height / view.height,
+  }, { left, right: width - left, top, bottom: Math.max(top, height - 147) });
+  fortGuide.place(location.x, location.y - (location.edge ? 0 : 20), location.edge);
+}
+
+function renderHud(active: Run, viewport?: BattleView) {
   const { stage } = active;
   const remaining = !active.practice && stage.kind === 'survival' ? stage.duration - active.elapsed : undefined;
   const finale = stage.kind === 'survival' && stage.finalBoss && remaining !== undefined && remaining <= 0;
   const world = active.world?.stageOne;
-  const toFort = Boolean(world && finale && !active.finalBoss);
+  const fort = pendingFortObjective(active);
+  const toFort = Boolean(fort);
   const time = toFort ? '요새' : finale ? 'BOSS' : timeLabel(remaining ?? active.elapsed);
   const location = world && active.phase !== 'loading' && active.elapsed - world.discoveredAt < 2.65 ? stageOneRegions[world.region].name : '';
-  const regionLabel = toFort ? '미니맵의 표식을 따라 왕실 해군 요새로 이동' : location;
+  const regionLabel = toFort ? '요새 표식을 따라 이동하세요' : location;
   stageRegion.hidden = !regionLabel;
-  if (stageRegion.textContent !== regionLabel) stageRegion.textContent = regionLabel;
+  if (stageRegion.textContent !== typographyLabel(regionLabel)) stageRegion.textContent = regionLabel;
+  renderFortGuide(active.phase === 'playing' ? fort : undefined, viewport);
   const fight = active.guardian;
   const boss = activeBoss(active);
   const health = Math.ceil(active.player.health);
   const { mana } = active.player;
   const { stats, xp, level } = active;
   const notice = active.itemNotice && active.elapsed < active.itemNotice.until ? active.itemNotice.text : '';
-  if (hudItem.textContent !== notice) hudItem.textContent = notice;
+  if (hudItem.textContent !== typographyLabel(notice)) hudItem.textContent = notice;
   const view = `${time}:${health}:${stats.maxHealth}:${mana}:${xp}:${level}:${boss?.kind}:${boss?.health}:${fight?.phase}`;
   if (view === lastHud) return;
   lastHud = view;
@@ -535,6 +576,16 @@ function renderHud(active: Run) {
   if (bossPhase.textContent !== phaseLabel) bossPhase.textContent = phaseLabel;
 }
 
+const passiveIconFrames = ['speed', 'damage', 'haste', 'range', 'health', 'armor', 'pickup', 'experience'];
+
+function upgradeIconMarkup({ id, glyph }: Upgrade) {
+  const frame = passiveIconFrames.indexOf(id);
+  if (frame < 0) return `<span class="upgrade-icon" aria-hidden="true">${glyph}</span>`;
+  const x = frame % 4 * 100 / 3;
+  const y = frame >= 4 ? 100 : 0;
+  return `<span class="upgrade-icon upgrade-icon-art" style="--icon-x:${x}%;--icon-y:${y}%" aria-hidden="true"></span>`;
+}
+
 function renderPhase(active: Run) {
   const view = `${active.phase}:${active.choiceSerial}`;
   if (view === lastPhase) return;
@@ -552,9 +603,13 @@ function renderPhase(active: Run) {
     return;
   }
 
+  fortGuide.element.hidden = true;
   clearInput();
   if (active.phase === 'map') {
-    disposeChart = showBattleMap(overlay, active, toggleBattleMap);
+    disposeChart = showBattleMap(overlay, active, toggleBattleMap, worldDebugMap ? (seed) => {
+      practiceWorldSeed = seed;
+      void startRun();
+    } : undefined);
     return;
   }
   if (active.phase === 'loading') {
@@ -568,12 +623,13 @@ function renderPhase(active: Run) {
   }
   if (active.phase === 'level-up' || active.phase === 'treasure') {
     const treasure = active.phase === 'treasure';
-    overlay.innerHTML = `<div class="overlay-panel">
+    overlay.innerHTML = `<div class="overlay-panel choice-panel">
       <h2 id="overlay-title" class="overlay-title">${treasure ? '보물 상자' : `레벨 업 · Lv. ${active.level}`}</h2>
       <p class="overlay-subtitle">${treasure ? '보상' : '강화'} 하나 선택 · 특수공격 ${active.specials.length}/${specialLimit}<span class="keyboard-hint upgrade-guide">← → 이동 · 스페이스바 선택 · 1–3 바로 선택</span></p>
       <div class="upgrades">${active.choices.map((choice, index) => `<button type="button" class="upgrade" data-upgrade="${choice.id}" aria-keyshortcuts="${index + 1}">
-        <span class="upgrade-icon" aria-hidden="true">${choice.glyph}</span><kbd aria-hidden="true">${index + 1}</kbd>
-        <strong>${choice.name}</strong><span>${choice.description}</span>
+        <kbd aria-hidden="true">${index + 1}</kbd>
+        <span class="upgrade-heading">${upgradeIconMarkup(choice)}<strong>${choice.name}</strong></span>
+        <span class="upgrade-effect">${choice.description}</span>
       </button>`).join('')}</div>
     </div>`;
   } else if (active.phase === 'paused') {
@@ -652,8 +708,17 @@ function toggleStageMetrics() {
 
 function toggleBattleMap() {
   if (!run || (run.phase !== 'playing' && run.phase !== 'map')) return;
+  if (run.phase === 'map') worldDebugMap = false;
   run.phase = run.phase === 'playing' ? 'map' : 'playing';
   renderPhase(run);
+}
+
+function toggleWorldDebug() {
+  if (run?.phase === 'map' && worldDebugMap) toggleBattleMap();
+  else if (run?.phase === 'playing' && run.practice && run.world?.stageOne) {
+    worldDebugMap = true;
+    toggleBattleMap();
+  }
 }
 
 startButton.addEventListener('click', startRun);
@@ -670,6 +735,8 @@ document.addEventListener('click', (event) => {
   if (button.dataset.practice && run?.practice && run.phase === 'playing') {
     if (button === practiceMetrics) {
       toggleStageMetrics();
+    } else if (button === practiceWorld) {
+      toggleWorldDebug();
     } else if (button.dataset.practice === 'vault') {
       selectedStage = bossStage;
       void startRun();
@@ -751,6 +818,7 @@ bgmVolumeSetting.addEventListener('input', () => previewBgmVolume(bgmVolumeSetti
 bgmVolumeSetting.addEventListener('change', saveBgmVolume);
 document.addEventListener('pointerdown', () => music.retry(), { capture: true });
 document.addEventListener('keydown', () => music.retry(), { capture: true });
+languageSetting.addEventListener('change', () => changeSetting('language', languageSetting.value === 'en' ? 'en' : 'ko'));
 effectsSetting.addEventListener('change', () => changeSetting('reducedEffects', effectsSetting.checked));
 window.addEventListener('storage', (event) => {
   if (event.key === profileKey || event.key === null) refreshProfile();
@@ -759,6 +827,17 @@ window.addEventListener('storage', (event) => {
 const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 const previousCard = new Set(['KeyW', 'KeyA', 'ArrowUp', 'ArrowLeft']);
 const aimKeys = new Set(['KeyI', 'KeyJ', 'KeyK', 'KeyL']);
+
+function focusUpgradeAtPointer(event: PointerEvent) {
+  if (!(event.target instanceof Element)) return;
+  const card = event.target.closest<HTMLButtonElement>('[data-upgrade]');
+  if (card && card !== document.activeElement) card.focus({ preventScroll: true });
+}
+
+overlay.addEventListener('pointermove', (event) => {
+  if (event.pointerType === 'mouse' || event.pointerType === 'pen') focusUpgradeAtPointer(event);
+});
+overlay.addEventListener('pointerdown', focusUpgradeAtPointer);
 
 function handleUpgradeKey(event: KeyboardEvent) {
   if (event.key === 'Enter') {
@@ -824,6 +903,12 @@ window.addEventListener('keydown', (event) => {
     } else {
       handleMenuKey(event, screen);
     }
+    return;
+  }
+
+  if (!event.repeat && event.code === 'F4' && run.practice && run.world?.stageOne) {
+    event.preventDefault();
+    toggleWorldDebug();
     return;
   }
 
@@ -953,7 +1038,7 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
     else if (active.rewardCoins > previousCoins) playCue('coin');
     else if (active.xp > previousXp) playCue('gem');
   }
-  renderHud(active);
+  renderHud(active, view);
   renderStageMetrics();
   renderPhase(active);
 }

@@ -28,8 +28,8 @@ const layouts = {
   ruins: { water: .04, wall: .78, empty: .18, tree: .21, waterSize: 50 },
 } satisfies Record<Biome, { water: number; wall: number; empty: number; tree: number; waterSize: number }>;
 
-export function createMeadow(seed: number, start: Point, biome: Biome = 'meadow'): MeadowWorld {
-  const stageOne = biome === 'meadow' ? new WorldManager() : undefined;
+export function createMeadow(seed: number, start: Point, biome: Biome = 'meadow', stageOneWorldSeed?: number): MeadowWorld {
+  const stageOne = biome === 'meadow' ? new WorldManager(stageOneWorldSeed) : undefined;
   return { seed, start, biome, chunks: new Map(), revision: 0, stageOne };
 }
 

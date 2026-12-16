@@ -6,7 +6,7 @@ function equipmentDetails(gear: Equipment) {
   return `<span class="equipment-info"><span class="equipment-icon" aria-hidden="true">${gear.slot.glyph}</span>
     <span><strong>${gear.name}</strong><small><span class="equipment-rank">${gear.rarity.label}</span> · ${gear.slot.label} · ${gear.slot.statLabel} +${gear.amount}</small>
     <small class="item-set-name">${gear.set.name} 세트</small>
-    ${weapon ? `<small>이정훈 · ${weapon.label} · 범위 ${weapon.range} · 간격 ${weapon.cooldown.toFixed(2)}초</small>` : ''}</span></span>`;
+    ${weapon ? `<small>이정훈 · ${weapon.label} · 범위 ${weapon.range} · 쿨타임 ${weapon.cooldown.toFixed(2)}초</small>` : ''}</span></span>`;
 }
 
 export function equipmentShopMarkup(profile: Profile, slot: string) {

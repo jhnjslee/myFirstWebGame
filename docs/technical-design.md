@@ -28,15 +28,15 @@ src/
 ├── main.ts                 선원 선택, 입력, 전투 실행, HUD와 대화상자
 ├── menu-input.ts           메뉴 키 입력과 목록 갱신 시 포커스 유지
 ├── ship-ui.ts              해적선 캔버스, 이동 입력과 상호작용
-├── dungeon-ui.ts           연구실, 파티 편성과 던전 세션 화면
+├── dungeon-ui.ts           출전·카드 편성과 던전 세션 화면
 ├── dungeon-arena.ts        2.5D 감옥 배경과 선원 렌더링
 ├── dungeon-wave-view.ts    몬스터 표시 재사용, 원소 투사체와 장판 렌더링
-├── dungeon-board-ui.ts     카드 배치, 스킬북, 즐겨찾기와 프리셋
+├── dungeon-expedition-view.ts  출전 목록, 편성, 보상과 성장 패널
 ├── equipment-ui.ts         상점 장비, 보관함, 전투 결과 장비 표시
 ├── style.css               페이지와 버튼의 스타일
 └── game/
     ├── characters.ts       선원별 기본 스탯과 능력 설명
-    ├── dungeon/            원소 조합, 진형, 웨이브 시뮬레이션과 저장
+    ├── dungeon/            개인 빌드, 전진형 전투, 던전 진행과 성장 저장
     ├── survival.ts         전투, 경험치, 무작위 강화와 판 종료
     ├── stages.ts           스테이지 설정과 해금 조건
     ├── world.ts            생존 전장 구역 생성, 회수와 장애물 충돌
@@ -61,7 +61,7 @@ src/
 
 `landscape-hint.ts`는 터치 기기가 세로 화면에 들어올 때 입력을 받지 않는 회전 안내를 2.8초간 표시한다. 화면 회전은 생존·던전의 전투 상태와 BGM을 유지한다.
 
-던전은 `raid-board.ts`에서 파티 진형, 공용 스킬 슬롯, SP와 융합을 처리한다. `dungeon-raid-view.ts`는 같은 바닥 좌표로 두 격자를 표시하고, `dungeon-ui.ts`는 드래그와 터치 선택을 같은 배치 명령으로 연결한다.
+던전은 `expedition.ts`에서 출전, 웨이브, 상점과 보상을 처리한다. `expedition-build.ts`의 결과 스킬을 편성 패널과 `expedition-combat.ts`가 공용으로 사용한다. 전투는 50ms 고정 단계와 월드 좌표로 진행하고, `dungeon-projection.ts`가 화면 크기와 전장 바닥에 맞춰 투영한다. 성장 기록은 별도 저장 키를 사용한다. [던전 설계](expedition-design.md)
 
 항해실과 훈련실은 선원과 지도 표식을 함께 표시한다. 선원 스탯은 장비·프로필에서 읽고, `stageUnlocked`가 정식 항해의 출항 조건을 결정한다. 연습 전투는 정식 전투의 충돌과 보스 패턴을 사용하고 자동 출현과 프로필 보상 처리를 건너뛴다.
 
@@ -102,3 +102,7 @@ Phaser가 선원과 보스 좌표에 맞춰 체력과 기력 게이지를 그린
 첫 버전은 브라우저에서 한 판의 상태를 관리하고, Vite가 만든 `dist/`를 정적 호스팅에 올려 공유할 수 있다. 여러 사용자가 함께 쓰는 랭킹이나 계정별 진행도 동기화가 정해지면 그 기능에 필요한 API와 저장소를 설계한다. [Vite 정적 배포 가이드](https://vite.dev/guide/static-deploy.html)
 
 테스터용 고정 주소는 Cloudflare Pages에 만들 수 있다. [테스트 배포 절차](test-deployment.md)
+
+게임의 공통 패널과 입력 컨트롤은 `src/pirate-ui.css`와 `src/pirate-ui.ts`를 사용한다. PNG 분리 좌표, Slice 값과 화면별 역할은 [공통 픽셀 UI 스타일 가이드](../UI_STYLE_GUIDE.md)에 있다.
+
+개발 서버에서는 **F8**로 실제 화면의 제목, 메뉴, 본문, 전투 숫자를 바꿔 볼 수 있다. 조작과 갈무리 라이선스은 [Typography Studio](typography-studio.md)에 정리했다.

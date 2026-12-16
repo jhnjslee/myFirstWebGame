@@ -1,6 +1,8 @@
 import type { Sailor } from './characters';
 import { equipmentSetProgress, equipmentSlots, findEquipment, type EquipmentId, type EquipmentSlot } from './equipment';
 
+export type GameLanguage = 'ko' | 'en';
+
 export const profileKey = 'crimson-rose-crew.profile.v1';
 
 export const shopItems = [
@@ -18,12 +20,12 @@ export interface Profile {
   clearedStages: string[];
   ownedEquipment: EquipmentId[];
   equipped: Partial<Record<EquipmentSlot, EquipmentId>>;
-  settings: { sound: boolean; bgmVolume: number; reducedEffects: boolean; autoAim: boolean };
+  settings: { language: GameLanguage; sound: boolean; bgmVolume: number; reducedEffects: boolean; autoAim: boolean };
 }
 
 const defaults: Profile = {
   coins: 0, upgrades: { health: 0, damage: 0, pickup: 0 }, clearedStages: [], ownedEquipment: [], equipped: {},
-  settings: { sound: true, bgmVolume: 100, reducedEffects: false, autoAim: true },
+  settings: { language: 'ko', sound: true, bgmVolume: 100, reducedEffects: false, autoAim: true },
 };
 let fallback = defaults;
 let storageUnavailable = false;
@@ -68,6 +70,7 @@ export function readProfile(): Profile {
       ownedEquipment: [...owned],
       equipped,
       settings: {
+        language: saved?.settings?.language === 'en' ? 'en' : 'ko',
         sound: saved?.settings?.sound !== false,
         bgmVolume: Number.isSafeInteger(saved?.settings?.bgmVolume)
           ? wholeNumber(saved?.settings?.bgmVolume, 100) : defaults.settings.bgmVolume,

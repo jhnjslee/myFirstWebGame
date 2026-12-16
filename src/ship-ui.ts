@@ -5,6 +5,7 @@ import { createFacilityGuide, edgeGuideSize, projectGuide, type GuideEdge } from
 import { captainFrameSize, captainWalkPose, captainWalkSheets } from './game/captain-art';
 import { moveOnShip, nearbyStation, rooms, routeToRoom, shipFloors, shipSize, shipStart, stepOnShipRoute, type Destination } from './game/ship';
 import { clamp, type Point } from './game/stages';
+import { drawCanvasLabel, onTypographyChange } from './typography';
 
 const roomMarks: Record<Destination, string> = { stages: '항', practice: '훈', equipment: '무', shop: '보', settings: '선', credits: '일', dungeon: '원' };
 const deckCaptainFoot = { x: 836, y: 510 };
@@ -62,6 +63,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   const camera = { x: 0, y: 0, scale: 1 };
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let frame = 0;
+  let unsubscribeTypography: (() => void) | undefined;
   let last = 0;
   let moveAngle = Math.PI / 2;
   let walking = false;
@@ -198,7 +200,6 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
     mini.lineWidth = 1;
     mini.strokeRect(-camera.x / camera.scale * scale, -camera.y / camera.scale * scale,
       view.width / camera.scale * scale, view.height / camera.scale * scale);
-    mini.font = 'bold 12px system-ui';
     mini.textAlign = 'center';
     mini.textBaseline = 'middle';
     for (const room of rooms) {
@@ -206,8 +207,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
       const y = room.station.y * scale;
       mini.fillStyle = '#211812';
       mini.fillRect(x - 8, y - 8, 16, 16);
-      mini.fillStyle = '#ffda90';
-      mini.fillText(roomMarks[room.destination], x, y);
+      drawCanvasLabel(mini, 'caption', roomMarks[room.destination], x, y, { size: 12, color: '#ffda90' });
     }
     mini.fillStyle = '#fff8ed';
     mini.beginPath();
@@ -370,11 +370,14 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
       resetInput();
       syncMarkers();
       resize();
+      unsubscribeTypography = onTypographyChange(drawMinimap);
       frame = requestAnimationFrame(tick);
     },
     hide() {
       cancelAnimationFrame(frame);
       frame = 0;
+      unsubscribeTypography?.();
+      unsubscribeTypography = undefined;
       if (entryTimer) window.clearTimeout(entryTimer);
       entryTimer = 0;
       entering = undefined;
