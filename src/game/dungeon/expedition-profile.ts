@@ -132,7 +132,7 @@ function cleanCheckpoint(value: unknown): ActiveVoyage | undefined {
   const stats = asObject(saved.stats);
   const paid = Array.isArray(active.paidRooms) ? [...new Set(active.paidRooms.filter((id): id is number =>
     Number.isInteger(id) && id >= 0 && id < rooms.length))] : [];
-  const reward = cardList(saved.reward).slice(0, expeditionBalance.reward.choices);
+  const reward = cardList(saved.reward).slice(0, expeditionBalance.reward.choices + 2);
   // The previous chapter ended on the second harbor wave. Preserve its pending boss reward.
   const savedFinalBoss = phase === 'won-room' && room === rooms.length - 1 && saved.wave === 1;
   const pickLimit = isBossWave(room, wave) || savedFinalBoss ? expeditionBalance.reward.bossPicks : expeditionBalance.reward.ordinaryPicks;
@@ -144,7 +144,7 @@ function cleanCheckpoint(value: unknown): ActiveVoyage | undefined {
   const rewardPicks = phase === 'won-room' && reward.length ? Math.min(pickLimit, reward.length) - revealed.length : 0;
   return { id: active.id, revision: count(active.revision), paidRooms: paid,
     checkpoint: { phase, room, wave, roster, builds, inventory, vitals, stats: { seen: enemyList(stats.seen), kills: numberMap(enemyIds, stats.kills), casts: numberMap(crewIds, stats.casts) },
-      waveStartX: world(saved.waveStartX), combatTicks: count(saved.combatTicks), gold: count(saved.gold), reward, rewardPicks, rewardRevealed: revealed, offers: cardList(saved.offers) } };
+      waveStartX: world(saved.waveStartX), combatTicks: count(saved.combatTicks), gold: count(saved.gold), soulstoneDrop: saved.soulstoneDrop === true, reward, rewardPicks, rewardRevealed: revealed, offers: cardList(saved.offers) } };
 }
 
 export function normalizeExpeditionProfile(value: unknown): ExpeditionProfile {

@@ -47,7 +47,7 @@ export function hubNotices(profile = readExpeditionProfile(), growth = readExped
     const cost = upgradeCost(profile.inventory, id);
     return cost && spareCards(profile.inventory, profile.builds, id) >= cost && (profile.inventory.copies[id] ?? 0) > cost;
   });
-  return { route: !!profile.active, crew: false, growth: crewIds.some((crew) => freePoints(growth[crew]) > 0), vault: canUpgrade,
+  return { route: !!profile.active, crew: false, growth: freePoints(growth.fleet) > 0 || crewIds.some((crew) => freePoints(growth[crew]) > 0), vault: canUpgrade,
     trade: false, journal: profile.journal.unread, settings: false };
 }
 
@@ -123,6 +123,11 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
       elem.scrollTop = scrollers[index]?.top ?? 0;
       elem.scrollLeft = scrollers[index]?.left ?? 0;
     });
+    const map = root.querySelector('.voy-growth-map');
+    if (map && (changeTab || !scrollers.length)) {
+      map.scrollLeft = (map.scrollWidth-map.clientWidth)/2;
+      map.scrollTop = (map.scrollHeight-map.clientHeight)/2;
+    }
     changeTab = false;
     if (focused) root.querySelector<HTMLElement>(`[data-raid="${focused}"]`)?.focus({ preventScroll: true });
   }
@@ -198,7 +203,7 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
     else if (action.startsWith('crew-')) {
       const id = crewIds.find((candidate) => action === `crew-${candidate}`);
       if (id) {
-        Object.assign(selection, { crew: id, card: undefined, slot: undefined, node: undefined, preview: undefined });
+        Object.assign(selection, { crew: id, fleet: false, card: undefined, slot: undefined, node: undefined, preview: undefined });
         cue('tap');
         render();
       }
@@ -222,8 +227,14 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
     } else if (action === 'unequip' && slot) equip(null);
     else if (action === 'view-growth') navigate('growth');
     else if (action === 'view-crew') navigate('crew');
+    else if (action === 'tree-fleet' || action === 'tree-awake') {
+      selection.fleet = action === 'tree-fleet';
+      selection.node = undefined;
+      changeTab = true;
+      render();
+    }
     else if (action.startsWith('node-')) { selection.node = action.slice(5); cue('tap'); render(); }
-    else if (action.startsWith('unlock-') && unlockNode(crew, growth[crew], action.slice(7))) {
+    else if (action.startsWith('unlock-') && unlockNode(selection.fleet ? 'fleet' : crew, growth[selection.fleet ? 'fleet' : crew], action.slice(7))) {
       const node = action.slice(7);
       selection.node = node;
       writeExpeditionGrowth(growth);
@@ -255,7 +266,7 @@ export function mountExpeditionLobby(root: HTMLElement, actions: HubActions) {
       trade(card);
     } else if (action === 'trade-draw' || action === 'trade-specialty') trade(drawTradeCard(profile, action === 'trade-specialty' ? crew : undefined));
     else if (action === 'exchange' && exchangeTraining(profile, growth, crew, expeditionBalance.growth.xpPerPoint)) {
-      save(); writeExpeditionGrowth(growth); render(); announce('성장 포인트 1 획득', 'treasure');
+      save(); writeExpeditionGrowth(growth); render(); announce('각성 포인트 1 획득', 'treasure');
     } else if (action === 'close-reveal') { reveal = undefined; render(); }
     else if (action.startsWith('journal-')) {
       const section = action.slice(8);

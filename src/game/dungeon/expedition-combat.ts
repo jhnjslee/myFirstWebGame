@@ -351,7 +351,10 @@ function actParty(run: ExpeditionRun, random: () => number) {
     let cast = false;
     hero.skills.forEach((skill, index) => {
       if (!skill || hero.ready[index] > run.tick || !castSkill(run, hero, skill, index, random)) return;
-      hero.ready[index] = run.tick + ticks(skill.cooldown);
+      // Carry sub-tick savings across consecutive casts.
+      const previous = Math.max(run.tick - 1, hero.ready[index]);
+      const start = previous > run.tick - 1 ? previous : run.tick;
+      hero.ready[index] = start + Math.max(1, ticks(skill.cooldown) * (1 - skill.fleetHaste));
       cast = true;
     });
     if (cast || hero.nextAttack > run.tick) continue;

@@ -309,6 +309,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       return;
     }
     voyageRevision++;
+    if (run.soulstoneDrop && run.rewardRevealed.length === 1) writeExpeditionGrowth(run.growth);
     if (!writeExpeditionProfile(profile)) notice('저장 공간 부족 · 현재 탭에서만 진행이 유지됩니다.');
     if (done(run)) voyageId = undefined;
   }
@@ -596,16 +597,20 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
       dialog().dataset.mode = 'growth';
       dialog().innerHTML = growthMarkup(run, crew, 'vitality');
       dialog().showModal();
+      const map = dialog().querySelector('.exp-growth-map')!;
+      map.scrollTo((map.scrollWidth-map.clientWidth)/2,(map.scrollHeight-map.clientHeight)/2);
     } else if (action.startsWith('node-') && crew && dialog().dataset.mode === 'growth') {
       const id = action.slice(5);
-      const left = dialog().querySelector('.exp-growth-map')?.scrollLeft ?? 0;
+      const {scrollLeft,scrollTop} = dialog().querySelector('.exp-growth-map')!;
       dialog().innerHTML = growthMarkup(run, crew, id);
-      dialog().querySelector('.exp-growth-map')?.scrollTo({ left });
+      dialog().querySelector('.exp-growth-map')?.scrollTo(scrollLeft,scrollTop);
       dialog().querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
       cue('tap');
     } else if (action.startsWith('unlock-') && crew && growCrew(run, crew, action.slice(7))) {
       writeExpeditionGrowth(run.growth);
+      const {scrollLeft,scrollTop} = dialog().querySelector('.exp-growth-map')!;
       dialog().innerHTML = growthMarkup(run, crew, action.slice(7));
+      dialog().querySelector('.exp-growth-map')?.scrollTo(scrollLeft,scrollTop);
       cardEffects.flash(dialog().querySelector('[aria-pressed="true"]'), 'result');
       cue('growth');
       paint();
@@ -640,7 +645,7 @@ export function mountDungeon(root: HTMLElement, audio: DungeonAudio) {
           root.querySelector<HTMLElement>(run.rewardPicks ? '.exp-reward-back:not(:disabled)' : '[data-raid="advance"]')?.focus({ preventScroll: true });
         }
         cue('reveal');
-        notice(`${cardFor(picked).name} 획득`);
+        notice(`${cardFor(picked).name} 획득${run.soulstoneDrop && run.rewardRevealed.length === 1 ? ' · 영혼석 +1' : ''}`);
       }
     } else if (action === 'buy' && offer && buyExpeditionCard(run, offer)) {
       selection.offer = undefined; cue('treasure'); notice(`${cardFor(offer).name} 구매`); paint();

@@ -11,7 +11,7 @@ import { expeditionBalance } from './game/dungeon/expedition-balance';
 import { buildWithCard, cardOptions, characterStats, equippedCard, resolveSkill, spareCards, upgradeCost,
   type CharacterBuild, type LoadoutSlot } from './game/dungeon/expedition-build';
 import { cardFor, cardIds, expeditionJobs, type CardId, type Weapon } from './game/dungeon/expedition-cards';
-import { crewLevel, freePoints, type ExpeditionGrowth } from './game/dungeon/expedition-growth';
+import { freePoints, type ExpeditionGrowth } from './game/dungeon/expedition-growth';
 import { cardForJob, expeditionLedgerBalance, type CardKind, type ExpeditionProfile } from './game/dungeon/expedition-profile';
 import { expeditionStep, roomWaves } from './game/dungeon/expedition';
 
@@ -31,6 +31,7 @@ export interface VoyageSelection {
   card?: CardId;
   slot?: LoadoutSlot;
   node?: string;
+  fleet?: boolean;
   preview?: number;
   kind?: CardKind;
   weapon?: Weapon;
@@ -82,7 +83,7 @@ export function routeView(profile: ExpeditionProfile) {
         <div><dt>${journal.bestTicks ? '최단 교전 기록' : '예상 시간'}</dt><dd>${timeStats(profile)}</dd></div><div><dt>클리어</dt><dd>${journal.clears ? `${journal.clears}회` : '첫 클리어 전'}</dd></div></dl>
       <h3>주요 적</h3><div class="voy-monsters">${stageEnemies.filter((id) => id !== 'jailer').map((id) => monster(profile, id, true)).join('')}</div>
       <h3>보스</h3>${monster(profile, 'jailer', true)}
-      <h3>주요 보상</h3><p>기본·연계·특성 카드, 원정 인장과 선원 성장 경험치</p>
+      <h3>주요 보상</h3><p>기본·연계·특성 카드, 스테이지 골드, 각성 포인트 · 영혼석 10%</p>
       <small>조건 · 출전 가능한 선원 1명 이상</small>
       <details class="voy-route-rooms"><summary>구역과 웨이브</summary><ol>${rooms.map((room, index) =>
         `<li>${room.name}${room.kind === 'combat' ? ` · ${roomWaves(index).length} 웨이브` : ''}</li>`).join('')}</ol></details></section>
@@ -92,17 +93,16 @@ export function routeView(profile: ExpeditionProfile) {
 
 function crewList(selected: CrewId, growth?: ExpeditionGrowth) {
   return `<div class="voy-crew-list" aria-label="선원">${crewIds.map((crew) => raidButton(`crew-${crew}`,
-    `${portrait(crew)} <span><strong>${crewName(crew)}</strong><small>${expeditionJobs[crew].name}${growth ? ` · Lv.${crewLevel(growth[crew])}` : ''}</small></span>`,
+    `${portrait(crew)} <span><strong>${crewName(crew)}</strong><small>${expeditionJobs[crew].name}${growth ? ` · 각성 ${freePoints(growth[crew])}P` : ''}</small></span>`,
     `data-job="${crew}" ${active(crew === selected)}`)).join('')}</div>`;
 }
 
 function crewArt(crew: CrewId, build: CharacterBuild, growth: ExpeditionGrowth, profile: ExpeditionProfile) {
   const stats = characterStats(build, profile.inventory, growth[crew]);
-  const xpUnit = expeditionBalance.growth.xpPerPoint;
   return `<figure class="voy-hero-art" data-job="${crew}"><img src="${heroIllustration(crew)}" alt="">
-    <figcaption><h2>${crewName(crew)}</h2><small>${crewMark(crew)} · Lv.${crewLevel(growth[crew])}</small>
-      <progress value="${growth[crew].xp % xpUnit}" max="${xpUnit}" aria-label="다음 레벨 경험치"></progress>
-      <span>${pixelIcon('heart')} ${stats.maxHp} ${pixelIcon('sword')} ${stats.damage} ${pixelIcon('shield')} ${stats.armor}</span></figcaption></figure>`;
+    <figcaption><h2>${crewName(crew)}</h2><small>${crewMark(crew)} · 각성 ${freePoints(growth[crew])}P</small>
+
+      <span>${pixelIcon('heart')} ${stats.maxHp} ${pixelIcon('sword')} ${+stats.damage.toFixed(2)} ${pixelIcon('shield')} ${stats.armor}</span></figcaption></figure>`;
 }
 
 export function crewView(profile: ExpeditionProfile, growth: ExpeditionGrowth, state: VoyageSelection) {
@@ -142,14 +142,17 @@ export function crewView(profile: ExpeditionProfile, growth: ExpeditionGrowth, s
 }
 
 export function growthView(profile: ExpeditionProfile, growth: ExpeditionGrowth, state: VoyageSelection) {
-  const { crew, node = 'vitality' } = state;
-  const current = growth[crew];
+  const tree = state.fleet ? 'fleet' : state.crew;
+  const current = growth[tree];
+  const node = state.node ?? (state.fleet ? 'physical' : 'vitality');
   return `<div class="voy-main-layout voy-growth">
-    <header class="voy-growth-header">${crewList(crew, growth)}<b>${pixelIcon('star')} ${freePoints(current)} 포인트</b></header>
-    ${crewArt(crew, profile.builds[crew], growth, profile)}
-    <section class="voy-growth-map voy-scroll" aria-label="성장 노드">${growthMap(crew, current, node)}</section>
-    <section class="voy-scroll voy-node-detail">${growthDetails(crew, current, node, 'unlock')}</section>
-    <footer class="voy-local-actions">${raidButton('view-crew', '선원 편성')}</footer></div>`;
+    <header class="voy-growth-header">
+      ${raidButton('tree-fleet','선단',active(!!state.fleet))}
+      ${raidButton('tree-awake','각성',active(!state.fleet))}
+      ${state.fleet ? '<span>전체 선원 · 보상 시 10%</span>' : crewList(state.crew)}
+      <b>${state.fleet ? '영혼석' : '각성 P'} ${freePoints(current)}</b></header>
+    <section class="voy-growth-map voy-scroll">${growthMap(tree,current,node)}</section>
+    <section class="voy-scroll voy-node-detail">${growthDetails(tree,current,node,'unlock')}</section></div>`;
 }
 
 function filteredCards(profile: ExpeditionProfile, state: VoyageSelection) {
@@ -230,7 +233,7 @@ export function tradeView(profile: ExpeditionProfile, state: VoyageSelection) {
       ${offer ? `<h2>${offer.name}</h2><p>${offer.detail}</p>${raidButton('buy', `구매 · ${buy} 인장`, `class="raid-primary" ${profile.seals < buy ? 'disabled' : ''}`)}` : ''}
       <h3>직업별 뽑기 · 성장 교환</h3>${crewList(state.crew)}
       </section>
-    <footer class="voy-local-actions">${raidButton('exchange', `성장 포인트 1 · ${growth} 인장`, profile.seals < growth ? 'disabled' : '')}
+    <footer class="voy-local-actions">${raidButton('exchange', `각성 포인트 1 · ${growth} 인장`, profile.seals < growth ? 'disabled' : '')}
       ${raidButton('trade-draw', `무작위 · ${draw} 인장`, profile.seals < draw ? 'disabled' : '')}
       ${raidButton('trade-specialty', `${expeditionJobs[state.crew].name} · ${specialty} 인장`, profile.seals < specialty ? 'disabled' : '')}</footer></div>`;
 }

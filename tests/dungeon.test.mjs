@@ -405,3 +405,28 @@ test('prison brute locks its throw and hits the intervening lane only on a slam'
     hero.x = enemy.x - .38;
   }
 });
+
+test('fleet spends only soulstones and shared bonuses survive a save', () => {
+  const run = createExpedition();
+  run.growth.captain.xp = 8;
+  assert.equal(growCrew(run, 'captain', 'fleet:physical'), false);
+  run.growth.fleet.soulstones = 1;
+  const before = castFor(run, 'captain', 0).power;
+  assert.equal(growCrew(run, 'captain', 'fleet:physical'), true);
+  assert.equal(growCrew(run, 'captain', 'fleet:physical'), false);
+  const saved = normalizeGrowth(JSON.parse(JSON.stringify(run.growth)));
+  assert.equal(saved.fleet.soulstones, 0);
+  assert.equal(freePoints(saved.captain), 4);
+  assert.ok(castFor(createExpedition(saved), 'captain', 0).power > before);
+});
+
+test('a lucky reward grants one stone across multiple flips', () => {
+  const run = createExpedition();
+  run.phase = 'won-room';
+  run.reward = ['shot', 'slash'];
+  run.rewardPicks = 2;
+  run.soulstoneDrop = true;
+  claimExpeditionCard(run, 0);
+  claimExpeditionCard(run, 1);
+  assert.equal(run.growth.fleet.soulstones, 1);
+});

@@ -8,7 +8,7 @@ import { crewIds, rooms, type CrewId } from './game/dungeon/chapter';
 import { expeditionBalance } from './game/dungeon/expedition-balance';
 import { cardOptions, equippedCard, spareCards, upgradeCost, type LoadoutSlot, type ResolvedSkill } from './game/dungeon/expedition-build';
 import { cardFor, cardIds, expeditionJobs, type CardId } from './game/dungeon/expedition-cards';
-import { crewLevel, freePoints } from './game/dungeon/expedition-growth';
+import { freePoints } from './game/dungeon/expedition-growth';
 import { statusLabels, type ExpeditionRun } from './game/dungeon/expedition-state';
 import { canOrganize, expeditionStep } from './game/dungeon/expedition';
 
@@ -40,7 +40,7 @@ export function rosterMarkup(run: ExpeditionRun, selection: ExpeditionSelection)
     const hero = run.party.find((entry) => entry.crew === crew)!;
     const sailor = sailorFor(crew);
     const active = canOrganize(run);
-    const face = `${portrait(crew)}<div class="exp-roster-copy"><strong>${sailor.name}</strong>${active ? `<small>Lv.${crewLevel(run.growth[crew])}</small>` : ''}
+    const face = `${portrait(crew)}<div class="exp-roster-copy"><strong>${sailor.name}</strong>${active ? `<small>각성 ${freePoints(run.growth[crew])}P</small>` : ''}
       <span class="exp-hp-text"><b data-value="hp">${hero.hp}</b>/${hero.maxHp}</span><meter min="0" max="${hero.maxHp}" value="${hero.hp}" aria-label="${sailor.name} 체력"></meter></div>`;
     return `<div class="exp-sailor" id="raid-vital-${crew}" data-job="${crew}" data-down="${!hero.hp}">
       ${active ? raidButton(`crew-${slot}`, face, `aria-pressed="${selection.crew === crew && selection.recruit === undefined}"`) : `<div class="exp-roster-face">${face}</div>`}
@@ -72,7 +72,7 @@ export function updateVitals(root: HTMLElement, run: ExpeditionRun) {
     for (const [index, skill] of hero.skills.entries()) {
       if (!skill) continue;
       const cell = node.querySelector<HTMLElement>(`[data-skill-slot="${index}"] i`);
-      if (cell) cell.style.setProperty('--cooldown', `${Math.min(100, Math.max(0, (hero.ready[index] - run.tick) * expeditionStep / skill.cooldown * 100))}%`);
+      if (cell) cell.style.setProperty('--cooldown', `${Math.min(100, Math.max(0, (hero.ready[index] - run.tick) * expeditionStep / (skill.cooldown * (1 - skill.fleetHaste)) * 100))}%`);
     }
   }
 }
@@ -80,7 +80,7 @@ export function updateVitals(root: HTMLElement, run: ExpeditionRun) {
 export function skillDetails(skill: ResolvedSkill | null) {
   if (!skill) return '';
   const support = skill.cast === 'heal' || skill.cast === 'shield' || skill.cast === 'buff';
-  return `<p class="exp-reading"><strong>${skill.name}</strong><small>${support ? '효과' : '위력'} ${Math.round(skill.power)} · 사거리 ${Math.round(skill.reach * 100)} · ${skill.cooldown.toFixed(2)}초
+  return `<p class="exp-reading"><strong>${skill.name}</strong><small>${support ? '효과' : '위력'} ${Math.round(skill.power)} · 사거리 ${Math.round(skill.reach * 100)} · ${(skill.cooldown * (1 - skill.fleetHaste)).toFixed(2)}초
     ${skill.radius > 0 ? ` · 범위 ${Math.round(skill.radius * 100)}` : ''}</small><span>${skill.detail}</span></p>`;
 }
 
@@ -98,14 +98,13 @@ export function contextMarkup(run: ExpeditionRun, selection: ExpeditionSelection
   if (recruit !== undefined) {
     const stock = [...crewIds].sort((a,b) => Number(run.roster.includes(a)) - Number(run.roster.includes(b)));
     return `<header><h2>출전 선원</h2>${iconButton('close-context', '닫기', 'cross')}</header><section class="exp-context-body exp-recruits">
-      ${stock.map((id) => raidButton(`recruit-${id}`, `${portrait(id)}<span><strong>${sailorFor(id).name}</strong><small>${run.roster.includes(id) ? '출전 중 · ' : ''}${expeditionJobs[id].name} · Lv.${crewLevel(run.growth[id])}</small></span>`, `data-job="${id}" ${run.roster.includes(id) ? 'disabled' : ''}`)).join('')}
+      ${stock.map((id) => raidButton(`recruit-${id}`, `${portrait(id)}<span><strong>${sailorFor(id).name}</strong><small>${run.roster.includes(id) ? '출전 중 · ' : ''}${expeditionJobs[id].name} · 각성 ${freePoints(run.growth[id])}P</small></span>`, `data-job="${id}" ${run.roster.includes(id) ? 'disabled' : ''}`)).join('')}
       ${!stock.length ? '<p>모든 선원이 출전 중입니다.</p>' : ''}</section>`;
   }
   if (!crew) return '';
   const hero = run.party.find((entry) => entry.crew === crew)!;
   const build = run.builds[crew];
   const record = run.growth[crew];
-  const xpUnit = expeditionBalance.growth.xpPerPoint;
   const pairs = build.pairs.map((_, index) => {
     const result = hero.skills[index];
     return `<div class="exp-pair">${cardSlot(run, crew, { kind: 'base', index }, slot)}${pixelIcon('plus')}${cardSlot(run, crew, { kind: 'link', index }, slot)}${pixelIcon('arrow')}
@@ -119,10 +118,10 @@ export function contextMarkup(run: ExpeditionRun, selection: ExpeditionSelection
   const buildChoices = options.length ? `<div class="exp-card-gallery" data-reveal="${reveal}" aria-label="장착 가능한 카드">${options.map((id, index) =>
     gameCard(`card-${id}`, id, cardOptionsFor(run, id, index))).join('')}</div>` : '';
   return `<header class="exp-crew-header">${portrait(crew, false)}
-    <div>${jobMark(crew)}<h2>${sailorFor(crew).name}</h2><small>${expeditionJobs[crew].name} · Lv.${crewLevel(record)}</small>
-      <progress value="${record.xp % xpUnit}" max="${xpUnit}" aria-label="다음 레벨 경험치"></progress></div>
-    <div class="exp-stats"><span>${pixelIcon('heart')} ${hero.hp}/${hero.maxHp}</span><span>${pixelIcon('sword')} ${hero.damage}</span><span>${pixelIcon('shield')} ${hero.armor}</span></div>
-    <div class="exp-crew-tools">${iconButton('growth', '성장 트리', 'star', `data-notify="${freePoints(record) > 0}"`)}${iconButton('close-context', '닫기', 'cross')}</div>
+    <div>${jobMark(crew)}<h2>${sailorFor(crew).name}</h2><small>${expeditionJobs[crew].name} · 각성 ${freePoints(record)}P</small>
+      </div>
+    <div class="exp-stats"><span>${pixelIcon('heart')} ${hero.hp}/${hero.maxHp}</span><span>${pixelIcon('sword')} ${+hero.damage.toFixed(2)}</span><span>${pixelIcon('shield')} ${hero.armor}</span></div>
+    <div class="exp-crew-tools">${iconButton('growth', '각성 트리', 'star', `data-notify="${freePoints(record) > 0}"`)}${iconButton('close-context', '닫기', 'cross')}</div>
   </header><div class="exp-build-columns">
     <section class="exp-context-body exp-build-slots">
       <div class="exp-combination-labels"><span>기본</span><span>연계</span><strong>결과</strong></div><div class="exp-pairs">${pairs}</div>
@@ -156,7 +155,7 @@ export function utilityMarkup(run: ExpeditionRun, selection: ExpeditionSelection
         `class="exp-reward-back" aria-label="${index + 1}번 보상 카드 뒤집기" ${run.rewardPicks ? '' : 'disabled'}`);
     });
     return `${heading('전리품')}<section class="exp-shop-body"><p class="exp-reward-count" aria-live="polite">
-      ${run.rewardPicks ? `뒤집을 카드 ${run.rewardPicks}장` : `${run.rewardRevealed.length}장 획득`}</p>
+      ${run.rewardPicks ? `뒤집을 카드 ${run.rewardPicks}장` : `${run.rewardRevealed.length}장 획득`}${run.soulstoneDrop && run.rewardRevealed.length ? ' · 영혼석 +1' : ''}</p>
       <div class="exp-blind-rewards">${cards.join('')}</div></section>`;
   }
   if (selection.utility === 'shop') {
@@ -183,9 +182,13 @@ export function utilityMarkup(run: ExpeditionRun, selection: ExpeditionSelection
 }
 
 export function growthMarkup(run: ExpeditionRun, crew: CrewId, selected: string) {
-  const record = run.growth[crew];
-  return `<header>${portrait(crew)}<div><h2>${sailorFor(crew).name} 성장</h2><small>Lv.${crewLevel(record)} · 남은 성장 포인트 ${freePoints(record)}</small></div>
+  const fleet = selected.startsWith('fleet:');
+  const tree = fleet ? 'fleet' : crew;
+  const record = run.growth[tree];
+  const node = fleet ? selected.slice(6) : selected;
+  return `<header>${portrait(crew)}<div><h2>${fleet ? '선단' : sailorFor(crew).name + ' 각성'}</h2><small>${fleet ? '영혼석' : '각성 포인트'} ${freePoints(record)}</small></div>
+      ${raidButton(fleet ? 'node-vitality' : 'node-fleet:physical',fleet ? '각성' : '선단')}
       ${iconButton('close-growth', '닫기', 'cross')}</header>
-    <div class="exp-growth-layout"><section class="exp-growth-map" aria-label="성장 노드">${growthMap(crew, record, selected)}</section>
-      <section class="exp-growth-info">${growthDetails(crew, record, selected, 'unlock')}</section></div>`;
+    <div class="exp-growth-layout"><section class="exp-growth-map" aria-label="성장 노드">${growthMap(tree, record, node, fleet ? 'fleet:' : '')}</section>
+      <section class="exp-growth-info">${growthDetails(tree, record, node, 'unlock', fleet ? 'fleet:' : '')}</section></div>`;
 }

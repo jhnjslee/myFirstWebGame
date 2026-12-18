@@ -126,6 +126,7 @@ export interface ExpeditionRun {
   waveStarted: number;
   patrolX: number;
   waveStartX: number;
+  soulstoneDrop?: boolean;
   reward: CardId[];
   rewardPicks: number;
   rewardRevealed: number[];

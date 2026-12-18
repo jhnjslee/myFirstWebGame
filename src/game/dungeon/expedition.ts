@@ -2,7 +2,7 @@ import { crewIds, rooms, type CrewId } from './chapter';
 import { expeditionBalance as tuning } from './expedition-balance';
 import { buildWithCard, characterStats, equipIssue, newBuilds, newInventory, resolveSkill, upgradeCard, type Builds, type Inventory, type LoadoutSlot } from './expedition-build';
 import { cardFor, cardIds, type CardId } from './expedition-cards';
-import { freshGrowth, unlockNode, type ExpeditionGrowth } from './expedition-growth';
+import { freshGrowth, growthStats, unlockNode, type ExpeditionGrowth } from './expedition-growth';
 import type { ExpeditionHero, ExpeditionRun, FieldPoint } from './expedition-state';
 import { encounters, isStageBoss, spawnOrder, type Wave } from './waves';
 import { simulateExpeditionStep } from './expedition-combat';
@@ -23,7 +23,7 @@ export function createExpedition(growth: ExpeditionGrowth = freshGrowth(), loado
 }
 
 export type ExpeditionCheckpoint = Pick<ExpeditionRun, 'phase' | 'roster' | 'builds' | 'inventory' | 'room' | 'wave' | 'stats' |
-  'waveStartX' | 'combatTicks' | 'gold' | 'reward' | 'rewardPicks' | 'rewardRevealed' | 'offers'> & {
+  'waveStartX' | 'combatTicks' | 'gold' | 'reward' | 'soulstoneDrop' | 'rewardPicks' | 'rewardRevealed' | 'offers'> & {
   vitals: Partial<Record<CrewId, FieldPoint & Pick<ExpeditionHero, 'hp' | 'maxHp' | 'shield'>>>;
 };
 
@@ -36,7 +36,7 @@ export function expeditionCheckpoint(run: ExpeditionRun): ExpeditionCheckpoint {
     const { x, y, hp, maxHp, shield } = hero;
     vitals[crew] = { x, y, hp, maxHp, shield };
   }
-  return structuredClone({ phase, roster, builds, inventory, room, wave, stats, waveStartX, combatTicks, gold, reward, rewardPicks, rewardRevealed, offers, vitals });
+  return structuredClone({ phase, roster, builds, inventory, room, wave, stats, waveStartX, combatTicks, gold, reward, rewardPicks, rewardRevealed, offers, vitals, soulstoneDrop: run.soulstoneDrop });
 }
 
 export function restoreExpedition(checkpoint: ExpeditionCheckpoint, growth: ExpeditionGrowth): ExpeditionRun {
@@ -107,7 +107,9 @@ export function reinforceExpeditionCard(run: ExpeditionRun, card: CardId) {
 }
 
 export function growCrew(run: ExpeditionRun, crew: CrewId, node: string) {
-  if (!canOrganize(run) || !unlockNode(crew, run.growth[crew], node)) return false;
+  const tree = node.startsWith('fleet:') ? 'fleet' : crew;
+  if (tree === 'fleet') node = node.slice(6);
+  if (!canOrganize(run) || !unlockNode(tree, run.growth[tree], node)) return false;
   syncParty(run);
   return true;
 }
@@ -177,9 +179,16 @@ function finishRoom(run: ExpeditionRun, random: () => number, reward = true, bos
   if (reward) {
     const xp = room.encounters === 'final' ? tuning.reward.bossGrowthXP : tuning.reward.growthXP;
     for (const hero of run.party) run.growth[hero.crew].xp += xp;
+    run.soulstoneDrop = random() < tuning.reward.soulstoneChance;
     const traits = pool.filter((id) => cardFor(id).kind === 'trait');
     const candidate = sample(traits, 1, random)[0];
     run.reward = sample([candidate, ...sample(pool.filter((id) => id !== candidate), tuning.reward.choices - 1, random)], tuning.reward.choices, random);
+    const bonuses = growthStats('fleet', run.growth.fleet);
+    for (const [kind,chance] of [['link',bonuses.links],['trait',bonuses.traits]] as const) {
+      if (!chance || random() >= chance) continue;
+      const eligible = pool.filter(id => cardFor(id).kind === kind && !run.reward.includes(id));
+      if (eligible.length) run.reward.push(sample(eligible,1,random)[0]);
+    }
     run.rewardPicks = boss ? tuning.reward.bossPicks : tuning.reward.ordinaryPicks;
     run.rewardRevealed = [];
   }
@@ -220,6 +229,10 @@ export function tickExpedition(run: ExpeditionRun, random = Math.random) {
   simulateExpeditionStep(run, waves[run.wave], random);
   if (!run.party.some(({ hp }) => hp > 0)) run.phase = 'defeat';
   else if (run.spawned === run.queue.length && !run.enemies.length) {
+    const recovery = growthStats('fleet', run.growth.fleet).heal;
+    if (recovery) for (const hero of run.party) {
+      if (hero.hp > 0) hero.hp = Math.min(hero.maxHp, hero.hp + Math.round(hero.maxHp * recovery));
+    }
     if (run.wave < waves.length - 1) {
       run.phase = 'between-waves';
       for (const hero of run.party) hero.walking = false;
@@ -232,6 +245,9 @@ export function tickExpedition(run: ExpeditionRun, random = Math.random) {
 export function claimExpeditionCard(run: ExpeditionRun, index: number) {
   const card = run.reward[index];
   if (run.phase !== 'won-room' || run.rewardPicks <= 0 || !Number.isInteger(index) || !card || run.rewardRevealed.includes(index)) return;
+  if (run.soulstoneDrop && !run.rewardRevealed.length) {
+    run.growth.fleet.soulstones = (run.growth.fleet.soulstones ?? 0) + 1;
+  }
   gain(run, card);
   run.rewardPicks--;
   run.rewardRevealed.push(index);
@@ -262,6 +278,7 @@ export function advanceExpedition(run: ExpeditionRun) {
   run.phase = 'prepare';
   run.waveStartX = rallyPoint.x;
   run.offers = [];
+  run.soulstoneDrop = false;
   run.reward = [];
   run.rewardRevealed = [];
   run.effects = [];
