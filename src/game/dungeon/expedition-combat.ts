@@ -1,6 +1,6 @@
 import { enemyFor, type CrewId } from './chapter';
 import { expeditionBalance as tuning } from './expedition-balance';
-import { isSupport, primaryElement, type ResolvedSkill } from './expedition-build';
+import { isBasicSlash, isSupport, primaryElement, type ResolvedSkill } from './expedition-build';
 import { expeditionJobs, traitCards } from './expedition-cards';
 import type { Element } from './elements';
 import type { CombatEvent, Condition, ExpeditionEnemy, ExpeditionHero, ExpeditionRun, ExpeditionUnit, FieldPoint, Projectile, SceneEffect } from './expedition-state';
@@ -181,7 +181,11 @@ function castSkill(run: ExpeditionRun, source: ExpeditionHero, skill: ResolvedSk
       }
     } else {
       for (let strike = 0; strike < skill.repeats && target; strike++) {
-        effect(run, 'slash', source, target, Math.max(.043, skill.radius), .28, primaryElement(skill), skill.weapon, poisonVfx(skill));
+        if (isBasicSlash(source.crew, skill)) {
+          effect(run, 'basicSlash', source, target, .043, .5, undefined, 'blade');
+        } else {
+          effect(run, 'slash', source, target, Math.max(.043, skill.radius), .28, primaryElement(skill), skill.weapon, poisonVfx(skill));
+        }
         resolveImpact(run, source, target, skill, damage, random);
         target = nearest(run.enemies, source, skill.reach);
       }

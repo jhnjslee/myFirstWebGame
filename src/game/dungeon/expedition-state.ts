@@ -62,7 +62,7 @@ export interface Summon extends FieldPoint {
 }
 export interface SceneEffect {
   id: number;
-  kind: 'slash' | 'muzzle' | 'round' | 'impact' | 'blast' | 'burst' | 'chain' | 'guard' | 'restore' | 'rally' | 'boss';
+  kind: 'basicSlash' | 'slash' | 'muzzle' | 'round' | 'impact' | 'blast' | 'burst' | 'chain' | 'guard' | 'restore' | 'rally' | 'boss';
   from: FieldPoint;
   to: FieldPoint;
   radius: number;

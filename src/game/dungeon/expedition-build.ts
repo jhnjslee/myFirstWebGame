@@ -16,6 +16,10 @@ export type ResolvedSkill = Pick<BaseCard, 'weapon' | 'cast' | 'art' | 'element'
   duration: number; critical: number; criticalPower: number; traits: Trait[];
 };
 
+export function isBasicSlash(crew: CrewId, skill?: ResolvedSkill) {
+  return crew === 'captain' && skill?.base === 'slash' && skill.link === null;
+}
+
 export const newInventory = (): Inventory => ({ copies: { ...startingCards }, upgrades: {} });
 export const newBuilds = () => Object.fromEntries(crewIds.map((crew): [CrewId, CharacterBuild] => [crew, {
   crew, pairs: [{ base: expeditionJobs[crew].starter, link: null }, { base: null, link: null }, { base: null, link: null }],

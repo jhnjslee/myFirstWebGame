@@ -3,6 +3,11 @@ import type { DungeonVfxSettings } from './dungeon-vfx-settings';
 import type { ExpeditionRun, FieldPoint } from './game/dungeon/expedition-state';
 import { projectDungeonPoint, type DungeonProjection } from './dungeon-projection';
 
+import basicSlashUrl from './assets/captain/basic-slash.png';
+
+const basicSlash = typeof Image === 'undefined' ? undefined : new Image();
+if (basicSlash) basicSlash.src = basicSlashUrl;
+
 const gold = '#ffb74f';
 const steel = '#ff695b';
 const mint = '#8ee9ba';
@@ -126,7 +131,23 @@ export function paintDungeonEffects(ctx: CanvasRenderingContext2D, run: Expediti
     const radius = Math.max(14 * size, Math.min(88 * size, projection.width * fx.radius));
     ctx.globalAlpha = power;
     switch (fx.kind) {
+      case 'basicSlash':
       case 'slash': {
+        if (fx.kind === 'basicSlash' && basicSlash?.naturalWidth) {
+          const frame = Math.max(0, Math.min(11, Math.floor(elapsed * 12)));
+          // Sheet contact is at (149, 76) in the original 240 × 136 scene.
+          const direction = impact.x < from.x ? -1 : 1;
+          ctx.save();
+          ctx.translate(impact.x, impact.y);
+          ctx.rotate(Math.atan2(impact.y - from.y, Math.abs(impact.x - from.x)) * direction);
+          ctx.scale(direction * size * .7, size * .7);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = .44 + .56 * strength;
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(basicSlash, frame % 4 * 720, Math.floor(frame / 4) * 408, 720, 408, -149, -76, 240, 136);
+          ctx.restore();
+          break;
+        }
         const center = { x: (from.x + impact.x * 2) / 3, y: (from.y + impact.y * 2) / 3 };
         const arc = Math.min(70 * size, Math.max(25 * size, radius * .85, Math.hypot(impact.x - from.x, impact.y - from.y) * .53));
         ctx.save();

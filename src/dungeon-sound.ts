@@ -4,6 +4,7 @@ import { defaultDungeonFeel, type DungeonFeelSettings } from './dungeon-feel';
 type Bus = 'ui' | 'combat' | 'ambient';
 type Voice = readonly [bus: Bus, frequency: number, length: number, timbre: OscillatorType | 'noise', volume: number, gap: number];
 const voices = {
+  saberWind: ['combat', 580, .39, 'noise', .23, .08],
   drip: ['ambient', 1330, .23, 'sine', .12, 3],
   footstep: ['ambient', 310, .09, 'noise', .13, .23],
   heal: ['combat', 785, .28, 'sine', .095, .18],
@@ -97,7 +98,7 @@ export function createDungeonSound() {
     const gain = current.createGain();
     const pitch = frequency * (.93 + random() * .14);
     gain.gain.setValueAtTime(.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume * (.83 + random() * .27), now + .013);
+    gain.gain.exponentialRampToValueAtTime(volume * (.83 + random() * .27), now + (cue === 'saberWind' ? .22 : .013));
     gain.gain.exponentialRampToValueAtTime(.0001, now + length);
     gain.connect(mix[bus]);
     if (timbre === 'noise') {
@@ -105,6 +106,12 @@ export function createDungeonSound() {
       const filter = current.createBiquadFilter();
       source.buffer = noise;
       filter.type = 'bandpass'; filter.frequency.value = pitch;
+      if (cue === 'saberWind') {
+        filter.frequency.setValueAtTime(pitch, now);
+        filter.frequency.exponentialRampToValueAtTime(2350, now + .22);
+        filter.frequency.exponentialRampToValueAtTime(430, now + length);
+        filter.Q.value = .65;
+      }
       source.connect(filter).connect(gain);
       source.start(now, random()); source.stop(now + length);
     } else {
