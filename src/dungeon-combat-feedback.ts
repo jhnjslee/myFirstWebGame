@@ -6,7 +6,7 @@ import type { DungeonFeelSettings } from './dungeon-feel';
 import type { CombatEvent, ExpeditionRun, ExpeditionUnit } from './game/dungeon/expedition-state';
 import type { Weapon } from './game/dungeon/expedition-cards';
 import { fieldDistance } from './game/dungeon/expedition-combat';
-import { isBasicSlash, isSupport } from './game/dungeon/expedition-build';
+import { isBasicSlash, isDoubleSlash, isSupport } from './game/dungeon/expedition-build';
 
 const casts: Partial<Record<Weapon, DungeonCue>> = { blade: 'blade', gun: 'pistol', summon: 'summon', anchor: 'heavy', cannon: 'cannon' };
 const maxNumbers = 12;
@@ -161,7 +161,7 @@ export function createCombatFeedback(root: HTMLElement, settings: DungeonFeelSet
       } else if (event.side === 'party' && (event.kind === 'attack' || event.kind === 'skill')) {
         const fighter = run.party.find(({ slot }) => slot === event.slot);
         if (!fighter) continue;
-        if (isBasicSlash(fighter.crew, event.skill)) {
+        if (isBasicSlash(fighter.crew, event.skill) || isDoubleSlash(fighter.crew, event.skill)) {
           sounds.add('saberWind');
         } else {
           sounds.add(event.skill && casts[event.skill.weapon] || event.element || (event.skill?.cast === 'shield' ? 'shield' : fighter.crew === 'diva' ? 'buff' : 'blade'));

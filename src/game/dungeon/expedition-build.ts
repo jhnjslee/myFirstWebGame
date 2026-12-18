@@ -20,6 +20,10 @@ export function isBasicSlash(crew: CrewId, skill?: ResolvedSkill) {
   return crew === 'captain' && skill?.base === 'slash' && skill.link === null;
 }
 
+export function isDoubleSlash(crew: CrewId, skill?: ResolvedSkill) {
+  return crew === 'captain' && skill?.base === 'slash' && skill.link === 'repeat';
+}
+
 export const newInventory = (): Inventory => ({ copies: { ...startingCards }, upgrades: {} });
 export const newBuilds = () => Object.fromEntries(crewIds.map((crew): [CrewId, CharacterBuild] => [crew, {
   crew, pairs: [{ base: expeditionJobs[crew].starter, link: null }, { base: null, link: null }, { base: null, link: null }],

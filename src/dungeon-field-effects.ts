@@ -5,6 +5,11 @@ import { projectDungeonPoint, type DungeonProjection } from './dungeon-projectio
 
 import basicSlashUrl from './assets/captain/basic-slash.png';
 
+import risingSlashUrl from './assets/captain/rising-slash.png';
+
+const risingSlash = typeof Image === 'undefined' ? undefined : new Image();
+if (risingSlash) risingSlash.src = risingSlashUrl;
+
 const basicSlash = typeof Image === 'undefined' ? undefined : new Image();
 if (basicSlash) basicSlash.src = basicSlashUrl;
 
@@ -119,6 +124,7 @@ export function paintDungeonEffects(ctx: CanvasRenderingContext2D, run: Expediti
   }
 
   for (const fx of run.effects.slice(-40)) {
+    if (visualTick < fx.started) continue;
     const elapsed = (visualTick - fx.started) / Math.max(1, fx.until - fx.started);
     const from = body(fx.from);
     const impact = body(fx.to);
@@ -131,9 +137,11 @@ export function paintDungeonEffects(ctx: CanvasRenderingContext2D, run: Expediti
     const radius = Math.max(14 * size, Math.min(88 * size, projection.width * fx.radius));
     ctx.globalAlpha = power;
     switch (fx.kind) {
+      case 'risingSlash':
       case 'basicSlash':
       case 'slash': {
-        if (fx.kind === 'basicSlash' && basicSlash?.naturalWidth) {
+        const sheet = fx.kind === 'risingSlash' ? risingSlash : fx.kind === 'basicSlash' ? basicSlash : undefined;
+        if (sheet?.naturalWidth) {
           const frame = Math.max(0, Math.min(11, Math.floor(elapsed * 12)));
           // Sheet contact is at (149, 76) in the original 240 × 136 scene.
           const direction = impact.x < from.x ? -1 : 1;
@@ -144,7 +152,7 @@ export function paintDungeonEffects(ctx: CanvasRenderingContext2D, run: Expediti
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = .44 + .56 * strength;
           ctx.imageSmoothingEnabled = true;
-          ctx.drawImage(basicSlash, frame % 4 * 720, Math.floor(frame / 4) * 408, 720, 408, -149, -76, 240, 136);
+          ctx.drawImage(sheet, frame % 4 * 720, Math.floor(frame / 4) * 408, 720, 408, -149, -76, 240, 136);
           ctx.restore();
           break;
         }

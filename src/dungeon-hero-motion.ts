@@ -5,6 +5,10 @@ import type { CrewId } from './game/dungeon/chapter';
 import type { CombatEvent, ExpeditionRun, ExpeditionHero } from './game/dungeon/expedition-state';
 import { chapterClip, drawChapterSprite, frameAt, warmChapterActor } from './dungeon-chapter-sprites';
 
+import { isDoubleSlash } from './game/dungeon/expedition-build';
+
+const doubleSlashFrames = [1, 2, 3, 5, 6, 8, 8, 8, 6, 5, 3, 2, 10, 12];
+
 interface Clip { motion: HeroMotion; duration: number }
 interface Actor {
   crew: CrewId;
@@ -113,9 +117,12 @@ export function createHeroAnimator() {
       const locomotion = walking && (motion === 'idle' || motion === 'victory');
       const key = locomotion ? actor.running ? 'run' : 'walk'
         : actor.strike && (motion === 'attack' || motion === 'cast') ? actor.strike : swordMotion[motion];
-      const sheet = chapterClip('swordsman', key);
+      const doubleSlash = key === 'doubleSlash';
+      const sheet = chapterClip('swordsman', doubleSlash ? 'slash3' : key);
       if (sheet) {
-        const cell = frameAt(sheet, reducedMotion.matches && sheet.motion.loop ? 0
+        const cell = doubleSlash
+          ? sheet.cells[doubleSlashFrames[Math.min(doubleSlashFrames.length - 1, Math.floor(time / duration * doubleSlashFrames.length))]]
+          : frameAt(sheet, reducedMotion.matches && sheet.motion.loop ? 0
           : locomotion ? actor.stride
           : actor.strike && (motion === 'attack' || motion === 'cast') && sheet.motion.impactFrame !== undefined
             ? (sheet.motion.impactFrame + time / duration * (sheet.cells.length - sheet.motion.impactFrame)) / sheet.motion.fps
@@ -182,8 +189,10 @@ export function createHeroAnimator() {
           const pace = Math.hypot(hero.velocity.x, hero.velocity.y);
           actor.running = !!prison && walking && pace > (actor.running ? .111 : .12);
           const release = events.find(e => e.side === 'party' && e.slot === slot && (e.kind === 'attack' || e.kind === 'skill'));
-          if (!prison) actor.strike = undefined;
-          else if (release) actor.strike = swordStrike(release.skill?.base);
+          if (release) {
+            actor.strike = isDoubleSlash(crew, release.skill) ? 'doubleSlash'
+              : prison ? swordStrike(release.skill?.base) : undefined;
+          } else if (run.phase !== 'fighting') actor.strike = undefined;
         }
         if (walking && !freeze) {
           const distance = Math.hypot(hero.x - (actor.lastX ?? hero.x), hero.y - (actor.lastY ?? hero.y));
@@ -209,6 +218,7 @@ export function createHeroAnimator() {
           if (!samePose && !idleStep) {
             actor.elapsed = 0;
             actor.clips = timeline(fighter.crew, actions, budget);
+            if (actor.strike === 'doubleSlash' && actions[0] === 'attack') actor.clips[0].duration = 500;
           }
           actor.node.dataset.defeated = String(!fighter.hp);
         }

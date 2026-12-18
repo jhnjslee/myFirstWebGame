@@ -1,6 +1,6 @@
 import { enemyFor, type CrewId } from './chapter';
 import { expeditionBalance as tuning } from './expedition-balance';
-import { isBasicSlash, isSupport, primaryElement, type ResolvedSkill } from './expedition-build';
+import { isBasicSlash, isDoubleSlash, isSupport, primaryElement, type ResolvedSkill } from './expedition-build';
 import { expeditionJobs, traitCards } from './expedition-cards';
 import type { Element } from './elements';
 import type { CombatEvent, Condition, ExpeditionEnemy, ExpeditionHero, ExpeditionRun, ExpeditionUnit, FieldPoint, Projectile, SceneEffect } from './expedition-state';
@@ -23,8 +23,9 @@ function nearest<T extends ExpeditionUnit>(units: readonly T[], origin: FieldPoi
   return best;
 }
 
-function effect(run: ExpeditionRun, kind: SceneEffect['kind'], from: FieldPoint, to: FieldPoint, radius: number, seconds: number, element?: Element, weapon?: SceneEffect['weapon'], poison = false) {
-  run.effects.push({ id: ++run.visualSerial, kind, from: point(from), to: point(to), radius, started: run.tick, until: run.tick + ticks(seconds), element, weapon, poison });
+function effect(run: ExpeditionRun, kind: SceneEffect['kind'], from: FieldPoint, to: FieldPoint, radius: number, seconds: number, element?: Element, weapon?: SceneEffect['weapon'], poison = false, delay = 0) {
+  const started = run.tick + delay;
+  run.effects.push({ id: ++run.visualSerial, kind, from: point(from), to: point(to), radius, started, until: started + ticks(seconds), element, weapon, poison });
 }
 
 function harm(run: ExpeditionRun, side: 'party' | 'enemy', target: ExpeditionUnit, incoming: number, element?: Element, critical = false, periodic = false, feedback?: Pick<CombatEvent, 'from' | 'heavy' | 'poison'>) {
@@ -183,6 +184,8 @@ function castSkill(run: ExpeditionRun, source: ExpeditionHero, skill: ResolvedSk
       for (let strike = 0; strike < skill.repeats && target; strike++) {
         if (isBasicSlash(source.crew, skill)) {
           effect(run, 'basicSlash', source, target, .043, .5, undefined, 'blade');
+        } else if (isDoubleSlash(source.crew, skill)) {
+          effect(run, strike === 0 ? 'basicSlash' : 'risingSlash', source, target, .043, .35, undefined, 'blade', false, strike * 3);
         } else {
           effect(run, 'slash', source, target, Math.max(.043, skill.radius), .28, primaryElement(skill), skill.weapon, poisonVfx(skill));
         }
