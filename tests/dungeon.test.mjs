@@ -372,3 +372,36 @@ test('only the prison opts into the cinematic corridor and captain clips match e
   assert.equal(new Set(['slash','cleave','rise','lunge'].map(swordStrike)).size,4);
   for (const base of ['slash','cleave','rise','lunge','shot']) assert.ok(chapterActors.swordsman.clips[swordStrike(base)]);
 });
+
+test('prison brute locks its throw and hits the intervening lane only on a slam', () => {
+  const wave = roomWaves(0)[2];
+  const run = createExpedition();
+  const brute = spawnOrder(wave, 2).filter(entry => entry.kind === 'elite');
+  assert.equal(brute.length, 1);
+  run.queue = [{ ...brute[0], afterSeconds: 0 }];
+  simulateExpeditionStep(run, wave, constant);
+  const enemy = run.enemies[0];
+  const hero = run.party[0];
+  enemy.x = hero.x + .38;
+  enemy.y = hero.y;
+  enemy.nextAttack = run.tick;
+  for (const slam of [false, true]) {
+    simulateExpeditionStep(run, wave, constant);
+    const attack = enemy.chainAttack;
+    assert.equal(attack.slam, slam);
+    const goal = { ...attack.goal };
+    const hp = hero.hp;
+    for (let step = 1; step <= 16; step++) {
+      hero.x = enemy.x - .19;
+      hero.y = enemy.y;
+      simulateExpeditionStep(run, wave, constant);
+      assert.deepEqual(attack.goal, goal);
+      if (step < 16 || !slam) assert.equal(hero.hp, hp);
+    }
+    if (slam) assert.ok(hero.hp < hp);
+    for (let step = 0; step < 8; step++) simulateExpeditionStep(run, wave, constant);
+    assert.equal(enemy.chainAttack, undefined);
+    enemy.nextAttack = run.tick;
+    hero.x = enemy.x - .38;
+  }
+});

@@ -46,7 +46,7 @@ export const encounters: Record<string, readonly Wave[]> = {
       [48, ['conscript', 2], ['rifle', 1]], [52, ['navy', 2], ['shield', 1]],
       [56, ['conscript', 2], ['navy', 1]], [60, ['heavy', 1], ['rifle', 1], ['navy', 1]])),
     wave(.50, 7, ['recruit', 4], ['navy', 2]),
-    wave(.48, 7, ['navy', 4], ['rifle', 2]),
+    wave(.48, 7, ['navy', 4], ['rifle', 1], ['elite', 1]),
   ],
   courtyard: [
     wave(.46, 8, ['recruit', 4], ['navy', 3]),
@@ -97,7 +97,7 @@ export function spawnOrder(wave: Wave, population: number) {
   return wave.patrols.flatMap(({ seconds, groups }, patrol) => {
     const order: SpawnGroup[] = [];
     const boss: SpawnGroup[] = [];
-    const remaining = groups.map(({ kind, count }) => isStageBoss(kind) ? 1 : countScale === 0 ? 0 : Math.max(1, Math.round(count * countScale)));
+    const remaining = groups.map(({ kind, count }) => isStageBoss(kind) || kind === 'elite' ? 1 : countScale === 0 ? 0 : Math.max(1, Math.round(count * countScale)));
     while (remaining.some((count) => count > 0)) {
       groups.forEach((group, index) => {
         if (remaining[index] <= 0) return;

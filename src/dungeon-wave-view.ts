@@ -1,3 +1,4 @@
+import { drawChain, drawPrisonActor } from './dungeon-prison';
 import { enemyArtUrl } from './dungeon-arena';
 import { paintDungeonEffects } from './dungeon-field-effects';
 import { statusLabels, type CombatEvent, type ExpeditionRun, type ExpeditionEnemy } from './game/dungeon/expedition-state';
@@ -44,10 +45,17 @@ export function createWaveView() {
   let host: HTMLElement | undefined;
   const bodies = new Map<number, { view: EnemyView; x: number; y: number; started: number; animated: boolean }>();
   let bodyFrame = 0;
-  const guard = (kind?: ExpeditionEnemy['kind']) => kind === 'navy' || kind === 'recruit';
+  const guard = (kind?: ExpeditionEnemy['kind']) => kind === 'navy' || kind === 'recruit' || kind === 'conscript' || kind === 'elite';
   void warmChapterActor('harborGuard');
 
   function drawGuard(view: EnemyView, key: string, time: number) {
+    if (view.kind === 'conscript' || view.kind === 'elite') {
+      if (!drawPrisonActor(view.sprite, view.kind, key, time, view.node.dataset.facing === 'right')) return false;
+      view.node.dataset.animation = key;
+      view.sprite.hidden = false;
+      view.image.hidden = true;
+      return true;
+    }
     const clip = chapterClip('harborGuard', key);
     if (!clip) return false;
     const frame = frameAt(clip, time);
@@ -146,7 +154,7 @@ export function createWaveView() {
         view.meter.setAttribute('aria-label', `${enemy.stats.name} 체력`);
         view.meter.max = enemy.maxHp;
       }
-      const scale = scene.enemySize * actorScale * floorSpriteScale(enemy.y) * (enemy.stats.behavior === 'boss' ? 1.58 : notable ? 1.17 : 1);
+      const scale = scene.enemySize * actorScale * floorSpriteScale(enemy.y) * (enemy.kind === 'elite' ? 1.73 : enemy.stats.behavior === 'boss' ? 1.58 : notable ? 1.17 : 1);
       const distance = view.position && view.lastTick !== undefined && run.tick > view.lastTick
         ? Math.hypot(enemy.x - view.position.x, enemy.y - view.position.y) : 0;
       view.lastTick = run.tick;
@@ -161,8 +169,8 @@ export function createWaveView() {
       const now = run.tick * expeditionBalance.step;
       if (view.attack !== enemy.attackCount) { view.attack = enemy.attackCount; view.attackAt = now; }
       if (view.lastHit !== enemy.hitUntil) { view.lastHit = enemy.hitUntil; view.hitAt = now; }
-      const attacking = now - view.attackAt < .60;
-      const hit = now - view.hitAt < .37;
+      const attacking = enemy.kind === 'elite' ? !!enemy.chainAttack : now - view.attackAt < .60;
+      const hit = !enemy.chainAttack && now - view.hitAt < .37;
       const walking = view.node.dataset.walking === 'true';
       const held = Number(view.node.dataset.hitStopUntil) > performance.now();
       const animated = guard(enemy.kind) && (held && !view.sprite.hidden || drawGuard(view, hit ? 'hurt' : attacking ? 'slash' : walking ? 'walk' : 'idle',
@@ -199,6 +207,20 @@ export function createWaveView() {
     ctx.imageSmoothingEnabled = false;
     if (run.phase === 'fighting') {
       paintDungeonEffects(ctx, run, projection, quality / 100, camera, settings, fraction);
+      for (const enemy of run.enemies) {
+        if (enemy.kind !== 'elite') continue;
+        const project = (p: {x:number; y:number}) => projectDungeonPoint({x:p.x-camera,y:p.y},projection);
+        const foot = project(enemy);
+        const size = projection.spriteWidth * .066 * settings.actorScale * floorSpriteScale(enemy.y) * 1.73 / 180;
+        const attack = enemy.chainAttack;
+        const time = attack ? (run.tick + fraction - attack.started) * expeditionBalance.step : 0;
+        const extended = time >= .5 && time < 1;
+        const hand = { x: foot.x + (enemy.facing === 'left' ? -1 : 1) * (extended ? 71 : 62) * size,
+          y: foot.y - (extended ? 101 : 70) * size };
+        const radius = attack?.radius ?? 0;
+        drawChain(ctx, hand, attack ? project(attack.goal) : foot, time, !!attack?.slam, size,
+          radius * projection.width, radius * projection.height / expeditionBalance.depthWeight, foot);
+      }
       if (quality > 0) particles.paint(ctx, performance.now(),
         (point) => projectDungeonPoint({ x: point.x - camera, y: point.y }, projection),
         Math.min(1.45, projection.spriteWidth / 710) * settings.effectScale);

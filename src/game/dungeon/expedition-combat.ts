@@ -290,10 +290,33 @@ function moveParty(run: ExpeditionRun) {
 export const harborCaptainPhase = (enemy: Pick<ExpeditionEnemy, 'kind' | 'hp' | 'maxHp'>) =>
   enemy.kind === 'jailer' && enemy.hp <= enemy.maxHp * .5 ? 2 : 1;
 
+function advanceChain(run: ExpeditionRun, enemy: ExpeditionEnemy) {
+  const attack = enemy.chainAttack!;
+  const age = run.tick - attack.started;
+  enemy.velocity = { x: 0, y: 0 };
+  if (age >= ticks(1.2)) enemy.chainAttack = undefined;
+  if (age !== ticks(.8)) return;
+  const dx = attack.goal.x - enemy.x;
+  const dy = attack.goal.y - enemy.y;
+  const lengthSquared = dx * dx + (dy * depthWeight) ** 2;
+  for (const hero of run.party) {
+    const dot = (hero.x - enemy.x) * dx + (hero.y - enemy.y) * dy * depthWeight ** 2;
+    const along = attack.slam && lengthSquared ? clamp(dot / lengthSquared, 0, 1) : 1;
+    const closest = { x: enemy.x + along * dx, y: enemy.y + along * dy };
+    if (hero.hp && fieldDistance(hero, closest) <= attack.radius) {
+      harm(run, 'party', hero, attack.damage, undefined, false, false, { from: point(enemy), heavy: true });
+    }
+  }
+}
+
 function moveEnemies(run: ExpeditionRun) {
   for (const enemy of run.enemies) {
     if (!enemy.hp) continue;
     if ((enemy.phaseGuardUntil ?? 0) > run.tick) { enemy.velocity = { x: 0, y: 0 }; continue; }
+    if (enemy.chainAttack) {
+      if (enemy.statuses.stun) enemy.chainAttack = undefined;
+      else { advanceChain(run, enemy); continue; }
+    }
     if (enemy.statuses.stun) { enemy.velocity = { x: 0, y: 0 }; continue; }
     const target = chooseTarget(enemy, run.party);
     if (!target) return;
@@ -308,7 +331,10 @@ function moveEnemies(run: ExpeditionRun) {
     enemy.attackCount++;
     const heavy = enemy.stats.behavior === 'boss' && enemy.attackCount % (enraged ? 2 : 3) === 0;
     const damage = enemy.stats.damage * tuning.enemy.damageScale[run.party.length] * (1 - (enemy.statuses.weak?.power ?? 0));
-    if (heavy) {
+    if (enemy.kind === 'elite') {
+      const slam = enemy.attackCount % 2 === 0;
+      enemy.chainAttack = { started: run.tick, goal: point(target), damage, slam, radius: slam ? .048 : .078 };
+    } else if (heavy) {
       effect(run, 'boss', enemy, target, .13, .48, 'earth');
       for (const hero of run.party) if (fieldDistance(target, hero) <= .13) harm(run, 'party', hero, damage, undefined, false, false, { from: point(enemy), heavy: true });
     } else {

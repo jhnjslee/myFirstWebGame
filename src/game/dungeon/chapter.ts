@@ -25,7 +25,7 @@ export interface EnemyStats {
 }
 
 export const enemies = {
-  conscript: { name: '강제 징집 잡역병', art: 'conscript', hp: 18, damage: 5, armor: 0, speed: .103, range: .045, attackSeconds: 1.38, behavior: 'charger' },
+  conscript: { name: '탈옥수', art: 'conscript', hp: 18, damage: 5, armor: 0, speed: .103, range: .045, attackSeconds: 1.38, behavior: 'charger' },
   recruit: { name: '신참 해군 훈련병', art: 'recruit', hp: 22, damage: 6, armor: 1, speed: .088, range: .046, attackSeconds: 1.42, behavior: 'melee' },
   navy: { name: '항구 경비 검병', art: 'armored', hp: 31, damage: 8, armor: 2, speed: .081, range: .054, attackSeconds: 1.35, behavior: 'melee' },
   shield: { name: '해군 방패병', art: 'armored', hp: 45, damage: 8, armor: 5, speed: .058, range: .053, attackSeconds: 1.5, behavior: 'melee' },
@@ -33,7 +33,7 @@ export const enemies = {
   heavy: { name: '미늘창 용병', art: 'armored', hp: 66, damage: 11, armor: 6, speed: .052, range: .06, attackSeconds: 1.75, behavior: 'melee' },
   bounty: { name: '현상금 사냥꾼', art: 'gunner', hp: 31, damage: 9, armor: 1, speed: .078, range: .29, attackSeconds: 1.55, behavior: 'ranged' },
   support: { name: '해군 기수', art: 'recruit', hp: 33, damage: 5, armor: 1, speed: .065, range: .17, attackSeconds: 2.2, behavior: 'support' },
-  elite: { name: '정예 간수', art: 'boss', hp: 110, damage: 15, armor: 4, speed: .081, range: .075, attackSeconds: 1.8, behavior: 'elite' },
+  elite: { name: '쇠사슬 거한', art: 'boss', hp: 150, damage: 12, armor: 3, speed: .081, range: .48, attackSeconds: 2.4, behavior: 'elite' },
   chapterMidboss: { name: '항구 용병대장', art: 'boss', hp: 175, damage: 13, armor: 3, speed: .074, range: .085, attackSeconds: 1.8, behavior: 'elite' },
   jailer: { name: '항구 경비대장', art: 'guard-captain', hp: 315, damage: 16, armor: 5, speed: .067, range: .095, attackSeconds: 1.85, behavior: 'boss' },
 } as const satisfies Record<string, EnemyStats>;
