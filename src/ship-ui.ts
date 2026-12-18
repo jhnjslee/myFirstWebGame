@@ -33,6 +33,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   let lastCatFrame = '';
   let route: Point[] = [];
   let target: LobbyFacility | undefined;
+  let selectedAt = -Infinity;
   let entering = false;
   let entryTimer = 0;
   let pointer: { id: number; x: number; y: number; dx: number; dy: number; dragged: boolean } | undefined;
@@ -58,6 +59,7 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
     stations.replaceChildren();
     markers = config.facilities.map((room) => {
       const button = createFacilityGuide(room.label, room.action, room.icon, () => select(room));
+      button.style.touchAction = 'manipulation';
       button.dataset.destination = room.destination;
       button.style.left = String(room.click.x / shipSize.width * 100) + '%';
       button.style.top = String(room.click.y / shipSize.height * 100) + '%';
@@ -70,8 +72,19 @@ export function mountShip(canvas: HTMLCanvasElement, stations: HTMLElement, mini
   refreshMarkers();
 
   function select(room: LobbyFacility) {
-    if (entering || !inputAllowed()) return;
-    cat.noteInput(performance.now());
+    if (!inputAllowed()) return;
+    const now = performance.now();
+    if (target === room && now - selectedAt <= 400) {
+      window.clearTimeout(entryTimer);
+      route = [];
+      target = undefined;
+      entering = true;
+      choose(room.destination as Destination);
+      return;
+    }
+    if (entering) return;
+    selectedAt = now;
+    cat.noteInput(now);
     target = room;
     if (nav.nearbyStation(player) === room) {
       interact();
