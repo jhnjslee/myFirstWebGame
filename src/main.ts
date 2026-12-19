@@ -32,8 +32,8 @@ import { typographyLabel } from './typography';
 import { mountGameLanguage } from './typography/language';
 mountPirateUi(document.querySelector<HTMLElement>('#pages')!);
 
-// Only the same-origin development deck may request the survival voyage room.
-const deckHost=import.meta.env.DEV && new URLSearchParams(location.search).get('fromDeck')==='1'
+// Only the same-origin deck frame may request the survival voyage room.
+const deckHost=new URLSearchParams(location.search).get('fromDeck')==='1'
   && window.frameElement?.id==='deck-voyage' ? window.frameElement : null;
 const screens = [...document.querySelectorAll<HTMLElement>('[data-screen]')];
 const wallet = document.querySelector<HTMLElement>('#wallet')!;
@@ -169,6 +169,11 @@ function openShipDestination(destination: Destination) {
 equipmentSlot.innerHTML = equipmentSlots.map((slot) => `<option value="${slot.id}">${slot.label}</option>`).join('');
 
 function showPage(next: string, returning = false) {
+  if (page === 'title' && next === 'home' && !deckHost &&
+      new URLSearchParams(location.search).get('lobby') !== '2d') {
+    location.assign('/dev/lobby-3d/index.html');
+    return;
+  }
   if (next === 'home' && run && !run.practice && (run.phase === 'playing' || run.phase === 'paused')) {
     run.phase = 'retreated';
     recordProgress(run);

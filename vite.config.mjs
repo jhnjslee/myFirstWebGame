@@ -20,6 +20,11 @@ async function bodyOf(request) {
 }
 
 export default defineConfig({
+  build: {
+    rollupOptions: {
+      input: ['index.html', 'dev/lobby-3d/index.html'],
+    },
+  },
   plugins: [{
     name: 'local-lobby-editor',
     apply: 'serve',
