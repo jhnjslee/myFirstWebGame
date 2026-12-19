@@ -32,6 +32,9 @@ import { typographyLabel } from './typography';
 import { mountGameLanguage } from './typography/language';
 mountPirateUi(document.querySelector<HTMLElement>('#pages')!);
 
+// Only the same-origin development deck may request the survival voyage room.
+const deckHost=import.meta.env.DEV && new URLSearchParams(location.search).get('fromDeck')==='1'
+  && window.frameElement?.id==='deck-voyage' ? window.frameElement : null;
 const screens = [...document.querySelectorAll<HTMLElement>('[data-screen]')];
 const wallet = document.querySelector<HTMLElement>('#wallet')!;
 const shipCanvas = document.querySelector<HTMLCanvasElement>('#ship-deck')!;
@@ -170,6 +173,10 @@ function showPage(next: string, returning = false) {
     run.phase = 'retreated';
     recordProgress(run);
     renderPhase(run);
+    return;
+  }
+  if (deckHost && next === 'home') {
+    deckHost.dispatchEvent(new Event('voyage:back'));
     return;
   }
   const screen = screens.find((entry) => entry.dataset.screen === next);
@@ -1071,4 +1078,9 @@ function stepBattle(active: Run, dt: number, view: BattleView) {
   renderPhase(active);
 }
 
-mountLandscapeHint();
+if (deckHost) {
+  document.body.classList.add('from-deck');
+  document.querySelector('#lobby .voyage-back')!.textContent = '‹ 갑판으로 돌아가기';
+  openShipDestination('stages');
+  deckHost.dispatchEvent(new Event('voyage:ready'));
+} else mountLandscapeHint();

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preload" as="image" href="/src/assets/deck-timber.webp">
+<link rel="preload" as="image" crossorigin="anonymous" href="/assets/characters/lobby/cat/walk-8.png">
+<link rel="preload" as="image" crossorigin="anonymous" href="/src/assets/lobby/three/tropical-islands.png">
+<link rel="icon" href="data:,"><title>붉은장미해적단 · 갑판</title>
+<style>
+body{margin:0;background:#a2ddff;font:13px system-ui;color:#ffefd3;overflow:hidden}
+canvas{display:block;width:100%;height:100dvh}
+button,aside{background:#231827ec;border:1px solid #cf9951;color:inherit;border-radius:9px;padding:8px}
+button{cursor:pointer;margin:2px}
+#toggle,aside{position:fixed;right:12px;top:10px}
+aside{top:53px;width:230px;max-height:calc(100dvh - 90px);overflow:auto;padding:12px}
+label,input{display:block;width:100%;accent-color:#f7b952}
+output{float:right;color:#fc6}
+#stick{display:none;position:fixed;left:6vw;bottom:8vh;width:116px;height:116px;border-radius:50%;background:#21192877;border:2px solid #ffdf9caa;touch-action:none;user-select:none;place-items:center}
+#stick i{width:42px;height:42px;border-radius:50%;background:#fcdc9dbb}
+@media(any-pointer:coarse){#stick{display:grid}}
+input[type=checkbox]{display:inline;width:auto;margin:6px}
+#notice{position:fixed;left:50%;top:8%;transform:translateX(-50%);padding:8px 16px;background:#201524ea;border:1px solid #f6be63;border-radius:20px;pointer-events:none}
+#notice:empty{display:none}
+details{border-block:1px solid #835835;padding:8px 0;margin:8px 0}summary{color:#ffd187;cursor:pointer}
+select{color:#ffdeac;background:#35252d;padding:4px;border:1px solid #cd9756}
+
+#interact{position:fixed;left:0;top:0;margin:0;padding:5px 10px 5px 7px;z-index:2;
+  background:linear-gradient(#50242a,#271621);border:1px solid #e1b770;border-radius:4px;
+  box-shadow:0 2px 5px #1a0b16a6,inset 0 0 0 2px #2f1720;white-space:nowrap;
+  font:600 13px system-ui;color:#fff0c7;pointer-events:none;touch-action:manipulation}
+#interact::before{content:'✥';color:#ffda82;font-size:18px;vertical-align:middle;margin-right:6px}
+#interact::after{content:'';position:absolute;bottom:-5px;left:50%;width:7px;height:7px;
+  background:#2a1720;border:solid #e1b770;border-width:0 1px 1px 0;transform:rotate(45deg)}
+#interact small{color:#f3c579;border-left:1px solid #916343;padding-left:7px;margin-left:7px}
+#interact[data-mode=near],#interact[data-mode=active]{pointer-events:auto}
+#interact[data-mode=near]:hover,#interact[data-mode=active]{background:linear-gradient(#96373a,#55182b);border-color:#ffe3a1}
+#interact[data-mode=hover]{opacity:.88}
+#interact[data-mode=selected]{background:#312332ed}
+#interact[data-mode=selected]::before{content:'◇'}
+#interact[data-mode=active]{cursor:default}
+#interact[data-mode=active]::before{content:'◆'}
+@media(any-pointer:coarse){
+  canvas,#interact{touch-action:none}
+  #toggle,#interact[data-mode=near]{min-height:44px;user-select:none}
+  #toggle,aside{right:max(12px,env(safe-area-inset-right))}
+  #toggle{top:max(8px,env(safe-area-inset-top));touch-action:manipulation}
+  aside{top:calc(max(8px,env(safe-area-inset-top)) + 52px);max-height:calc(100dvh - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+  #stick{left:max(6vw,env(safe-area-inset-left));bottom:max(8dvh,calc(env(safe-area-inset-bottom) + 12px))}
+}
+#toggle,#stick,aside{z-index:3}
+
+.facility-open :is(#toggle,#stick,aside,#interact,#notice){visibility:hidden}
+.facility-open::after{content:'';position:fixed;inset:0;pointer-events:none;background:#100915;opacity:var(--menu-dim,0)}
+#deck-voyage{position:fixed;inset:0;width:100%;height:100%;border:0;z-index:5;
+  opacity:var(--menu-opacity,0);transform:scale(var(--menu-scale,.97))}
+@media (orientation:portrait) and (any-pointer:coarse){
+  #stick{left:max(4vw,env(safe-area-inset-left));width:clamp(96px,26vw,110px);height:clamp(96px,26vw,110px)}
+  #stick i{width:10vw;height:10vw;max-width:42px;max-height:42px}
+}
+#guide{position:fixed;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);pointer-events:none;
+  color:#fff1cc;background:#241620dc;border:1px solid #d3ad70;border-radius:18px;padding:7px 14px;white-space:nowrap}
+#guide span:last-child,.facility-open #guide,body:has(#interact:not([hidden])) #guide{display:none}
+@media(any-pointer:coarse){
+  #guide span:first-child{display:none}
+  #guide span:last-child{display:inline}
+}
+</style>
+<body><div id="notice" role="status"></div>
+<button type="button" id="interact" hidden><strong></strong><small></small></button>
+<div id="stick"><i></i></div>
+<div id="guide" role="status"><span>WASD · 방향키로 이동하거나 갑판 클릭</span><span>왼쪽 조이스틱으로 이동 · 조타륜 터치</span></div>
+<button id="toggle" hidden>조정 · P</button>
+<aside hidden><div id="position"></div></aside>
+<script type="module" src="/src/lobby/three/index.ts"></script>
+</body>
+</html>

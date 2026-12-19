@@ -29,6 +29,7 @@ const voices = {
   hit: ['combat', 790, .065, 'noise', .12, .075], fall: ['combat', 162, .14, 'triangle', .11, .15],
 } satisfies Record<string, Voice>;
 export type DungeonCue = keyof typeof voices;
+export const deckVoices = {water:voices.water, wind:voices.wind, land:voices.land, tap:voices.tap};
 
 export function createDungeonSound() {
   let context: AudioContext | undefined;

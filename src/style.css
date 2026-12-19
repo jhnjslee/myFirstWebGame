@@ -648,3 +648,59 @@ html[data-galmuri-status="loading"] body { visibility: hidden; }
 }
 .fort-guide[data-edge="top"]::after { top: 0; transform: rotate(-135deg); }
 .fort-guide[data-edge="bottom"]::after { bottom: 1px; transform: rotate(45deg); }
+/* Embedded survival room only. Leave the original title and ship layout intact. */
+.from-deck .route-chart { width:100%; }
+@media (orientation:landscape) and (max-height:720px) {
+  .from-deck[data-page="lobby"] .masthead { min-height:24px; padding-inline:2vw; }
+  .from-deck .voyage-room { padding:8px 2vw; gap:8px; align-content:start; }
+  .from-deck .voyage-header { grid-template-columns:1fr auto 1fr; gap:6px; padding-bottom:6px; }
+  .from-deck .voyage-header h1 { font-size:clamp(24px,4vw,42px); }
+  .from-deck .voyage-crew { grid-row:1; grid-column:2; gap:6px; }
+  .from-deck .voyage-back { grid-row:1; grid-column:3; align-self:end; margin-top:20px; }
+  .from-deck .sailor-card { padding:3px 6px; gap:1px; }
+  .from-deck .portrait { width:clamp(32px,9vh,52px); }
+  .from-deck .voyage-table { grid-template-columns:29% minmax(0,1fr); gap:10px; }
+  .from-deck .voyage-main { grid-column:2; grid-row:1; }
+  .from-deck .loadout { grid-template-columns:minmax(0,1fr); }
+  .from-deck .sailor-details { grid-column:1; grid-row:1; max-height:calc(100dvh - 102px); overflow:auto; }
+  .from-deck .route-chart { height:clamp(130px,calc(100dvh - 180px),28vw); aspect-ratio:auto; }
+  .from-deck .voyage-footer { padding:5px 9px; }
+}
+@media (orientation:portrait) and (max-width:780px) {
+  .from-deck .route-chart { aspect-ratio:auto; height:clamp(148px,42vw,270px); }
+}
+.from-deck .voyage-back {
+  min-height:44px; padding:6px 12px; font-size:14px;
+  background:#142a33; border:1px solid #93b9b9; color:#e4f6ef;
+}
+.from-deck .voyage-footer .start-button {
+  min-height:48px; min-width:92px; background:linear-gradient(#ac412d,#681e22);
+  border-color:#f6c06d; color:#fff1bf; font-weight:800;
+}
+.from-deck .sailor-card[aria-pressed=true],
+.from-deck .route-stop[aria-pressed=true] > span {
+  outline:2px solid #ffdc84; outline-offset:1px; background:#732a24; color:#fff3ce;
+}
+.from-deck .voyage-room button {touch-action:manipulation}
+@media (max-width:780px) {
+  .from-deck .voyage-crew {max-width:100%;min-width:0}
+  .from-deck .sailor-card {font-size:12px;white-space:nowrap}
+  .from-deck .voyage-footer {gap:6px;padding:6px}
+  .from-deck .voyage-header h1 {font-size:30px}
+}
+@media (max-width:740px) and (orientation:landscape) {
+  .from-deck .voyage-header {grid-template-columns:auto minmax(0,1fr) auto}
+  .from-deck .voyage-crew {justify-self:center}
+  .from-deck .voyage-back {padding-inline:6px;font-size:12px}
+  .from-deck .voyage-room {gap:5px;padding-block:4px}
+  .from-deck .route-chart {height:clamp(120px,calc(100dvh - 176px),200px)}
+}
+.from-deck .route-chart {container-type:inline-size}
+@container (max-width: 505px) {
+  .from-deck #stage-woods {left:20%;top:67%}
+  .from-deck #stage-fen {left:38%;top:76%}
+  .from-deck #stage-meadow {left:51%;top:38%}
+  .from-deck #stage-ruins {left:29%;top:24%}
+  .from-deck #stage-shore {left:68%;top:68%}
+  .from-deck #stage-vault {left:83%;top:29%}
+}

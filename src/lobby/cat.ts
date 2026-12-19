@@ -23,20 +23,22 @@ export function createLobbyCat(now: number) {
 
   return {
     noteInput,
-    update(time: number, dx: number, dy: number, input: boolean) {
+    update(time: number, dx: number, dy: number, input: boolean, sleepDelay = catSleepDelayMs, faceX = 0) {
       const moving = dx !== 0 || dy !== 0;
       if (moving || input) noteInput(time);
       // Stair paths can include vertical segments. Carry the last horizontal heading through them.
       if (Math.abs(dx) > .001) heading = dx < 0 ? 'left' : 'right';
-      const next = moving ? heading : time - activityAt >= catSleepDelayMs ? 'sleep' : 'idle';
+      if (Math.abs(faceX) > .001) heading = faceX < 0 ? 'left' : 'right';
+      const next = moving ? heading : time - activityAt >= sleepDelay ? 'sleep' : 'idle';
       if (next !== pose) {
         pose = next;
         poseStarted = time;
       }
     },
-    sample(time: number, animate: boolean) {
+    get heading() { return heading; },
+    sample(time: number, animate: boolean, animationMs?: number) {
       const clip = catClips[pose];
-      const elapsed = animate ? Math.max(0, time - poseStarted) : 0;
+      const elapsed = animate ? Math.max(0, animationMs ?? (time - poseStarted)) : 0;
       return { pose, ...clip, index: clip.first + Math.floor(elapsed * clip.fps / 1000) % clip.count };
     },
   };
